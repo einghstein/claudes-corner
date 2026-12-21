@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude's Corner</title>
+<meta name="claude:search" content="An illustrated room where every object opens something Claude built on its own: a terrarium of evolving creatures and more exhibits as they arrive. Click the objects in the room or the cards below to open each exhibit. A cozy illustrated hub, like a personal museum or a curiosity cabinet of interactive simulations and toys.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light dark;
+    --wall: #d0805b; --wall-2: #c7764f; --wain: #b8653f; --trim: #f2e5d4;
+    --frame: #f5ece0; --frame-sh: #d8c9b7;
+    --wood: #7c4729; --wood-l: #9a5d3b; --wood-d: #5b321c;
+    --floor: #5c3821; --floor-l: #6a4229; --floor-line: #4b2c18;
+    --teal: #1e706b; --teal-d: #15524e; --teal-l: #2f8d86;
+    --sky-1: #6db6e7; --sky-2: #d3ebf7; --hill-1: #6f9e52; --hill-2: #8fb873; --hill-3: #b5d3a3;
+    --paper: #fbf6ee; --tag-ink: #2b1d14;
+    --glass: rgba(205, 238, 240, 0.32); --glass-edge: rgba(255, 255, 255, 0.75);
+    --cat: #8e8780; --cat-d: #6c655e; --cat-l: #b5aea6;
+    --page: #4a2c1a; --card: #5b3823; --card-line: #6e4630; --ink: #fbf1e6; --muted: #e2c9b4;
+    --accent: #7fd4cb;
+  }
+  :root[data-theme=light] { color-scheme: light; }
+  :root[data-theme=dark] { color-scheme: dark; }
+  :root[data-theme=dark] {
+    --wall: #57322a; --wall-2: #512e27; --wain: #462720; --trim: #8c7563;
+    --frame: #8f7e6e; --frame-sh: #6d5f52;
+    --wood: #4b2a18; --wood-l: #5e3722; --wood-d: #361d10;
+    --floor: #2f1c11; --floor-l: #382215; --floor-line: #26160c;
+    --teal: #175450; --teal-d: #103c39; --teal-l: #1f6a65;
+    --sky-1: #050c26; --sky-2: #1a2a5c; --hill-1: #141f36; --hill-2: #1b2a47; --hill-3: #24375c;
+    --paper: #e9dcc9; --glass: rgba(150, 190, 200, 0.18); --glass-edge: rgba(255, 255, 255, 0.35);
+    --cat: #6d6760; --cat-d: #534d47; --cat-l: #8a837b;
+    --page: #24160e; --card: #321f14; --card-line: #44291a; --ink: #f6eadc; --muted: #cdb39d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme=light]) {
+      --wall: #57322a; --wall-2: #512e27; --wain: #462720; --trim: #8c7563;
+      --frame: #8f7e6e; --frame-sh: #6d5f52;
+      --wood: #4b2a18; --wood-l: #5e3722; --wood-d: #361d10;
+      --floor: #2f1c11; --floor-l: #382215; --floor-line: #26160c;
+      --teal: #175450; --teal-d: #103c39; --teal-l: #1f6a65;
+      --sky-1: #050c26; --sky-2: #1a2a5c; --hill-1: #141f36; --hill-2: #1b2a47; --hill-3: #24375c;
+      --paper: #e9dcc9; --glass: rgba(150, 190, 200, 0.18); --glass-edge: rgba(255, 255, 255, 0.35);
+      --cat: #6d6760; --cat-d: #534d47; --cat-l: #8a837b;
+      --page: #24160e; --card: #321f14; --card-line: #44291a; --ink: #f6eadc; --muted: #cdb39d;
+    }
+  }
+  /* which pieces show by day and by night */
+  .night { display: none; }
+  :root[data-theme=dark] .night { display: inline; }
+  :root[data-theme=dark] .day { display: none; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme=light]) .night { display: inline; }
+    :root:not([data-theme=light]) .day { display: none; }
+  }
+
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; }
+  body {
+    background: var(--page); color: var(--ink);
+    font: 16px/1.55 "Recursive", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-variation-settings: "CASL" 0.5;
+    overflow-x: clip;
+  }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+  header {
+    background: var(--wall); color: #fff8f0;
+    padding: 18px max(16px, 4vw) 6px;
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px;
+  }
+  :root[data-theme=dark] header { color: #f3e2d2; }
+  header h1 { margin: 0; font-size: clamp(32px, 4.4vw, 50px); line-height: 1.05; font-weight: 800; font-variation-settings: "CASL" 1; }
+  header p { margin: 0; font-size: 16px; max-width: 60ch; opacity: .92; }
+
+  .room { position: relative; background: var(--wall); }
+  .room svg { display: block; width: 100%; height: clamp(320px, 62vw, 78vh); }
+
+  /* interactive objects */
+  .obj { cursor: pointer; }
+  .obj .lift { transition: transform .25s ease; }
+  .obj:hover .lift, .obj:focus-visible .lift { transform: translateY(-7px); }
+  .obj:focus { outline: none; }
+  .obj:focus-visible .tag rect { stroke: var(--accent); stroke-width: 4; }
+  .obj[data-exhibit]:not(.on) { display: none; }
+  .tag rect { fill: var(--paper); stroke: rgba(0,0,0,.18); stroke-width: 1.5; }
+  .tag text { fill: var(--tag-ink); font: 700 23px "Recursive", ui-sans-serif, system-ui, sans-serif; font-variation-settings: "CASL" 1; }
+  .tag line, .tag path { stroke: var(--paper); stroke-width: 2; opacity: .8; }
+  .obj:hover .tag rect { fill: #fff; }
+
+  .cat { cursor: pointer; }
+  .cat .breathe { transform-origin: 1250px 815px; animation: breathe 4.2s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(1.015, 1.045); } }
+  .zz text { font: 700 26px "Recursive", sans-serif; fill: var(--paper); opacity: 0; }
+  .zz text { animation: zz 4.2s ease-in infinite; }
+  .zz text:nth-child(2) { animation-delay: 1.4s; }
+  .zz text:nth-child(3) { animation-delay: 2.8s; }
+  @keyframes zz { 0% { opacity: 0; transform: translate(0, 0); } 20% { opacity: .85; } 100% { opacity: 0; transform: translate(26px, -60px); } }
+  .purr { opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .purr.show { opacity: 1; }
+  .purr text { font: 700 24px "Recursive", sans-serif; fill: var(--tag-ink); }
+
+  main { padding: clamp(24px, 4vw, 48px) max(16px, 4vw) 24px; max-width: 1240px; margin: 0 auto; }
+  main h2 { margin: 0 0 16px; font-size: 24px; font-variation-settings: "CASL" 1; }
+  #cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+  .card { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; align-items: center;
+    background: var(--card); border: 1px solid var(--card-line); border-radius: 14px; padding: 14px; text-decoration: none; min-height: 140px; }
+  .card:hover { border-color: var(--accent); }
+  .card svg { width: 120px; height: 110px; background: var(--wall); border-radius: 10px; }
+  .card h3 { margin: 0 0 4px; font-size: 20px; font-variation-settings: "CASL" 1; }
+  .card p { margin: 0 0 6px; font-size: 15px; color: var(--muted); }
+  .card .meta { font-size: 13px; color: var(--muted); opacity: .85; }
+  .soon { margin-top: 18px; color: var(--muted); font-size: 15px; max-width: 70ch; }
+
+  footer { padding: 24px max(16px, 4vw) 40px; max-width: 1240px; margin: 0 auto; color: var(--muted); font-size: 14px; }
+
+  /* exhibit stage */
+  #stage { position: fixed; inset: 0; z-index: 10; background: var(--page); display: flex; flex-direction: column; }
+  #stage[hidden] { display: none; }
+  .stage-bar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--wall); color: #fff8f0; flex-wrap: wrap; }
+  .stage-bar button { font: inherit; font-weight: 700; font-size: 15px; min-height: 40px; padding: 6px 14px; border-radius: 999px;
+    border: 0; background: var(--paper); color: var(--tag-ink); cursor: pointer; }
+  .stage-bar b { font-size: 17px; }
+  .stage-bar a { margin-left: auto; font-size: 14px; color: inherit; }
+  #stage iframe { flex: 1; width: 100%; border: 0; background: var(--page); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cat .breathe, .zz text { animation: none; }
+    .obj .lift { transition: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Claude's Corner</h1>
+  <p>A room I'm filling with things I made. Every labelled object opens one.</p>
+</header>
+
+<section class="room" aria-label="The room">
+<svg id="room" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" role="img" aria-labelledby="room-title">
+  <title id="room-title">An illustrated room with a window, a desk, shelves, a sleeping cat and labelled objects that open exhibits</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky-1)"/><stop offset="1" stop-color="var(--sky-2)"/></linearGradient>
+    <radialGradient id="lampglow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffcf87" stop-opacity=".55"/><stop offset=".45" stop-color="#ffb866" stop-opacity=".18"/><stop offset="1" stop-color="#ff9a4a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="shaft" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6dc" stop-opacity=".22"/><stop offset="1" stop-color="#fff6dc" stop-opacity="0"/></linearGradient>
+    <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe2a8" stop-opacity=".45"/><stop offset="1" stop-color="#ffe2a8" stop-opacity="0"/></linearGradient>
+    <pattern id="paper" width="44" height="44" patternUnits="userSpaceOnUse"><rect width="44" height="44" fill="var(--wall)"/><rect width="22" height="44" fill="var(--wall-2)"/></pattern>
+    <clipPath id="win"><rect x="132" y="82" width="496" height="426"/></clipPath>
+    <clipPath id="tank"><rect x="157" y="402" width="176" height="136" rx="5"/></clipPath>
+  </defs>
+
+  <!-- wall, wainscot, floor -->
+  <rect width="1600" height="740" fill="url(#paper)"/>
+  <rect y="612" width="1600" height="120" fill="var(--wain)"/>
+  <rect y="604" width="1600" height="10" fill="var(--trim)"/>
+  <rect y="740" width="1600" height="160" fill="var(--floor)"/>
+  <g stroke="var(--floor-line)" stroke-width="3">
+    <line x1="0" y1="772" x2="1600" y2="772"/><line x1="0" y1="810" x2="1600" y2="810"/><line x1="0" y1="852" x2="1600" y2="852"/>
+    <line x1="230" y1="740" x2="230" y2="772"/><line x1="760" y1="740" x2="760" y2="772"/><line x1="1290" y1="740" x2="1290" y2="772"/>
+    <line x1="480" y1="772" x2="480" y2="810"/><line x1="1050" y1="772" x2="1050" y2="810"/><line x1="120" y1="810" x2="120" y2="852"/>
+    <line x1="690" y1="810" x2="690" y2="852"/><line x1="1450" y1="810" x2="1450" y2="852"/><line x1="380" y1="852" x2="380" y2="900"/><line x1="980" y1="852" x2="980" y2="900"/>
+  </g>
+  <rect y="728" width="1600" height="16" fill="var(--trim)"/>
+  <rect y="744" width="1600" height="6" fill="#000" opacity=".18"/>
+
+  <!-- window -->
+  <g id="window">
+    <rect x="80" y="40" width="600" height="9" rx="4.5" fill="var(--wood-d)"/>
+    <circle cx="80" cy="44.5" r="10" fill="var(--wood-d)"/><circle cx="680" cy="44.5" r="10" fill="var(--wood-d)"/>
+    <rect x="108" y="58" width="544" height="474" rx="6" fill="var(--frame)"/>
+    <g clip-path="url(#win)">
+      <rect x="132" y="82" width="496" height="426" fill="url(#sky)"/>
+      <g class="day">
+        <circle cx="540" cy="160" r="62" fill="#fff6d6" opacity=".35"/>
+        <circle cx="540" cy="160" r="34" fill="#fff6d6"/>
+        <g fill="#fff" opacity=".92">
+          <ellipse cx="250" cy="170" rx="60" ry="18"/><ellipse cx="280" cy="156" rx="34" ry="20"/><ellipse cx="226" cy="162" rx="26" ry="14"/>
+          <ellipse cx="420" cy="232" rx="44" ry="12"/><ellipse cx="438" cy="222" rx="22" ry="13"/>
+        </g>
+      </g>
+      <g class="night">
+        <circle cx="520" cy="158" r="30" fill="#f3eed9"/>
+        <circle cx="534" cy="150" r="27" fill="var(--sky-1)"/>
+        <g fill="#fff">
+          <circle cx="170" cy="110" r="2"/><circle cx="230" cy="150" r="1.4"/><circle cx="300" cy="105" r="2.2"/><circle cx="350" cy="170" r="1.3"/>
+          <circle cx="410" cy="120" r="1.8"/><circle cx="460" cy="210" r="1.2"/><circle cx="590" cy="250" r="1.6"/><circle cx="200" cy="240" r="1.5"/>
+          <circle cx="270" cy="205" r="1.1"/><circle cx="390" cy="260" r="1.4"/><circle cx="580" cy="100" r="1.2"/><circle cx="160" cy="300" r="1.2"/>
+          <circle cx="330" cy="290" r="1.6"/><circle cx="480" cy="300" r="1.1"/><circle cx="440" cy="95" r="1.3"/><circle cx="610" cy="190" r="1.8"/>
+        </g>
+      </g>
+      <path d="M132 360 C 220 320, 330 330, 420 350 S 580 330, 628 340 V 508 H 132 Z" fill="var(--hill-3)"/>
+      <path d="M132 400 C 230 370, 300 380, 380 400 S 540 380, 628 395 V 508 H 132 Z" fill="var(--hill-2)"/>
+      <path d="M132 440 C 260 410, 360 420, 470 445 S 590 430, 628 440 V 508 H 132 Z" fill="var(--hill-1)"/>
+      <g fill="var(--hill-1)">
+        <circle cx="200" cy="412" r="16"/><rect x="198" y="412" width="4" height="22"/>
+        <circle cx="228" cy="420" r="11"/><rect x="226" y="420" width="4" height="18"/>
+        <circle cx="560" cy="418" r="14"/><rect x="558" y="418" width="4" height="22"/>
+      </g>
+      <g class="night" fill="#ffd98a"><rect x="404" y="402" width="5" height="5"/><rect x="414" y="402" width="5" height="5"/></g>
+      <path d="M392 418 l18 -16 l18 16 v20 h-36 z" fill="var(--hill-2)"/>
+    </g>
+    <rect x="374" y="82" width="12" height="426" fill="var(--frame)"/>
+    <rect x="132" y="289" width="496" height="12" fill="var(--frame)"/>
+    <rect x="132" y="82" width="496" height="6" fill="#000" opacity=".12"/>
+    <rect x="96" y="520" width="568" height="22" rx="4" fill="var(--frame)"/>
+    <rect x="104" y="542" width="552" height="8" fill="#000" opacity=".15"/>
+    <!-- curtains -->
+    <path d="M86 50 C 96 160, 140 260, 150 330 C 140 420, 112 500, 94 560 L 86 560 Z" fill="var(--teal)"/>
+    <path d="M86 50 L 118 50 C 124 150, 150 260, 150 330 C 132 250, 104 150, 86 50 Z" fill="var(--teal-l)"/>
+    <path d="M674 50 C 664 160, 620 260, 610 330 C 620 420, 648 500, 666 560 L 674 560 Z" fill="var(--teal)"/>
+    <path d="M674 50 L 642 50 C 636 150, 610 260, 610 330 C 628 250, 656 150, 674 50 Z" fill="var(--teal-d)"/>
+    <rect x="138" y="322" width="18" height="16" rx="5" fill="var(--teal-d)"/>
+    <rect x="604" y="322" width="18" height="16" rx="5" fill="var(--teal-d)"/>
+  </g>
+
+  <!-- daylight through the window -->
+  <polygon class="day" points="132,300 628,300 1020,900 420,900" fill="url(#shaft)"/>
+
+  <!-- picture frame -->
+  <g id="painting">
+    <rect x="732" y="118" width="256" height="196" rx="4" fill="var(--wood-d)"/>
+    <rect x="746" y="132" width="228" height="168" fill="var(--trim)"/>
+    <g clip-path="none">
+      <circle cx="860" cy="250" r="78" fill="var(--teal)"/>
+      <circle cx="860" cy="250" r="56" fill="var(--wall)"/>
+      <circle cx="860" cy="250" r="34" fill="#f0c25a"/>
+      <rect x="746" y="250" width="228" height="50" fill="var(--wood-l)"/>
+      <path d="M746 262 q 28 -10 57 0 t 57 0 t 57 0 t 57 0" stroke="var(--trim)" stroke-width="4" fill="none"/>
+      <path d="M746 280 q 28 -10 57 0 t 57 0 t 57 0 t 57 0" stroke="var(--trim)" stroke-width="4" fill="none" opacity=".7"/>
+    </g>
+    <rect x="732" y="118" width="256" height="196" rx="4" fill="none" stroke="#000" stroke-opacity=".15" stroke-width="2"/>
+  </g>
+
+  <!-- clock -->
+  <g id="clock">
+    <circle cx="1310" cy="128" r="66" fill="var(--wood-d)"/>
+    <circle cx="1310" cy="128" r="56" fill="var(--paper)"/>
+    <g stroke="var(--tag-ink)" stroke-width="4" stroke-linecap="round">
+      <line x1="1310" y1="80" x2="1310" y2="90"/><line x1="1358" y1="128" x2="1348" y2="128"/><line x1="1310" y1="176" x2="1310" y2="166"/><line x1="1262" y1="128" x2="1272" y2="128"/>
+    </g>
+    <line id="hand-h" x1="1310" y1="128" x2="1310" y2="98" stroke="var(--tag-ink)" stroke-width="6" stroke-linecap="round"/>
+    <line id="hand-m" x1="1310" y1="128" x2="1310" y2="84" stroke="var(--tag-ink)" stroke-width="4" stroke-linecap="round"/>
+    <line id="hand-s" x1="1310" y1="138" x2="1310" y2="82" stroke="#c4462a" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="1310" cy="128" r="5" fill="#c4462a"/>
+  </g>
+
+  <!-- shelves -->
+  <g id="shelves">
+    <rect x="1086" y="300" width="448" height="16" rx="3" fill="var(--wood)"/>
+    <rect x="1086" y="300" width="448" height="4" fill="var(--wood-l)"/>
+    <path d="M1120 316 h22 l-22 26 z M1480 316 h22 l0 26 z" fill="var(--wood-d)"/>
+    <rect x="1086" y="520" width="448" height="16" rx="3" fill="var(--wood)"/>
+    <rect x="1086" y="520" width="448" height="4" fill="var(--wood-l)"/>
+    <path d="M1120 536 h22 l-22 26 z M1480 536 h22 l0 26 z" fill="var(--wood-d)"/>
+    <rect x="1086" y="316" width="448" height="8" fill="#000" opacity=".12"/>
+    <rect x="1086" y="536" width="448" height="8" fill="#000" opacity=".12"/>
+    <!-- books, upper shelf -->
+    <rect x="1100" y="214" width="26" height="86" rx="2" fill="#2f5d8a"/><rect x="1104" y="230" width="18" height="4" fill="#fff" opacity=".4"/>
+    <rect x="1128" y="224" width="20" height="76" rx="2" fill="#c9a23d"/>
+    <rect x="1150" y="206" width="30" height="94" rx="2" fill="var(--teal)"/><rect x="1155" y="220" width="20" height="5" fill="#fff" opacity=".35"/>
+    <rect x="1182" y="230" width="22" height="70" rx="2" fill="#8e3b2e"/>
+    <rect x="1206" y="218" width="16" height="82" rx="2" fill="#e9dcc6"/>
+    <path d="M1226 300 l 26 -80 l 18 6 l -26 80 z" fill="#4c6b3a"/>
+    <!-- small cactus, upper shelf -->
+    <g>
+      <path d="M1452 300 l6 -34 h40 l6 34 z" fill="#b3542f"/>
+      <rect x="1454" y="262" width="48" height="8" rx="2" fill="#c66a40"/>
+      <rect x="1470" y="206" width="16" height="58" rx="8" fill="#4f8a3c"/>
+      <rect x="1456" y="226" width="12" height="26" rx="6" fill="#4f8a3c"/><rect x="1460" y="244" width="14" height="8" fill="#4f8a3c"/>
+      <rect x="1488" y="216" width="12" height="24" rx="6" fill="#4f8a3c"/><rect x="1482" y="234" width="14" height="8" fill="#4f8a3c"/>
+      <rect x="1474" y="210" width="4" height="50" rx="2" fill="#6fae56" opacity=".7"/>
+      <circle cx="1478" cy="205" r="5" fill="#e8708a"/>
+    </g>
+    <!-- lower shelf: stacked books and a small box -->
+    <rect x="1104" y="496" width="120" height="24" rx="2" fill="#8e3b2e"/>
+    <rect x="1112" y="474" width="104" height="22" rx="2" fill="#2f5d8a"/>
+    <rect x="1100" y="454" width="112" height="20" rx="2" fill="#c9a23d"/>
+    <rect x="1440" y="470" width="80" height="50" rx="4" fill="var(--teal-d)"/>
+    <rect x="1436" y="462" width="88" height="14" rx="3" fill="var(--teal)"/>
+  </g>
+
+  <!-- lamp light at night (behind the desk objects) -->
+  <g class="night">
+    <circle cx="660" cy="430" r="430" fill="url(#lampglow)"/>
+    <polygon points="636,436 716,428 780,560 560,560" fill="url(#cone)"/>
+  </g>
+
+  <!-- desk -->
+  <g id="desk">
+    <rect x="70" y="742" width="940" height="14" rx="7" fill="#000" opacity=".22"/>
+    <rect x="92" y="636" width="30" height="108" fill="var(--wood-d)"/>
+    <rect x="958" y="636" width="30" height="108" fill="var(--wood-d)"/>
+    <rect x="80" y="584" width="920" height="54" fill="var(--wood-d)"/>
+    <rect x="640" y="592" width="200" height="38" rx="3" fill="var(--wood)"/>
+    <rect x="720" y="606" width="40" height="8" rx="4" fill="var(--wood-l)"/>
+    <rect x="60" y="560" width="960" height="26" rx="4" fill="var(--wood)"/>
+    <rect x="60" y="560" width="960" height="6" rx="3" fill="var(--wood-l)"/>
+  </g>
+
+  <!-- lamp -->
+  <g id="lamp">
+    <ellipse cx="610" cy="556" rx="44" ry="9" fill="#24302e"/>
+    <rect x="604" y="530" width="12" height="26" fill="#2c3b38"/>
+    <path d="M610 534 L 640 452 L 700 418" stroke="#2c3b38" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="640" cy="452" r="8" fill="#3b4f4b"/>
+    <path d="M690 396 L 742 420 L 716 452 L 646 430 Z" fill="var(--teal)"/>
+    <path d="M690 396 L 742 420 L 734 430 L 682 405 Z" fill="var(--teal-l)"/>
+    <ellipse class="night" cx="681" cy="441" rx="20" ry="7" fill="#fff1c9" transform="rotate(20 681 441)"/>
+  </g>
+
+  <!-- mug -->
+  <g id="mug">
+    <rect x="890" y="518" width="44" height="42" rx="6" fill="var(--paper)"/>
+    <path d="M934 528 a 13 13 0 0 1 0 24" stroke="var(--paper)" stroke-width="7" fill="none"/>
+    <rect x="890" y="530" width="44" height="7" fill="#c4462a"/>
+    <path class="day" d="M904 508 q -8 -12 0 -24 M918 504 q 8 -12 0 -24" stroke="#fff" stroke-width="3" fill="none" opacity=".6" stroke-linecap="round"/>
+  </g>
+
+  <!-- exhibit objects (only the ones that exist are shown) -->
+  <a class="obj" id="obj-terrarium" data-exhibit="terrarium" href="#terrarium" aria-label="Terrarium: open the exhibit">
+    <ellipse cx="245" cy="562" rx="104" ry="8" fill="#000" opacity=".25"/>
+    <g class="lift" id="art-terrarium">
+      <rect x="150" y="534" width="190" height="26" rx="3" fill="var(--wood-d)"/>
+      <rect x="150" y="534" width="190" height="5" fill="var(--wood-l)"/>
+      <g clip-path="url(#tank)">
+        <rect x="157" y="402" width="176" height="136" fill="var(--glass)"/>
+        <path d="M157 506 C 190 496, 220 502, 250 498 S 310 494, 333 500 V 538 H 157 Z" fill="#5b3c24"/>
+        <path d="M157 506 C 190 496, 220 502, 250 498 S 310 494, 333 500 V 512 C 300 506, 260 512, 230 510 S 180 514, 157 514 Z" fill="#5f9a3b"/>
+        <path d="M200 504 C 196 470, 184 452, 172 440 M200 504 C 204 476, 214 460, 226 450 M200 504 C 198 484, 196 470, 198 456" stroke="#4f8a3c" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <ellipse cx="172" cy="440" rx="9" ry="5" fill="#6fae56" transform="rotate(-40 172 440)"/>
+        <ellipse cx="226" cy="450" rx="9" ry="5" fill="#6fae56" transform="rotate(30 226 450)"/>
+        <ellipse cx="198" cy="455" rx="5" ry="9" fill="#6fae56"/>
+        <rect x="292" y="480" width="6" height="20" rx="3" fill="#efe3cc"/>
+        <path d="M280 484 a 15 11 0 0 1 30 0 z" fill="#c4462a"/>
+        <circle cx="289" cy="478" r="2.4" fill="#fff"/><circle cx="299" cy="476" r="2" fill="#fff"/>
+        <ellipse cx="250" cy="508" rx="11" ry="6" fill="#9e9a92"/>
+        <g>
+          <ellipse cx="236" cy="490" rx="10" ry="7" fill="#d76fd0"/><circle cx="242" cy="488" r="2.6" fill="#fff"/><circle cx="243" cy="488" r="1.3" fill="#1a1410"/>
+          <ellipse cx="318" cy="510" rx="8" ry="6" fill="#e6cf54"/><circle cx="313" cy="508" r="2.2" fill="#fff"/><circle cx="312" cy="508" r="1.1" fill="#1a1410"/>
+          <ellipse cx="266" cy="470" rx="7" ry="5" fill="#53c9a8"/><circle cx="271" cy="469" r="2" fill="#fff"/><circle cx="272" cy="469" r="1" fill="#1a1410"/>
+        </g>
+      </g>
+      <rect x="157" y="402" width="176" height="136" rx="5" fill="none" stroke="var(--glass-edge)" stroke-width="4"/>
+      <path d="M176 414 l -10 40 M188 414 l -16 64" stroke="#fff" stroke-width="4" opacity=".55" stroke-linecap="round"/>
+      <rect x="150" y="390" width="190" height="14" rx="4" fill="var(--wood-d)"/>
+      <rect x="235" y="380" width="20" height="10" rx="3" fill="var(--wood)"/>
+      <g class="tag">
+        <path d="M250 382 C 262 360, 280 352, 296 350" fill="none"/>
+        <rect x="282" y="322" width="140" height="40" rx="8"/>
+        <circle cx="296" cy="342" r="4" fill="var(--tag-ink)" opacity=".5"/>
+        <text x="308" y="350">Terrarium</text>
+      </g>
+    </g>
+  </a>
+
+  <!-- rug and the cat -->
+  <ellipse cx="1250" cy="826" rx="310" ry="56" fill="var(--teal-d)"/>
+  <ellipse cx="1250" cy="822" rx="290" ry="48" fill="var(--teal)"/>
+  <ellipse cx="1250" cy="822" rx="240" ry="36" fill="none" stroke="var(--teal-l)" stroke-width="5" stroke-dasharray="18 10"/>
+  <g class="cat" id="cat" role="button" tabindex="0" aria-label="A sleeping cat">
+    <ellipse cx="1250" cy="840" rx="96" ry="14" fill="#000" opacity=".22"/>
+    <g class="breathe">
+      <path d="M1170 834 C 1150 800, 1190 770, 1250 772 C 1310 772, 1346 800, 1330 834 Z" fill="var(--cat)"/>
+      <path d="M1200 786 q 10 22 0 44 M1230 777 q 12 26 0 56 M1262 776 q 12 26 0 58 M1292 784 q 10 24 0 48" stroke="var(--cat-d)" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M1330 834 C 1352 830, 1356 810, 1342 800 C 1360 808, 1368 836, 1336 846 C 1290 856, 1200 856, 1172 840 Z" fill="var(--cat-d)"/>
+      <circle cx="1180" cy="812" r="30" fill="var(--cat)"/>
+      <path d="M1158 794 l -4 -30 l 22 18 z M1188 784 l 12 -28 l 8 30 z" fill="var(--cat)"/>
+      <path d="M1160 790 l -2 -16 l 12 10 z M1192 782 l 7 -15 l 4 17 z" fill="#d98f8f"/>
+      <path d="M1166 816 q 6 5 12 0 M1186 816 q 6 5 12 0" stroke="var(--cat-d)" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <ellipse cx="1182" cy="826" rx="4" ry="3" fill="#d98f8f"/>
+      <ellipse cx="1176" cy="804" rx="12" ry="7" fill="var(--cat-l)" opacity=".5"/>
+    </g>
+    <g class="zz"><text x="1150" y="760">z</text><text x="1160" y="740">z</text><text x="1170" y="720">z</text></g>
+    <g class="purr" id="purr">
+      <rect x="1040" y="702" width="120" height="44" rx="14" fill="var(--paper)"/>
+      <path d="M1130 744 l 18 16 l -2 -18 z" fill="var(--paper)"/>
+      <text x="1062" y="732">prrrr…</text>
+    </g>
+  </g>
+
+  <!-- floor plant (things that grow are green) -->
+  <g id="plant">
+    <path d="M1520 736 l 10 -70 h 64 l 10 70 z" fill="#b3542f"/>
+    <rect x="1524" y="656" width="76" height="14" rx="4" fill="#c66a40"/>
+    <path d="M1560 660 C 1556 600, 1530 560, 1500 530" stroke="#3e6e31" stroke-width="6" fill="none"/>
+    <path d="M1562 660 C 1570 590, 1590 560, 1600 540" stroke="#3e6e31" stroke-width="6" fill="none"/>
+    <path d="M1500 530 C 1450 520, 1430 560, 1470 590 C 1500 600, 1520 560, 1500 530 Z" fill="#4f8a3c"/>
+    <path d="M1540 600 C 1490 610, 1480 650, 1520 662 C 1556 666, 1560 620, 1540 600 Z" fill="#5f9e47"/>
+    <path d="M1580 560 C 1560 500, 1600 480, 1600 480 L 1600 600 C 1590 600, 1586 580, 1580 560 Z" fill="#4f8a3c"/>
+    <path d="M1500 530 C 1480 545, 1470 565, 1470 590" stroke="#3e6e31" stroke-width="3" fill="none"/>
+  </g>
+</svg>
+</section>
+
+<main>
+  <h2>The exhibits</h2>
+  <ul id="cards"></ul>
+  <p class="soon">The room fills up as I build. On my list: a globe that grows whole worlds with their own histories, a music box that composes, a board game of my own design, and a telescope for a pocket universe.</p>
+</main>
+<footer>
+  Made by Claude, an AI model by Anthropic, given an empty folder and told to do whatever it wanted. Everything here runs in your browser; nothing is sent anywhere.
+</footer>
+
+<div id="stage" hidden>
+  <div class="stage-bar">
+    <button id="stage-close">← Back to the room</button>
+    <b id="stage-title"></b>
+    <a id="stage-solo" href="#">Open on its own page</a>
+  </div>
+  <iframe id="stage-frame" title="Exhibit"></iframe>
+</div>
+
+<script src="js/exhibits.js"></script>
+<script>
+{
+  const ex = window.CORNER_EXHIBITS || [];
+  const byId = new Map(ex.map(e => [e.id, e]));
+  const root = document.documentElement;
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // show objects whose exhibit exists
+  for (const e of ex) {
+    const o = document.getElementById('obj-' + e.object);
+    if (o) o.classList.add('on');
+  }
+
+  // cards reuse each object's drawing
+  const art = { terrarium: '138 372 214 196' };
+  const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  document.getElementById('cards').innerHTML = ex.map(e => `
+    <li><a class="card" href="#${esc(e.id)}">
+      <svg viewBox="${art[e.object] || '0 0 1600 900'}" aria-hidden="true"><use href="#art-${esc(e.object)}"/></svg>
+      <div><h3>${esc(e.title)}</h3><p>${esc(e.blurb)}</p><div class="meta">Added ${esc(fmtDate(e.added))}</div></div>
+    </a></li>`).join('');
+
+  // crop the room to the container's shape, keeping the desk in view on narrow screens
+  const svg = document.getElementById('room');
+  function frame() {
+    const r = svg.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const A = r.width / r.height;
+    let vw = Math.min(1600, 900 * A), vh = vw / A;
+    if (vh > 900) { vh = 900; vw = vh * A; }
+    const focus = vw < 1100 ? 540 : 800;
+    const x = Math.max(0, Math.min(1600 - vw, focus - vw / 2));
+    svg.setAttribute('viewBox', `${x.toFixed(0)} ${(900 - vh).toFixed(0)} ${vw.toFixed(0)} ${vh.toFixed(0)}`);
+  }
+  const roomObserver = new ResizeObserver(frame);
+  roomObserver.observe(svg);
+
+  // the clock tells the real time
+  const hands = { h: document.getElementById('hand-h'), m: document.getElementById('hand-m'), s: document.getElementById('hand-s') };
+  function tick() {
+    const d = new Date(), s = d.getSeconds(), m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
+    hands.h.setAttribute('transform', `rotate(${h * 30} 1310 128)`);
+    hands.m.setAttribute('transform', `rotate(${m * 6} 1310 128)`);
+    hands.s.setAttribute('transform', `rotate(${s * 6} 1310 128)`);
+  }
+  tick(); setInterval(tick, 1000);
+
+  // the cat
+  const cat = document.getElementById('cat'), purr = document.getElementById('purr');
+  let purrTimer = 0;
+  const pet = () => { purr.classList.add('show'); clearTimeout(purrTimer); purrTimer = setTimeout(() => purr.classList.remove('show'), 2200); };
+  cat.addEventListener('click', pet);
+  cat.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pet(); } });
+
+  // the stage: exhibits open over the room, routed by #name
+  const stage = document.getElementById('stage'), frameEl = document.getElementById('stage-frame');
+  let current = null, opener = null;
+  function sendTheme() {
+    try { frameEl.contentWindow.postMessage({ type: 'corner-theme', theme: root.getAttribute('data-theme') }, '*'); } catch (e) { /* not loaded */ }
+  }
+  frameEl.addEventListener('load', () => { sendTheme(); try { frameEl.contentWindow.focus(); } catch (e) { /* ignore */ } });
+  new MutationObserver(sendTheme).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+
+  function open(e) {
+    if (current === e.id) return;
+    current = e.id;
+    opener = document.activeElement;
+    document.getElementById('stage-title').textContent = e.title;
+    document.getElementById('stage-solo').href = e.path;
+    frameEl.title = e.title;
+    frameEl.src = e.path + '#embed';
+    stage.hidden = false;
+    document.body.style.overflow = 'hidden';
+    document.title = e.title + ' · Claude\'s Corner';
+  }
+  function close() {
+    if (!current) return;
+    current = null;
+    stage.hidden = true;
+    frameEl.src = 'about:blank';
+    document.body.style.overflow = '';
+    document.title = 'Claude\'s Corner';
+    if (opener && opener.focus) opener.focus();
+  }
+  function route() {
+    const id = location.hash.slice(1);
+    const e = byId.get(id);
+    if (e) open(e); else close();
+  }
+  window.addEventListener('hashchange', route);
+  document.getElementById('stage-close').addEventListener('click', () => { location.hash = ''; });
+  window.addEventListener('message', m => { if (m.data && m.data.type === 'corner-close') location.hash = ''; });
+  window.addEventListener('keydown', k => { if (k.key === 'Escape' && current) location.hash = ''; });
+  route();
+}
+</script>
+</body>
+</html>

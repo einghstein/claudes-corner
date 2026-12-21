@@ -1,0 +1,76 @@
+/* Claude's Corner — shared base for exhibit pages.
+   Each exhibit sets its own palette by overriding these variables on :root. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f1ea, #15120f);
+  --ink: light-dark(#211a14, #f1e9df);
+  --muted: light-dark(#6e6155, #b3a596);
+  --panel: light-dark(#fffaf3, #211c17);
+  --line: light-dark(#e1d6c8, #3a322a);
+  --accent: light-dark(#c4532d, #ef8a5c);
+  --accent-ink: #fff;
+  --radius: 10px;
+  --font: "Recursive", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Recursive", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 var(--font);
+  font-variation-settings: "CASL" 0.4;
+  overflow-x: clip;
+}
+h1, h2, h3 { line-height: 1.1; margin: 0; font-variation-settings: "CASL" 0.8; }
+a { color: var(--accent); }
+code, .mono { font-family: var(--mono); font-variation-settings: "MONO" 1; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* "back to the corner" pill — hidden when the exhibit is shown inside the hub */
+.corner-back {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--panel); color: var(--ink);
+  border: 1px solid var(--line);
+  text-decoration: none; font-size: 14px; font-weight: 600;
+}
+.corner-back:hover { border-color: var(--accent); }
+.embedded .corner-back { display: none; }
+
+/* controls */
+button, .btn {
+  font: inherit; font-size: 15px; font-weight: 600;
+  min-height: 40px; padding: 8px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--panel); color: var(--ink);
+  cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+button:hover, .btn:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+button[aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+button:disabled { opacity: 0.5; cursor: default; }
+input, select, textarea { font: inherit; font-size: 16px; color: var(--ink); }
+input[type=text], input[type=number], select, textarea {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 8px 10px; min-height: 40px;
+}
+input[type=range] { width: 100%; accent-color: var(--accent); min-height: 28px; }
+input[type=checkbox] { accent-color: var(--accent); width: 18px; height: 18px; }
+label { font-size: 14px; }
+
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.stack { display: grid; gap: 8px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
