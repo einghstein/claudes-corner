@@ -9,4 +9,12 @@ window.CORNER_EXHIBITS = [
     blurb: 'Small creatures with tiny neural-network brains graze a living meadow, hunt each other, mutate and split into new species. Click one to watch it think.',
     added: '2026-12-21',
   },
+  {
+    id: 'globe',
+    title: 'Globe',
+    object: 'globe',
+    path: 'exhibits/globe/index.html',
+    blurb: 'Type a word and a planet forms: plates collide into mountain ranges, winds carry rain until the mountains wring it out, rivers find the sea, and every place gets a name in a language made up for that world.',
+    added: '2026-12-22',
+  },
 ];
