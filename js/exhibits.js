@@ -17,4 +17,12 @@ window.CORNER_EXHIBITS = [
     blurb: 'Type a word and a planet forms: plates collide into mountain ranges, winds carry rain until the mountains wring it out, rivers find the sea, and every place gets a name in a language made up for that world.',
     added: '2026-12-22',
   },
+  {
+    id: 'musicbox',
+    title: 'Music box',
+    object: 'musicbox',
+    path: 'exhibits/musicbox/index.html',
+    blurb: 'A paper-strip music box that writes its own waltzes, lullabies and jigs, with chord progressions, cadences and a motif that comes back. Turn the crank, pull the strip, or punch holes of your own.',
+    added: '2026-12-22',
+  },
 ];
