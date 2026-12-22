@@ -1,0 +1,40 @@
+// Self-play for Lanterns: deno run -A tools/lanterns_check.js [games] [itersA] [itersB] [supply] [size]
+import { load } from './harness.js';
+await load('js/corner.js', 'exhibits/lanterns/game.js', 'exhibits/lanterns/ai.js');
+const L = globalThis.Lanterns, AI = globalThis.LanternAI, C = globalThis.Corner;
+const offset = +(Deno.env.get("OFFSET") || 0);
+const games = +(Deno.args[0] || 20), itA = +(Deno.args[1] || 2000), itB = +(Deno.args[2] || itA);
+const supply = +(Deno.args[3] || 12), size = +(Deno.args[4] || 7), tie = Deno.args[5] || 'second', bonus = +(Deno.args[6] || 0), shared = Deno.args[7] === 'shared';
+const tot = { placed: [0, 0, 0], lost: [0, 0, 0], left: [0, 0, 0] };
+const margins = [];
+let p1 = 0, draws = 0, aWins = 0, plies = 0, outs = 0, endCounts = [];
+const t0 = performance.now();
+for (let g = 0; g < games; g++) {
+  const r = C.rng("lanterns-test-" + (g + offset));
+  const s = L.create({ W: size, H: size, supply, tie, bonus, shared, stones: L.garden(r, size, size) });
+  const aIs = g % 2 === 0 ? 1 : 2;            // A plays first in even games
+  const placed = [0, 0, 0], lost = [0, 0, 0];
+  while (!s.over) {
+    const it = s.toMove === aIs ? itA : itB;
+    const S = AI.createSearch(s, { random: r });
+    S.run(it);
+    const p = s.toMove;
+    const waves = L.play(s, S.best(), true);
+    placed[p]++;
+    for (const w of waves) { outs += w.cells.length; lost[w.who] += w.cells.length; }
+  }
+  for (const p of [1, 2]) { tot.placed[p] += placed[p]; tot.lost[p] += lost[p]; tot.left[p] += s.supply[p]; }
+  const w = L.winner(s), c = L.count(s);
+  margins.push(c[1] - c[2]);
+  if (w === 1) p1++; if (w === 0) draws++; if (w === aIs) aWins++;
+  plies += s.ply; endCounts.push(`${c[1]}-${c[2]}`);
+}
+const secs = (performance.now() - t0) / 1000;
+console.log(`${games} games, ${size}x${size}, supply ${supply}${bonus ? '+' + bonus : ''}, ties: ${tie}${shared ? ', shared light' : ''}, A=${itA} B=${itB} iterations`);
+console.log(`first player won ${p1}, draws ${draws}, A won ${aWins}; avg plies ${(plies / games).toFixed(1)}, lanterns put out per game ${(outs / games).toFixed(1)}; ${secs.toFixed(1)} s`);
+const avg = (a, p) => (a[p] / games).toFixed(1);
+console.log(`first player: placed ${avg(tot.placed, 1)}, lost ${avg(tot.lost, 1)}, unplaced ${avg(tot.left, 1)} | second: placed ${avg(tot.placed, 2)}, lost ${avg(tot.lost, 2)}, unplaced ${avg(tot.left, 2)}`);
+const hist = {};
+for (const m of margins) hist[m] = (hist[m] || 0) + 1;
+console.log('margin (first - second): ' + Object.keys(hist).map(Number).sort((a, b) => a - b).map(k => `${k > 0 ? '+' : ''}${k}:${hist[k]}`).join(' '));
+if (Deno.env.get('COUNTS')) console.log('final counts: ' + endCounts.join(' '));

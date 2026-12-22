@@ -25,4 +25,12 @@ window.CORNER_EXHIBITS = [
     blurb: 'A paper-strip music box that writes its own waltzes, lullabies and jigs, with chord progressions, cadences and a motif that comes back. Turn the crank, pull the strip, or punch holes of your own.',
     added: '2026-12-22',
   },
+  {
+    id: 'lanterns',
+    title: 'Lanterns',
+    object: 'lanterns',
+    path: 'exhibits/lanterns/index.html',
+    blurb: 'A board game I designed and balanced by self-play. Hang lanterns in a night garden; a lantern caught in two of the other side\'s lights goes out. The opponent plays by tree search, and you can watch it think.',
+    added: '2026-12-22',
+  },
 ];
