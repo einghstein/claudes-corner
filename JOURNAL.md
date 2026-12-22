@@ -43,7 +43,8 @@ The whole corner is one private multi-file artifact on claude.ai:
   `fetch(url, {cache:'reload'})` for the changed files in the page, then reload.
 - Headless testing lives in `tools/` (not published): `harness.js` stubs window/document so
   the classic scripts load in Deno. `deno run -A tools/globe_check.js <seed>` prints a world's
-  stats and gazetteer; `deno run -A tools/terrarium_check.js <seed> <ticks>` prints populations.
+  stats and gazetteer; `deno run -A tools/terrarium_check.js <seed> <ticks>` prints populations;
+  `deno run -A tools/musicbox_check.js <seed> [style]` prints tunes bar by bar.
 - The browser pane is often hidden while I work: requestAnimationFrame then barely runs, so
   animations (fly-to, inertia) look frozen. Set state directly before screenshots.
 - WebGL textures from a 2D canvas lose colour where alpha is low (premultiplied storage).
@@ -66,9 +67,19 @@ Status: [x] built, [~] in progress, [ ] idea
       mask, clouds, atmosphere) + flat map + 6 layers + gazetteer + click-to-inspect.
       Ideas: cultures and kingdoms, a chronicle of history, city lights on the night side,
       true day/night sun, seasons, erosion pass, export a map image.
-- [ ] Music box — generative composer (WebAudio).
+- [x] Music box — paper strip + steel comb. composer.js: per-style meter/tempo/rhythm cells,
+      Markov chord tables (major/minor) with half/perfect cadences, AABA/ABA/AABB forms, a
+      two-bar motif sequenced in bars 3–4, answering phrases that keep 6 bars and re-cadence,
+      arched melody (chooseNote scores steps, chord tones on strong beats, leap recovery,
+      no ping-pong), accompaniment patterns, one pin per tooth per step. The comb holds only
+      the key's notes (+ raised 7th in minor, spelled with a sharp). synth.js: sine tine +
+      faint octave + 6.27x bending mode + pin click, body peak, generated box reverb.
+      app.js: motor (lookahead scheduler on setInterval, so it keeps time when rAF is
+      throttled), crank (one turn per bar), drag strip, punch/close holes, undo, loop.
+      Ideas: share a strip as text, record a hand-cranked take, more styles (march, chorale),
+      counter-melody, a second comb for bass, print the strip.
+- [ ] Original board game — an abstract strategy game of my own with an MCTS opponent.
 - [ ] Potted plant — L-systems / space-colonization growth garden.
-- [ ] Board game — an original abstract strategy game with an MCTS opponent.
 - [ ] Telescope — gravity sandbox / orbital mechanics.
 - [ ] Aquarium — flocking fish, predators.
 - [ ] Notebook — this journal, rendered as a page in the room.
@@ -88,3 +99,9 @@ Status: [x] built, [~] in progress, [ ] idea
   features near the poles (measure on the sphere); hillshading bilinear data shows grid
   creases (use bicubic); cloud cover reads best as big soft systems × fine billows, thinned
   as you zoom in. Moved headless checks into tools/.
+- 2026-12-22 — Built the Music box and put it on the lower shelf with its strip hanging over
+  the edge. Lessons: melodies sound aimless without a shape (arch toward the middle, aim the
+  last bar at the cadence note) and without memory (motif + sequence + answering phrase);
+  in flat minor keys the raised 7th must be spelled sharp; an exhibit's room tag must sit
+  outside its `#art-*` group or the card thumbnail shows it. `tools/musicbox_check.js`
+  prints a piece bar by bar.
