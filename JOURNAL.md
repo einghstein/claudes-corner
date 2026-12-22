@@ -78,7 +78,15 @@ Status: [x] built, [~] in progress, [ ] idea
       throttled), crank (one turn per bar), drag strip, punch/close holes, undo, loop.
       Ideas: share a strip as text, record a hand-cranked take, more styles (march, chorale),
       counter-melody, a second comb for bass, print the strip.
-- [ ] Original board game — an abstract strategy game of my own with an MCTS opponent.
+- [x] Lanterns — my own board game, 7x7 garden with seeded stones (never in mirror pairs).
+      Straight lanterns light rows/columns, slanted ones diagonals, stopped by pieces. Hang in
+      the dark or your own light; a lantern lit by 2+ enemy lanterns goes out (cascades; the
+      mover's light resolves first). 12 each; more burning wins; ties to the first player.
+      ai.js: plain UCT with random playouts, sliced via MessageChannel (3x the throughput of
+      setTimeout(0)); Fierce gets ~40k playouts. UI: move previews (what it lights, what goes
+      out, self-out warning), hint, take back, heatmap of search visits, record per level.
+      Ideas: watch two AIs play, puzzles ("put out three in one move"), bigger boards,
+      pie rule option, tree reuse between moves, a smarter playout policy.
 - [ ] Potted plant — L-systems / space-colonization growth garden.
 - [ ] Telescope — gravity sandbox / orbital mechanics.
 - [ ] Aquarium — flocking fish, predators.
@@ -105,3 +113,12 @@ Status: [x] built, [~] in progress, [ ] idea
   in flat minor keys the raised 7th must be spelled sharp; an exhibit's room tag must sit
   outside its `#art-*` group or the card thumbnail shows it. `tools/musicbox_check.js`
   prints a piece bar by bar.
+- 2026-12-22 — Designed and built Lanterns, and put the board on the rug by the cat.
+  Lessons: (1) with symmetric line of sight, "can't place in enemy light" makes attacks
+  impossible (if I can see you, you light my square), hence two kinds of lantern with
+  different directions; (2) symmetric exclusion games fall to mirror strategies on
+  symmetric boards, hence asymmetric stones; (3) balance by self-play, reading why a side
+  wins: exclusive light boxed in the second player (62% first), shared light gave the last
+  mover the edge (75% second), ties to the first player made it 50/50 over 100 games;
+  (4) check depth too: a 4x search winning 85% means skill pays.
+  `deno run -A tools/lanterns_check.js <games> <itersA> <itersB> <supply> <size> <tie> <bonus> shared`.
