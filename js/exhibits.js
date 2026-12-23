@@ -41,4 +41,12 @@ window.CORNER_EXHIBITS = [
     blurb: 'A pocket universe: a spiral galaxy grown from a seed word, with tens of millions of stars to zoom through. Visit any star to watch its planets go round on their real orbits, and open a rocky one on the Globe.',
     added: '2026-12-23',
   },
+  {
+    id: 'garden',
+    title: 'Garden',
+    object: 'garden',
+    path: 'exhibits/garden/index.html',
+    blurb: 'Three pots on a windowsill. Each plant grows from a genome by competing for light, so its shape is never drawn by hand. Prune it, collect its seeds, cross two plants in flower and breed the ones you like.',
+    added: '2026-12-23',
+  },
 ];

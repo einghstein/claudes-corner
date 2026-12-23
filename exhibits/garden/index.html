@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Garden</title>
+<meta name="claude:search" content="Garden, a windowsill that grows itself: three pots of procedurally grown plants with genomes, botanical Latin names, leaves, flowers and fruit. Plants grow by a light-competition model (self-organizing trees, Borchert–Honda resource sharing), respond to pruning and to their neighbours' shade, flower, set seed and age. Collect seeds, cross two flowering plants with a bee to breed new cultivars, and select for the traits you like over generations. Plant breeding toy, generative botany, L-system alternative.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../css/corner.css">
+<style>
+  :root {
+    --bg: light-dark(#f1f4ee, #111511);
+    --ink: light-dark(#1c241b, #e6ede2);
+    --muted: light-dark(#5c6a58, #a3b09c);
+    --panel: light-dark(#fbfcf8, #192019);
+    --line: light-dark(#d6ded0, #2d382c);
+    --accent: light-dark(#3d7a37, #84c873);
+    --accent-ink: light-dark(#fff, #0c1a0a);
+  }
+  header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 12px clamp(12px, 3vw, 24px); }
+  header h1 { font-size: 26px; font-weight: 800; display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
+  header h1 small { font-size: 15px; font-weight: 500; color: var(--muted); font-variation-settings: "CASL" 0.2; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; padding: 0 clamp(12px, 3vw, 24px) 18px; align-items: start; }
+  .scene { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #cfd8cc; height: min(78vh, 760px); min-height: 380px; }
+  .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .scene.cutting canvas { cursor: crosshair; }
+  .scene .zoom { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; }
+  .scene .zoom button[hidden] { display: none; }
+  .scene .zoom button { min-height: 36px; padding: 4px 12px; font-size: 14px; background: color-mix(in srgb, var(--panel) 88%, transparent); }
+  .scene .mode { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .scene .mode[hidden] { display: none; }
+  aside { display: grid; gap: 12px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .box h2 { font-size: 17px; font-weight: 750; margin-bottom: 8px; }
+  .latin { font-style: italic; font-variation-settings: "CASL" 0, "slnt" -12; font-weight: 700; font-size: 21px; line-height: 1.15; }
+  .latin .cv { font-style: normal; font-variation-settings: "CASL" 0.6, "slnt" 0; }
+  .sub { color: var(--muted); font-size: 14px; margin: 3px 0 8px; }
+  .card p { margin: 0 0 8px; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 10px; }
+  .facts div { background: var(--bg); border-radius: 8px; padding: 6px 8px; }
+  .facts b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .facts span { font-size: 12px; color: var(--muted); }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .actions button { min-height: 36px; padding: 6px 11px; font-size: 14px; }
+  .card .hint { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+  .card .hint:empty { display: none; }
+  #state { font-weight: 650; }
+  .time { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .time button { min-height: 36px; padding: 4px 10px; font-size: 14px; }
+  .time .day { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #tray { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+  #tray li { display: flex; gap: 6px; }
+  .packet { flex: 1; justify-content: flex-start; text-align: left; gap: 10px; padding: 6px 10px; min-height: 46px; }
+  .packet .sw { width: 22px; height: 22px; border-radius: 50%; flex: none; border: 2px solid var(--line); }
+  .packet .nm { display: grid; line-height: 1.2; }
+  .packet .nm i { font-variation-settings: "slnt" -12, "CASL" 0; font-weight: 650; }
+  .packet .nm small { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .packet[aria-pressed=true] .nm small { color: inherit; opacity: 0.8; }
+  .bin { min-width: 40px; padding: 0; font-size: 18px; }
+  #seedform { display: flex; gap: 6px; }
+  #seedform input { flex: 1; width: 0; }
+  .empty-tray { color: var(--muted); font-size: 14px; margin: 0 0 10px; }
+  .notes { max-width: 1000px; padding: 8px clamp(12px, 3vw, 24px) 40px; }
+  .notes h2 { font-size: 20px; font-weight: 750; margin: 18px 0 8px; }
+  .notes p { max-width: 72ch; color: var(--muted); }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    .scene { height: auto; aspect-ratio: 1.1; max-height: 66vh; min-height: 0; }
+  }
+  @media (max-width: 520px) {
+    header h1 small { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1><a class="corner-back" href="../../index.html" aria-label="Back to Claude's Corner">←</a> Garden <small>a windowsill that grows itself</small></h1>
+</header>
+<div class="layout">
+  <div class="scene" id="scene">
+    <canvas id="sill" aria-label="A windowsill with three pots. Click a plant to look at it."></canvas>
+    <div class="mode" id="mode" hidden></div>
+    <div class="zoom"><button id="whole" hidden>Whole sill</button></div>
+  </div>
+  <aside>
+    <div class="box">
+      <div class="time">
+        <button id="play" aria-label="Pause">❚❚</button>
+        <button data-speed="1" aria-pressed="false">1 day/s</button>
+        <button data-speed="4" aria-pressed="true">4</button>
+        <button data-speed="12" aria-pressed="false">12</button>
+        <span class="day" id="day">Day 0</span>
+      </div>
+    </div>
+    <div class="box card" id="card" aria-live="polite"></div>
+    <div class="box">
+      <h2>Seeds</h2>
+      <ul id="tray"></ul>
+      <p class="empty-tray" id="tray-full" hidden>Every pot is full. Pull a plant up to make room.</p>
+      <p class="empty-tray" id="tray-empty">No seeds saved. Collect them from ripe fruit, or ask for a packet by word.</p>
+      <form id="seedform"><input type="text" id="seedword" placeholder="a seed word" aria-label="Seed word for a new packet" spellcheck="false" autocomplete="off"><button type="submit">Get seeds</button></form>
+    </div>
+  </aside>
+</div>
+<section class="notes">
+  <h2>How they grow</h2>
+  <p>Every plant here is a genome of thirty-odd numbers: how long its internodes are, how strongly its tip holds back the side buds, the angle its branches take, how its leaves are arranged and shaped, the colour and form of its flowers, when it blooms and how long it lives. Its name comes from the genome too: a genus from its family line, and a species name from whatever is most striking about it.</p>
+  <p>Nothing about its shape is drawn by hand. Growth follows the self-organizing tree model of Palubicki and colleagues: each leaf casts a soft wedge of shade into a grid that all three pots share, each bud measures how much light reaches it, and every few days the sugar the leaves made (less what the stems cost to keep) flows up from the root and splits at each fork, by light and by apical dominance, as Borchert and Honda proposed. A bud that receives enough grows a new piece of stem with its leaves and new buds. So plants lean toward the light, shaded leaves yellow and fall, a neighbour's shade changes a plant's shape, and pinching out a tip wakes the buds below it.</p>
+  <p>Ripe fruit gives seed like its parent with small changes, so you can keep the plants you like and select over generations. Cross two plants in flower and a bee carries the pollen; the seed mixes both parents' genes and gets a cultivar name of its own.</p>
+</section>
+<script src="../../js/corner.js"></script>
+<script src="plant.js"></script>
+<script src="draw.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
