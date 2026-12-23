@@ -1,0 +1,351 @@
+/* Aquarium — the page: the tank on screen, what clicks and taps do, the panel, the diary, keeping the tank between visits. */
+(function () {
+  'use strict';
+  const C = window.Corner, FI = window.Fish, TK = window.Tank, LI = window.Life, $ = C.$, esc = C.esc;
+  const TAU = Math.PI * 2;
+  const KEY = 'aquarium:tank';
+  const cv = $('#tank'), stage = $('#stage');
+  const scene = new TK.Scene();
+  let T = null, W = 1, H = 1, dpr = 1;
+  let sel = 0, selKind = -1, armed = 0, armTimer = 0, undo = null, toastTimer = 0, uiT = 0, lastLog = -1;
+
+  // ---------------------------------------------------------------- the tank, new or remembered
+  function restore() {
+    const st = C.store.get(KEY, null);
+    if (!st) return null;
+    try {
+      const t = LI.load(st);
+      if (!t) return null;
+      if (st.savedAt) {
+        const away = (Date.now() - st.savedAt) / 1000, cu = LI.catchUp(t, away);
+        if (cu && cu.days > 0.04) t.log.push({ d: t.day, text: `While you were away, ${cu.days >= 2.95 ? 'three days or more' : cu.days < 1 ? 'part of a day' : (cu.days < 1.5 ? 'a day' : `${Math.round(cu.days)} days`)} went by in the tank.`, k: -1 });
+      }
+      return t;
+    } catch (e) { console.warn('aquarium: could not restore', e); return null; }
+  }
+  function save() { if (T) C.store.set(KEY, LI.save(T)); }
+  setInterval(save, 5000);
+  addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+
+  const fit = C.fitCanvas(cv, { maxDpr: 1.5, onResize(w, h, d) { W = w; H = h; dpr = d; if (T) relayout(); } });
+  const ctx = fit.ctx;
+  function relayout() {
+    const d = TK.fit(W, H);
+    LI.setSize(T, d.W, d.H, d.Dz);
+    scene.resize(T, W, H, dpr);
+  }
+  function setTank(t) {
+    T = t;
+    T.onNote = text => toast(text);
+    sel = 0; selKind = -1; lastLog = -1;
+    scene.caustic = null; scene.bubbles.length = 0; scene.pops.length = 0; scene.ripples.length = 0;
+    relayout();
+    renderAll();
+  }
+
+  // ---------------------------------------------------------------- drawing
+  const EGG = { plant: [44, 70, 62, 0.75], glass: [48, 40, 86, 0.9], rock: [24, 90, 58, 0.95], leaf: [24, 90, 58, 0.95], wood: [24, 90, 58, 0.95], nest: [40, 60, 80, 0.9] };
+  function draw() {
+    const v = scene.v, items = [];
+    for (const f of T.fish) items.push({ z: f.z, draw: g => drawFish(g, f) });
+    for (const p of T.food) items.push({ z: p.z, draw: g => drawFood(g, p) });
+    for (const c of T.clutches) items.push({ z: c.z, draw: g => drawEggs(g, c) });
+    for (const n of T.nests) items.push({ z: n.z, draw: g => drawNest(g, n) });
+    scene.draw(ctx, T, T.time, T.light, items);
+    scene.drawOver(ctx, T, T.time, T.light);
+    if (sel) {                                                        // a quiet ring round the chosen fish
+      const f = T.fish.find(q => q.id === sel);
+      if (f) {
+        const s = v.f(f.z) * v.px, r = Math.max(14, f.len * s * 0.75);
+        ctx.strokeStyle = 'rgba(200,240,255,0.55)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]);
+        ctx.beginPath(); ctx.arc(v.X(f.x, f.z), v.Y(f.y, f.z), r, 0, TAU); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+  }
+  function drawFish(g, f) {
+    const sp = T.sp[f.s], v = scene.v, s = v.f(f.z) * v.px, len = f.len * s;
+    if (len < 1.5) return;
+    const side = Math.hypot(f.hx, f.hz) || 1e-6;
+    if (f.hx > 0.06 * side) f.face = 1; else if (f.hx < -0.06 * side) f.face = -1;   // a little give, so a fish head-on doesn't flicker
+    const m = LI.matureAge(sp);
+    FI.draw(g, sp, {
+      x: v.X(f.x, f.z), y: v.Y(f.y, f.z), len, face: f.face, turn: 1 - Math.abs(f.hx) / side, tilt: -Math.atan2(f.hy, side) * 0.9,
+      phase: f.phase, beat: f.beat, male: f.male, fry: C.clamp(1 - f.age / (m * 0.6), 0, 1),
+      tint: { w: scene.B.water, f: 0.06 + 0.5 * f.z / T.Dz, l: 0.84 + 0.16 * f.y / T.H },
+      alpha: selKind >= 0 && f.s !== selKind ? 0.3 : 1, glow: f.id === sel, fade: f.sleep, gravid: f.gravid >= 0 ? Math.min(1, f.gravid / 5) : 0,
+      lod: len < 26,
+    });
+  }
+  function drawFood(g, p) {
+    const v = scene.v, s = v.f(p.z) * v.px, x = v.X(p.x, p.z), y = v.Y(p.y, p.z);
+    if (p.kind === 'pellet') {
+      g.fillStyle = '#5a3a1e';
+      g.beginPath(); g.arc(x, y, Math.max(1.2, 0.17 * s), 0, TAU); g.fill();
+      return;
+    }
+    const r = Math.max(1.3, 0.22 * s), a = p.rot + p.t * (p.float > 0 ? 0.2 : 1.3);
+    g.fillStyle = p.c < 0.45 ? '#d9772f' : p.c < 0.75 ? '#b99b52' : '#6f8f3a';
+    g.beginPath();
+    g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.6);
+    g.lineTo(x + Math.cos(a + 2.1) * r * 0.8, y + Math.sin(a + 2.1) * r * 0.5);
+    g.lineTo(x + Math.cos(a + 4.0) * r * 0.9, y + Math.sin(a + 4.0) * r * 0.6);
+    g.closePath(); g.fill();
+  }
+  function drawEggs(g, c) {
+    const v = scene.v, s = v.f(c.z) * v.px, col = EGG[c.site], r = C.rng('eggs:' + c.seed);
+    const rad = Math.max(1, (c.site === 'glass' ? 0.16 : 0.11) * s);
+    const n = Math.min(40, c.n), spread = c.site === 'glass' ? 2.2 : c.site === 'plant' ? 2.6 : 1.4;
+    g.fillStyle = `hsla(${col[0]},${col[1]}%,${col[2]}%,${col[3]})`;
+    g.beginPath();
+    for (let i = 0; i < c.n0 && i < 40; i++) {
+      const ex = r.normal(0, spread), ey = r.normal(0, spread * (c.site === 'plant' ? 1.2 : 0.5));
+      if (i >= n) continue;
+      const x = v.X(c.x + ex, c.z), y = v.Y(c.y + ey, c.z);
+      g.moveTo(x + rad, y); g.arc(x, y, rad, 0, TAU);
+    }
+    g.fill();
+  }
+  function drawNest(g, n) {
+    const v = scene.v, r = C.rng('nest:' + n.id), m = Math.round(40 * C.clamp(n.size, 0, 1));
+    g.strokeStyle = 'rgba(240,250,255,0.55)'; g.fillStyle = 'rgba(240,250,255,0.18)'; g.lineWidth = 1;
+    for (let i = 0; i < m; i++) {
+      const z = C.clamp(n.z + r.normal(0, 1.6), 0.5, T.Dz - 0.5), x = n.x + r.normal(0, 2.4), s = v.f(z) * v.px, rad = r.float(0.18, 0.42) * s;
+      const sx = v.X(x, z), sy = v.Y(T.H, z) + rad * 0.4;
+      g.beginPath(); g.ellipse(sx, sy, rad, rad * 0.75, 0, 0, TAU); g.fill(); g.stroke();
+    }
+  }
+
+  // ---------------------------------------------------------------- pointing at things
+  function fishAt(x, y, touch) {
+    const v = scene.v;
+    let best = null, bd = 1e9;
+    for (const f of T.fish) {
+      const s = v.f(f.z) * v.px, len = f.len * s, sp = T.sp[f.s];
+      const ex = x - v.X(f.x, f.z), ey = y - v.Y(f.y, f.z);
+      const rx = len * 0.62 + (touch ? 12 : 4), ry = len * Math.max(0.22, sp.D * 0.6) + (touch ? 12 : 4);
+      const q = (ex * ex) / (rx * rx) + (ey * ey) / (ry * ry);
+      if (q < 1) { const score = q + f.z / T.Dz * 0.6; if (score < bd) { bd = score; best = f; } }
+    }
+    return best;
+  }
+  let down = null;
+  cv.addEventListener('pointerdown', e => { down = { x: e.offsetX, y: e.offsetY, t: performance.now() }; });
+  cv.addEventListener('pointerup', e => {
+    if (!down) return;
+    const moved = Math.hypot(e.offsetX - down.x, e.offsetY - down.y);
+    down = null;
+    if (moved > 10) return;
+    click(e.offsetX, e.offsetY, e.pointerType === 'touch' || e.pointerType === 'pen');
+  });
+  cv.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || !T) return;
+    const f = fishAt(e.offsetX, e.offsetY, false), v = scene.v;
+    cv.style.cursor = f ? 'pointer' : (v.onSurface(e.offsetX, e.offsetY) || e.offsetY < v.Y(T.H, 0)) ? 'copy' : 'default';
+  });
+  function click(x, y, touch) {
+    const v = scene.v;
+    const f = fishAt(x, y, touch);
+    if (f) { select(f.id); return; }
+    const s = v.onSurface(x, y);
+    if (s || y < v.Y(T.H, 0)) {
+      const z = s ? s.z : T.Dz * 0.25, fx = s ? s.x : v.unX(x, z);
+      LI.feed(T, C.clamp(fx, 2, T.W - 2), C.clamp(z, 1, T.Dz - 1));
+      return;
+    }
+    const tx = v.unX(x, 0), ty = v.unY(y, 0);
+    LI.tap(T, tx, ty);
+    scene.ripples.push({ x, y, t: T.time });
+  }
+
+  // ---------------------------------------------------------------- the panel
+  function select(id) {
+    sel = id; armed = 0;
+    renderCard();
+  }
+  function stamp(d) { return `Day ${Math.floor(d) + 1}`; }
+  function renderAll() {
+    renderTank(); renderKinds(true); renderCard(); renderDiary(true); renderClock();
+  }
+  function renderClock() {
+    const k = TK.clockAt(T.lt), on = T.light > 0.5;
+    $('#clock').textContent = `Day ${Math.floor(T.day) + 1} · ${String(k.h).padStart(2, '0')}:${String(k.m).padStart(2, '0')}`;
+    const b = $('#lights');
+    if (b.getAttribute('aria-pressed') !== String(on)) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Lights off' : 'Lights on'; }
+  }
+  function renderTank() {
+    const B = TK.BIOTOPES[T.biotope];
+    $('#biotope').textContent = B.name;
+    $('#blurb').textContent = `${cap(B.blurb)}. Tank “${T.seed}”.`;
+    const n = T.fish.length, young = T.fish.filter(f => f.age < LI.matureAge(T.sp[f.s])).length;
+    const kinds = T.species.filter(s => !s.gone).length;
+    const fed = T.day - T.fedAt, hunger = n ? T.fish.reduce((a, f) => a + f.hunger, 0) / n : 0;
+    $('#stats').innerHTML = `<div><b>${n}</b><span>fish${young ? `, ${young} young` : ''}</span></div>`
+      + `<div><b>${kinds}</b><span>kinds</span></div>`
+      + `<div><b>${Math.round(LI.litres(T))} L</b><span>of water</span></div>`;
+    const ld = LI.bioload(T), cp = LI.capacity(T), frac = ld / cp;
+    const m = $('#meter');
+    m.querySelector('i').style.width = Math.min(100, frac * 100).toFixed(1) + '%';
+    m.classList.toggle('full', frac > 0.95);
+    $('#meter-label').textContent = `${Math.round(ld)} of ${Math.round(cp)} cm of fish`
+      + (frac > 0.95 ? ': full, so few eggs survive. ' : frac > 0.7 ? ': filling up. ' : '. ')
+      + (hunger > 0.6 ? 'They are hungry.' : fed < 0.25 ? 'Just fed.' : hunger > 0.4 ? 'They could eat.' : 'Well fed.');
+  }
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  let kindSig = '';
+  function renderKinds(force) {
+    const counts = LI.counts(T);
+    const sig = T.species.map((s, k) => s.gone ? '' : `${k}:${counts[k].adults}:${counts[k].young}:${selKind === k}`).join('|');
+    if (!force && sig === kindSig) return;
+    const rebuild = force || kindSig.split('|').filter(Boolean).map(x => x.split(':')[0]).join() !== sig.split('|').filter(Boolean).map(x => x.split(':')[0]).join();
+    kindSig = sig;
+    const ul = $('#kinds');
+    if (rebuild) {
+      ul.innerHTML = '';
+      T.sp.forEach((sp, k) => {
+        if (T.species[k].gone) return;
+        const li = document.createElement('li');
+        li.innerHTML = `<button class="kind" data-k="${k}" aria-pressed="false"><canvas></canvas><span class="nm"><b>${esc(sp.common)}</b><i>${esc(sp.genus + ' ' + sp.epithet)}</i></span><span class="n"></span></button>`;
+        ul.append(li);
+        requestAnimationFrame(() => FI.portrait(li.querySelector('canvas'), sp, { male: true }));
+      });
+    }
+    ul.querySelectorAll('.kind').forEach(b => {
+      const k = +b.dataset.k, c = counts[k];
+      b.setAttribute('aria-pressed', String(selKind === k));
+      b.querySelector('.n').textContent = c.young ? `${c.adults} + ${c.young} young` : `${c.adults}`;
+    });
+    const full = LI.bioload(T) > LI.capacity(T) * 0.92 || T.species.filter(s => !s.gone).length >= 9;
+    $('#add').disabled = full;
+    $('#add').title = full ? 'The tank is full. Rehome a kind of fish to make room.' : '';
+  }
+  $('#kinds').addEventListener('click', e => {
+    const b = e.target.closest('.kind');
+    if (!b) return;
+    const k = +b.dataset.k;
+    selKind = selKind === k ? -1 : k;
+    if (selKind >= 0) { const f = T.fish.find(q => q.id === sel); if (!f || f.s !== k) sel = 0; }
+    armed = 0;
+    renderKinds(); renderCard();
+  });
+  $('#add').addEventListener('click', () => {
+    if (LI.bioload(T) > LI.capacity(T) * 0.92) { toast('The tank is full. Rehome a kind of fish to make room.'); return; }
+    const k = LI.addSpecies(T);
+    selKind = k; sel = 0;
+    renderAll();
+  });
+
+  let cardSig = '';
+  function renderCard(force) {
+    const card = $('#card');
+    const f = sel ? T.fish.find(q => q.id === sel) : null;
+    if (sel && !f) sel = 0;
+    const k = f ? f.s : selKind;
+    if (k < 0) {
+      if (cardSig !== 'none' || force) {
+        cardSig = 'none';
+        card.innerHTML = `<h2>Who's who</h2><p class="hint">Click a fish to see who it is, or a kind in the list below. Click the water's surface to drop food just there; tap anywhere else on the glass and the fish nearby will dart away.</p>`;
+      }
+      return;
+    }
+    const sp = T.sp[k], c = LI.counts(T)[k];
+    const what = f ? `${f.male ? 'Male' : 'Female'} · ${ageWords(f.age)} · ${f.len.toFixed(1)} cm` : `${c.adults} adult${c.adults === 1 ? '' : 's'}${c.young ? `, ${c.young} young` : ''}${c.eggs ? `, ${c.eggs} eggs` : ''}`;
+    const sig = [k, f ? f.id : 0, what, f ? LI.describe(T, f) : '', f ? LI.hungerWord(f.hunger) : '', armed, selKind].join('|');
+    if (sig === cardSig && !force) return;
+    const fresh = cardSig.split('|')[0] !== String(k) || cardSig.split('|')[1] !== String(f ? f.id : 0);
+    cardSig = sig;
+    const n = c.adults + c.young;
+    const stats = f
+      ? `<div><b>${esc(LI.describe(T, f))}</b><span>doing</span></div><div><b>${LI.hungerWord(f.hunger)}</b><span>hunger</span></div><div><b>${n}</b><span>of its kind</span></div>`
+      : `<div><b>${c.adults}</b><span>adults</span></div><div><b>${c.young}</b><span>young</span></div><div><b>${c.eggs}</b><span>eggs</span></div>`;
+    const rehome = armed === k + 1 ? `Really rehome all ${n}?` : `Rehome the ${esc(LI.plural(sp, 2).toLowerCase())}`;
+    const html = `<canvas class="portrait"></canvas><div class="latin">${esc(sp.genus)} ${esc(sp.epithet)}</div><h2>${esc(sp.common)}</h2><p class="sub">${esc(what)}</p>`
+      + `<div class="stats">${stats}</div><ul class="traits">${LI.facts(T, k).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`
+      + `<div class="actions">${f ? `<button data-act="kind" aria-pressed="${selKind === k}">Show its kind</button>` : ''}<button data-act="rehome">${rehome}</button>${f || selKind >= 0 ? '<button data-act="close">Done</button>' : ''}</div>`;
+    card.innerHTML = html;
+    const pc = card.querySelector('.portrait');
+    FI.portrait(pc, sp, { male: f ? f.male : true, phase: fresh ? 0.6 : (T.time * 3) % TAU });
+  }
+  function ageWords(d) {
+    if (d < 1) return 'hatched today';
+    const n = Math.floor(d);
+    return `${n} day${n === 1 ? '' : 's'} old`;
+  }
+  $('#card').addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const f = sel ? T.fish.find(q => q.id === sel) : null, k = f ? f.s : selKind;
+    if (b.dataset.act === 'close') { sel = 0; selKind = -1; armed = 0; renderKinds(); renderCard(); return; }
+    if (b.dataset.act === 'kind') { selKind = selKind === k ? -1 : k; renderKinds(); renderCard(true); return; }
+    if (b.dataset.act === 'rehome') {
+      if (armed !== k + 1) {
+        armed = k + 1; clearTimeout(armTimer); armTimer = setTimeout(() => { armed = 0; renderCard(true); }, 4000);
+        renderCard(true); return;
+      }
+      armed = 0; LI.rehome(T, k); sel = 0; selKind = -1;
+      renderAll();
+    }
+  });
+
+  function renderDiary(force) {
+    if (!force && T.log.length === lastLog && T.log.length < 60) return;
+    lastLog = T.log.length;
+    const items = T.log.slice(-30).reverse();
+    $('#diary').innerHTML = items.map(e => `<li><span class="d">${stamp(e.d)}</span><span>${esc(e.text)}</span></li>`).join('');
+  }
+  function toast(text, action) {
+    const el = $('#toast');
+    el.hidden = false;
+    el.innerHTML = `<span>${esc(text)}</span>` + (action ? `<button type="button">${esc(action.label)}</button>` : '');
+    if (action) el.querySelector('button').addEventListener('click', () => { action.run(); el.hidden = true; });
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, action ? 12000 : 5000);
+  }
+
+  // ---------------------------------------------------------------- buttons and keys
+  $('#feed').addEventListener('click', () => LI.feed(T));
+  $('#lights').addEventListener('click', () => { LI.toggleLights(T); renderClock(); });
+  $('#newtank').addEventListener('submit', e => {
+    e.preventDefault();
+    const word = $('#seedword').value.trim().toLowerCase() || C.seedWord(C.rng());
+    const bio = $('#newbiotope').value || null;
+    undo = LI.save(T);
+    const t = LI.create(word, bio);
+    setTank(t);
+    save();
+    $('#seedword').value = '';
+    toast(`A new tank: ${TK.BIOTOPES[t.biotope].name.toLowerCase()} “${word}”.`, { label: 'Undo', run: () => { const old = LI.load(undo); if (old) { setTank(old); save(); } } });
+  });
+  document.addEventListener('keydown', e => {
+    if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement && document.activeElement.tagName)) return;
+    if (e.key === 'Escape' && (sel || selKind >= 0)) { e.preventDefault(); sel = 0; selKind = -1; renderKinds(); renderCard(); }
+    else if ((e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey) LI.feed(T);
+    else if ((e.key === 'l' || e.key === 'L') && !e.metaKey && !e.ctrlKey) { LI.toggleLights(T); renderClock(); }
+  });
+
+  // ---------------------------------------------------------------- go
+  setTank(restore() || LI.create(C.seedWord(C.rng())));
+  C.loop(dt => {
+    if (document.hidden) return;
+    const n = dt > 0.034 ? 2 : 1;
+    for (let i = 0; i < n; i++) LI.step(T, dt / n);
+    scene.stepBubbles(T, dt, T.time);
+    try { draw(); }
+    catch (e) {                                                       // never leave the canvas half-clipped for the next frame
+      console.error(e);
+      cv.width = cv.width; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    uiT -= dt;
+    if (uiT <= 0) {
+      uiT = 0.5;
+      renderClock(); renderTank(); renderKinds(); renderCard(); renderDiary();
+    }
+  });
+
+  window.aquarium = {
+    get T() { return T; }, scene, select, feed: (x, z) => LI.feed(T, x, z), tap: (x, y) => LI.tap(T, x, y), click, save,
+    newTank: (w, b) => { setTank(LI.create(w, b)); save(); }, step(s) { for (let i = 0; i < s * 30; i++) LI.step(T, 1 / 30); },
+    showKind(k) { selKind = k; renderKinds(); renderCard(true); },
+  };
+})();

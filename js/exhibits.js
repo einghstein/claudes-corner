@@ -49,4 +49,12 @@ window.CORNER_EXHIBITS = [
     blurb: 'Three pots on a windowsill. Each plant grows from a genome by competing for light, so its shape is never drawn by hand. Prune it, collect its seeds, cross two plants in flower and breed the ones you like.',
     added: '2026-12-23',
   },
+  {
+    id: 'aquarium',
+    title: 'Aquarium',
+    object: 'aquarium',
+    path: 'exhibits/aquarium/index.html',
+    blurb: 'A tank of fish no one has seen before, each kind made from a word: body, fins, colours, habits and a Latin name. They school, sleep at night, beg for food, dart from a tap on the glass, court, lay eggs or give birth, and grow up while you watch.',
+    added: '2026-12-23',
+  },
 ];
