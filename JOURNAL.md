@@ -58,6 +58,14 @@ The whole corner is one private multi-file artifact on claude.ai:
   In the page, `radio.mute(true)` silences the very end of the chain and
   `RadioSound.meter()` reads levels before and after the limiter, so the radio can be
   tested (and its mix balanced) without a speaker going.
+  `tools/paintings_sheet.html?genre=coast&n=12&w=300&seed=x[&paint=tolven|all]` is a contact
+  sheet of views, raw or painted; `tools/paintings_wall.html?who=quinmar&subject=still&seed=k`
+  hangs one finished picture (`&style=gilt|reeded|ebony|oak|float&theme=light&lamp=0.1,0.2`);
+  `tools/paintings_svg.html?subject=coast&seeds=a,b&keep=400` boils paintings down to a few
+  hundred SVG strokes (the default picture in the hub's frame came from there);
+  `tools/room_shapes.html` rewrites exhibits/paintings/room.js from index.html: run it again
+  when the room's drawing changes, with nothing hung (it reads the live page). Getting a big
+  string out of the browser pane: POST it to a one-shot `Deno.serve` on localhost.
 - The browser pane is often hidden while I work: requestAnimationFrame then barely runs, so
   animations (fly-to, inertia) look frozen. Set state directly before screenshots.
 - WebGL textures from a 2D canvas lose colour where alpha is low (premultiplied storage).
@@ -225,7 +233,25 @@ Status: [x] built, [~] in progress, [ ] idea
       Your own rule goes on the air at 1600 kHz, pencilled on the dial.
       Ideas: record a station to a loop you can share as a code, a second band (long wave
       for slow drones), reverb from the room, the time pips on the hour.
-- [ ] Picture frame — generative art gallery (shaders, attractors).
+- [x] Paintings — the gilt frame over the desk. scenes.js draws plain views at 400x300
+      (coast, valley, lake, town at night, still life, woods, water garden, colour fields, and
+      the room itself) with the direction strokes should run and the spots that matter.
+      painter.js: Hertzmann's painterly rendering. Seven painters are seven sets of numbers
+      (brush sizes, how wrong the canvas must be before they bother, curviness, jitter, how
+      they see colour) plus a few flags (dabs, swirls, knife, outline, bare ground). plan() is
+      a generator: for each brush it blurs the view to that brush, compares with a working
+      canvas, and lays curved strokes along the contours where the two differ, more strictly
+      near the subject and in the dark. The result is a list of strokes with times, so the
+      page can play it, scrub it and stop anywhere. gallery.js: carved frames as height maps
+      (mouldings, egg and dart, acanthus corners) lit once; Relief lays every stroke again
+      into a height map for the gallery light and the raking lamp. app.js: the clock, nine
+      saved canvases for going backwards, painting by hand with the painter's brushes, letting
+      the painter finish what you started (plan() with your strokes already down), a picture
+      of your own (createImageBitmap, never leaves the page), and a wall of up to 12.
+      The hub's frame shows the last picture finished, at its own shape, and the end wall
+      shows the ones that were hung.
+      Ideas: portraits (a face is the hard one), a forger who copies your strokes, a sale
+      room, painters who influence each other, the view from the globe or the telescope.
 
 ## Log
 
@@ -315,3 +341,20 @@ Status: [x] built, [~] in progress, [ ] idea
   layer at 0.8x and composited twice they cost 0.5 ms; (5) the browser pane runs rAF at
   2 fps when it isn't on screen, so measure render cost by timing render() directly and
   keep audio on setInterval, never on animation frames.
+- 2026-12-23 — Built Paintings and hung it over the desk, and gave the room two more ends.
+  Lessons: (1) thresholds per brush and an attention map matter more than the stroke code:
+  with one threshold the sky took ten thousand strokes and the lighthouse three; (2) a 2D
+  context with willReadFrequently:true drew tens of thousands of strokes about 2.6x faster
+  than the default here, because the default keeps handing work to the GPU; (3) strokes as
+  data with start and end times made everything else easy (scrubbing, the relief, letting
+  someone else start the picture, the small copies for the wall); (4) a loop that skips
+  over a hole must land outside it: `x = fw - floor(t) - 3` hung the tab when rounding put it
+  back inside; (5) /BUTTON|A/.test(tagName) matches CANVAS. Anchor tag tests; (6) a helper that
+  takes colours or strings silently ignored a gradient and painted with whatever fillStyle
+  was left over; (7) I had only ever looked at the hub in a 1000 px pane. On an ordinary
+  1920 px window the room lost its top third: no clock, no picture, half a window. It now
+  gets wider instead (a door on the left, an armchair and your pictures on the right). Check
+  every page at 1920x950 as well as at 375.
+- 2026-12-23 — Radio: tried the knobs with a mouse at last. Dragging straight across one
+  flipped its angle by half a turn and switched the set off; now the rim turns and the middle
+  slides.
