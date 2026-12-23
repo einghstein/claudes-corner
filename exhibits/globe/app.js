@@ -9,7 +9,7 @@
   // ---------------------------------------------------------------- settings
   const DEF = { ocean: 0.66, plates: 14, temp: 0, wet: 1, rough: 1 };
   const settings = Object.assign({}, DEF, C.store.get('globe:settings', {}));
-  const prefs = Object.assign({ view: 'globe', layer: 'terrain', labels: true, clouds: true, grid: false, spin: !reduced },
+  const prefs = Object.assign({ view: 'globe', layer: 'terrain', labels: true, clouds: true, grid: false, spin: !reduced, history: false },
     C.store.get('globe:prefs', {}));
   const savePrefs = () => C.store.set('globe:prefs', prefs);
   const LAYER_W = { terrain: 2048, elevation: 2048 };
@@ -83,6 +83,7 @@
       textures = { terrain: tex };
       cloudsReady = false;
       selected = null; pinPoint = null; hidePin();
+      resetHistory();
       buildRegions();
       if (globe) globe.setTexture(tex.image);
       renderPanel();
@@ -96,6 +97,8 @@
       busy = false;
       dirty = true;
       if (prefs.layer !== 'terrain') await setLayer(prefs.layer, true);
+      if (prefs.history && my === gen) await setHistory(true);
+      if (my !== gen) return;
       const cl = await GR.clouds(w, 1024);
       if (my !== gen) return;
       if (globe) globe.setClouds(cl);
@@ -120,6 +123,7 @@
       textures[layer] = tex;
     }
     if (prefs.layer === layer && globe) globe.setTexture(textures[layer].image);
+    if (histOn()) paintPolitics();
     dirty = true;
   }
 
@@ -282,6 +286,7 @@
   const nameOf = i => (i >= 0 ? feats[i].name : null);
 
   function selectFeature(f, flyThere) {
+    clearHistSel();
     selected = f; pinPoint = null;
     for (const g of feats) if (g._btn) g._btn.setAttribute('aria-pressed', g === f ? 'true' : 'false');
     const rows = [];
@@ -313,6 +318,7 @@
   function showPlace(lat, lon) {
     const k = cellAt(lat, lon), e = world.elev[k], T = world.temp[k], P = world.precip[k];
     const b = WG.BIOMES[world.biome[k]];
+    clearHistSel();
     selected = null; pinPoint = { lat, lon };
     for (const g of feats) if (g._btn) g._btn.setAttribute('aria-pressed', 'false');
     const rows = [];
@@ -323,6 +329,10 @@
       rows.push(['Elevation', fmtM(WG.metres(world.lake[k] ? world.filled[k] : e))], ['Temperature', C.fmt(T, 0) + ' °C on average'],
         ['Rain', C.fmt(Math.round(P / 10) * 10) + ' mm a year'], ['On', nameOf(regLand[k]) || (world.lake[k] ? '—' : 'a small island')],
         sub ? [KIND_LABEL[sub.kind], sub.name] : null);
+    }
+    if (histOn() && e >= 0 && !world.lake[k]) {
+      const o = terr.owner[k];
+      rows.push(['In year ' + hy, o >= 0 ? stateName(annals.polities[o], hy) : 'no one holds this land']);
     }
     rows.push(['Plate', String(world.plate[k] + 1) + ' of ' + world.plates.length]);
     showPin(b.name, fmtLat(lat) + ', ' + fmtLon(lon), rows);
@@ -438,8 +448,10 @@
     if (pointers.size < 2) pinch = null;
     if (pointers.size === 0 && drag) {
       if (!drag.moved && e.type === 'pointerup') {
-        const hit = pick(drag.x0, drag.y0);
-        if (hit) showPlace(hit.lat, hit.lon); else { selected = null; pinPoint = null; hidePin(); dirty = true; }
+        const city = histOn() ? cityNear(drag.x0, drag.y0, e.pointerType === 'mouse' ? 8 : 14) : null;
+        const hit = city ? null : pick(drag.x0, drag.y0);
+        if (city) selectCity(city.ct);
+        else if (hit) showPlace(hit.lat, hit.lon); else { clearHistSel(); selected = null; pinPoint = null; hidePin(); dirty = true; }
       } else if (performance.now() - drag.t > 80 || reduced) {
         view.vlat = view.vlon = mapv.vu = mapv.vv = 0;   // the pointer rested before letting go
       }
@@ -467,7 +479,13 @@
     if (!hit) { $('#readout').textContent = ''; return; }
     const k = cellAt(hit.lat, hit.lon), e = world.elev[k];
     const h = e < 0 ? fmtM(WG.metres(e)) + ' deep' : fmtM(WG.metres(e));
-    $('#readout').textContent = `${fmtLat(hit.lat)} ${fmtLon(hit.lon)} · ${h} · ${WG.BIOMES[world.biome[k]].name}`;
+    let tail = WG.BIOMES[world.biome[k]].name;
+    if (histOn()) {
+      const c = cityNear(x, y, 8);
+      if (c) tail = c.name + ', ' + fmtPeople(c.pop) + ' people';
+      else if (terr.owner[k] >= 0) tail += ' · ' + stateName(annals.polities[terr.owner[k]], hy);
+    }
+    $('#readout').textContent = `${fmtLat(hit.lat)} ${fmtLon(hit.lon)} · ${h} · ${tail}`;
   }
 
   // ---------------------------------------------------------------- the frame
@@ -489,6 +507,15 @@
       dirty = true;
     }
     if (prefs.clouds && cloudsReady && !reduced && prefs.layer === 'terrain' && prefs.view === 'globe') { cloudOff += dt * 0.0016; dirty = true; }
+    if (histOn()) {
+      if (playing) {
+        playAcc += dt;
+        let n = 0;
+        while (playAcc >= PLAY_DT) { playAcc -= PLAY_DT; n++; }
+        if (n) { pendingYear = Math.min(AN.END, hy + n * AN.STEP); if (pendingYear >= AN.END) stopPlay(); }
+      }
+      if (pendingYear != null) { const y = pendingYear; pendingYear = null; setYear(y); }
+    }
   }
 
   function drawGlobe() {
@@ -496,7 +523,8 @@
     globe.draw({
       scale: radius() * DPR, rot: B.rot, sun: SUN, cloudOff,
       // the cloud texture is soft, so thin the clouds out as we come in close
-      clouds: prefs.clouds && cloudsReady && prefs.layer === 'terrain' ? 1 - 0.6 * C.smoothstep(1.3, 2.8, view.zoom) : 0,
+      clouds: prefs.clouds && cloudsReady && prefs.layer === 'terrain' ? (1 - 0.6 * C.smoothstep(1.3, 2.8, view.zoom)) * (histOn() ? 0.3 : 1) : 0,
+      politics: histOn() ? 1 : 0,
       waterLayer: prefs.layer === 'terrain' ? 1 : 0,
       detail: prefs.layer === 'terrain' ? C.smoothstep(1.2, 3, view.zoom) : 0,
     });
@@ -513,6 +541,7 @@
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     const first = Math.floor(-x0 / p), last = Math.floor((SW - x0) / p);
     for (let t = first; t <= last; t++) ctx.drawImage(tex.canvas, x0 + t * p, y0, p, hpx);
+    if (histOn()) { const pm = mapPolitics(); for (let t = first; t <= last; t++) ctx.drawImage(pm, x0 + t * p, y0, p, hpx); }
     // a soft shade along the poles' edges so the map does not end abruptly
     if (hpx < SH) {
       ctx.strokeStyle = 'rgba(159, 208, 240, 0.25)'; ctx.lineWidth = 1;
@@ -543,8 +572,11 @@
     if (prefs.grid) drawGrid(ctx);
     if (selected && selected.kind === 'river') drawRiver(ctx, selected);
     const zoom = prefs.view === 'globe' ? view.zoom : mapv.zoom * 1.35;
-    if (prefs.labels) drawLabels(ctx, zoom);
-    else if (selected) drawLabels(ctx, zoom, [selected]);
+    const boxes = [];
+    if (histOn()) drawHistory(ctx, zoom, boxes);
+    const kinds = histOn() ? HIST_KINDS : null;
+    if (prefs.labels) drawLabels(ctx, zoom, null, boxes, kinds);
+    else if (selected) drawLabels(ctx, zoom, [selected], boxes);
     if (pinPoint) {
       const p = project(pinPoint.lat, pinPoint.lon);
       if (p.z > 0.05) {
@@ -556,9 +588,9 @@
     }
   }
 
-  function drawLabels(ctx, zoom, only) {
-    const boxes = [];
-    const list = only || [...(selected ? [selected] : []), ...ORDER.flatMap(kind => feats.filter(f => f.kind === kind && f !== selected))];
+  function drawLabels(ctx, zoom, only, boxes, kinds) {
+    boxes = boxes || [];
+    const list = only || [...(selected ? [selected] : []), ...(kinds || ORDER).flatMap(kind => feats.filter(f => f.kind === kind && f !== selected))];
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     for (const f of list) {
       const s = KIND[f.kind], isSel = f === selected;
@@ -632,6 +664,413 @@
     ctx.restore();
   }
 
+  // ---------------------------------------------------------------- history
+  // Annals runs the peoples of this world for 3,000 years when first asked; a year on the timeline
+  // becomes borders (a texture under the lighting), city dots, state names and the panel beside.
+  const AN = window.Annals;
+  const POL_W = 1024, POL_H = 512, PLAY_DT = 0.16;
+  const HIST_KINDS = ['ocean', 'sea'];
+  let annals = null, annalsGen = -1, hy = AN.END, snap = null, terr = null, centres = null, cityPos = null;
+  let polRaw = null, polPre = null, polCanvas = null, polMap = null, waterMask = null, polMapDirty = true;
+  let selCity = null, selState = null, playing = false, playAcc = 0, pendingYear = null, capEvent = null;
+  let chronItems = [], chronShown = 0, chronNow = [];
+  const histOn = () => !!(prefs.history && annals && snap);
+  const fmtPeople = n => n >= 1e6 ? C.fmt(n / 1e6, 1) + ' million' : C.fmt(Math.round(n / (n >= 1e4 ? 1000 : 10)) * (n >= 1e4 ? 1000 : 10));
+  const fmtPeopleShort = n => n >= 1e6 ? C.fmt(n / 1e6, 1) + 'M' : n >= 1e4 ? Math.round(n / 1000) + 'k' : C.fmt(Math.round(n / 100) * 100);
+  const KINDN = { empire: 'Empire', realm: 'Realm', city: 'City-state' };
+  const stateName = (p, y) => { const k = AN.kindAt(p, y); return k === 'empire' ? 'the empire of ' + p.name : k === 'realm' ? 'the realm of ' + p.name : p.name; };
+  const capFirst = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const stateTitle = (p, y) => { const k = AN.kindAt(p, y); return k === 'empire' ? 'Empire of ' + p.name : k === 'realm' ? 'Realm of ' + p.name : p.name; };
+  const hsl = (h, s, l) => `hsl(${h.toFixed(0)} ${s.toFixed(0)}% ${l.toFixed(0)}%)`;
+  const stateCss = p => hsl(p.hsl[0], p.hsl[1], p.hsl[2]);
+  const alive = (ct, y) => ct.founded <= y && (ct.ended == null || ct.ended > y);
+
+  function resetHistory() {
+    annals = null; annalsGen = -1; snap = null; terr = null; centres = null; cityPos = null;
+    polMap = null; waterMask = null; polMapDirty = true;
+    selCity = selState = null; capEvent = null; hy = AN.END;
+    stopPlay();
+    $('#h-chron').innerHTML = ''; chronItems = []; chronShown = 0; chronNow = [];
+  }
+  function syncHistUI() {
+    const on = prefs.history;
+    $('#t-hist').setAttribute('aria-pressed', String(on));
+    stage.classList.toggle('hist', on);
+    $('#timeline').classList.toggle('hidden', !on);
+    $('#h-sec').hidden = !on;
+  }
+  async function ensureAnnals() {
+    if (annals && annalsGen === gen) return true;
+    const my = gen, w = world;
+    veil(true, 'Writing the chronicle…', 0.6);
+    await new Promise(r => setTimeout(r, 40));
+    if (my !== gen) return false;
+    let A = null;
+    try { A = AN.simulate(w, feats, lang, seed, { planet: planet.name }); }
+    catch (err) { console.error(err); }
+    if (my === gen) veil(false);
+    if (!A || my !== gen) return false;
+    annals = A; annalsGen = my;
+    cityPos = A.cities.map(ct => [w.LAT[(ct.k / w.W) | 0] / DEG, ((ct.k % w.W) + 0.5) / w.W * 360 - 180]);
+    const roots = A.cultures.filter(c => !c.parent);
+    $('#h-intro').textContent = `${capFirst(numWord(roots.length))} ${roots.length === 1 ? 'people' : 'peoples'} rose on ${planet.name} over ${C.fmt(AN.END)} years. ` +
+      `The first were the ${A.cultures[0].autonym}, whose tongue gave this world's places their names. Drag the year, or press play to watch it unfold.`;
+    renderChronicle();
+    return true;
+  }
+  const numWord = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n);
+
+  async function setHistory(on) {
+    prefs.history = on; savePrefs();
+    syncHistUI();
+    if (!on) {
+      stopPlay();
+      if (selCity || selState) { hidePin(); clearHistSel(); }
+      dirty = true;
+      return;
+    }
+    if (!world || busy) return;
+    if (!(await ensureAnnals()) || !prefs.history) return;
+    setYear(hy, true);
+  }
+
+  function showYear(y) {
+    $('#h-yearout').innerHTML = `<span>year</span> ${y}`;
+    $('#h-year').value = y;
+    $('#h-year').setAttribute('aria-valuetext', 'Year ' + y);
+  }
+  function setYear(y, force) {
+    y = C.clamp(Math.round(y / AN.STEP) * AN.STEP, 0, AN.END);
+    if (!annals || (!force && y === hy && snap)) return;
+    hy = y;
+    snap = AN.at(annals, y);
+    terr = AN.territory(annals, snap);
+    centres = AN.centres(annals, terr);
+    paintPolitics();
+    showYear(y);
+    renderHistory();
+    if (selCity) { if (alive(selCity, y)) selectCity(selCity, false, true); else { selCity = null; hidePin(); } }
+    if (selState) { if (snap.states.some(s => s.p === selState)) selectState(selState, false, true); else { selState = null; hidePin(); paintPolitics(); } }
+    dirty = true;
+  }
+  function paintPolitics() {
+    if (!annals || !terr) return;
+    if (!polRaw) {
+      polRaw = new ImageData(POL_W, POL_H); polPre = new ImageData(POL_W, POL_H);
+      polCanvas = document.createElement('canvas'); polCanvas.width = POL_W; polCanvas.height = POL_H;
+    }
+    AN.paint(annals, terr, POL_W, POL_H, polRaw.data, { spill: prefs.layer === 'terrain', premul: polPre.data, hi: selState ? selState.id : null });
+    if (globe) globe.setPolitics(polPre);
+    polMapDirty = true;               // the flat map's copy is made when the map next draws
+    dirty = true;
+  }
+  // the flat map has no shader, so cut the states back to the painted coastline here
+  function mapPolitics() {
+    if (polMap && !polMapDirty) return polMap;
+    const img = textures.terrain.image, tw = img.width, th = img.height;
+    if (!polMap) { polMap = document.createElement('canvas'); polMap.width = tw; polMap.height = th; }
+    polCanvas.getContext('2d').putImageData(polRaw, 0, 0);
+    const c = polMap.getContext('2d');
+    c.globalCompositeOperation = 'copy'; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    c.drawImage(polCanvas, 0, 0, tw, th);
+    if (prefs.layer === 'terrain') {
+      if (!waterMask) { waterMask = document.createElement('canvas'); waterMask.width = tw; waterMask.height = th; waterMask.getContext('2d').putImageData(img, 0, 0); }
+      c.globalCompositeOperation = 'destination-out';
+      c.drawImage(waterMask, 0, 0);
+    }
+    c.globalCompositeOperation = 'source-over';
+    polMapDirty = false;
+    return polMap;
+  }
+
+  function startPlay() {
+    if (!histOn()) return;
+    if (hy >= AN.END) { setYear(0); }
+    playing = true; playAcc = 0;
+    $('#h-play').setAttribute('aria-label', 'Pause');
+    $('#h-play-icon').setAttribute('d', 'M3.6 2.4h3.2v11.2H3.6zM9.2 2.4h3.2v11.2H9.2z');
+  }
+  function stopPlay() {
+    playing = false;
+    $('#h-play').setAttribute('aria-label', 'Play through history');
+    $('#h-play-icon').setAttribute('d', 'M4 2.2v11.6l9.6-5.8z');
+  }
+
+  // ---- the panel
+  function renderHistory() {
+    const y = hy;
+    const pop = snap.cities.reduce((a, c) => a + c.pop, 0);
+    $('#h-stats').innerHTML = [[C.fmt(snap.cities.length), snap.cities.length === 1 ? 'city' : 'cities'], [C.fmt(snap.states.length), snap.states.length === 1 ? 'state' : 'states'], [fmtPeopleShort(pop), 'people']]
+      .map(([b, t]) => `<div class="stat"><b>${b}</b><span>${t}</span></div>`).join('');
+    // peoples who have appeared by now, with the tongues their speech has split into
+    const roots = annals.cultures.filter(c => !c.parent && c.born <= y);
+    const rootOf = c => (c.parent ? rootOf(c.parent) : c);
+    $('#h-peoples').innerHTML = roots.map(c => {
+      const first = annals.cities.find(ct => ct.culture === c || AN.cultureAt(ct, ct.founded) === c);
+      const kids = annals.cultures.filter(d => d.parent && d.born <= y && rootOf(d) === c).map(d => d.autonym);
+      const uniq = [...new Set(kids)];
+      const sub = `from year ${c.born}, first town ${first ? C.esc(AN.nameAt(first, y)[1]) : '—'}${c.id === 0 ? ' · named the places on this map' : ''}` +
+        (uniq.length ? `<br>Their speech has become ${C.esc(andList(uniq.slice(0, 6)))}${uniq.length > 6 ? ' and more' : ''}.` : '');
+      return `<li><span class="sw" style="background:${hsl(c.hue, 48, 54)}"></span><b>${C.esc(c.autonym)}</b><span class="sub">${sub}</span></li>`;
+    }).join('');
+    // the largest states this year
+    $('#h-states-h').textContent = 'Largest states in year ' + y;
+    const ol = $('#h-states');
+    ol.innerHTML = '';
+    for (const st of snap.states.slice(0, 8)) {
+      const li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(st.p === selState));
+      b.innerHTML = `<span class="sw" style="background:${stateCss(st.p)}"></span><span class="nm">${C.esc(stateTitle(st.p, y))}</span>` +
+        `<span class="meta">${st.n} ${st.n === 1 ? 'city' : 'cities'} · ${fmtPeopleShort(st.pop)}</span>`;
+      b.addEventListener('click', () => selectState(st.p, true));
+      li.appendChild(b); ol.appendChild(li);
+    }
+    syncChronicle(false);
+    // the caption: the latest notable thing, if it is recent
+    capEvent = null;
+    for (let i = annals.events.length - 1; i >= 0; i--) {
+      const e = annals.events[i];
+      if (e.year > y) continue;
+      if (e.year < y - 120) break;
+      if (e.imp >= 2) { capEvent = e; break; }
+    }
+    $('#h-cap').innerHTML = capEvent ? `<b>${capEvent.year}</b> · ${C.esc(capEvent.text)}` : '';
+    $('#h-cap').title = capEvent ? capEvent.text : '';
+  }
+  const andList = xs => xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
+
+  function renderChronicle() {
+    const ol = $('#h-chron'), all = $('#h-all').checked;
+    ol.innerHTML = '';
+    chronItems = []; chronShown = 0; chronNow = [];
+    const frag = document.createDocumentFragment();
+    for (const e of annals.events) {
+      if (!all && e.imp < 2) continue;
+      const li = document.createElement('li');
+      li.className = e.imp >= 3 ? 'imp3' : e.imp < 2 ? 'minor' : '';
+      li.hidden = true;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = `<b>${e.year}</b><span>${C.esc(e.text)}</span>`;
+      b.addEventListener('click', () => goEvent(e));
+      li.appendChild(b); frag.appendChild(li);
+      chronItems.push([e.year, li]);
+    }
+    ol.appendChild(frag);
+    if (snap) syncChronicle(true);
+  }
+  function syncChronicle(jump) {
+    const ol = $('#h-chron');
+    const stick = jump || ol.scrollHeight - ol.scrollTop - ol.clientHeight < 60;
+    let lo = 0, hi = chronItems.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (chronItems[m][0] <= hy) lo = m + 1; else hi = m; }
+    for (let i = chronShown; i < lo; i++) chronItems[i][1].hidden = false;
+    for (let i = lo; i < chronShown; i++) chronItems[i][1].hidden = true;
+    chronShown = lo;
+    for (const li of chronNow) li.classList.remove('now');
+    chronNow = [];
+    for (let i = lo - 1; i >= 0 && chronItems[i][0] === hy; i--) { chronItems[i][1].classList.add('now'); chronNow.push(chronItems[i][1]); }
+    $('#h-chron-empty').hidden = lo > 0;
+    if (stick) ol.scrollTop = ol.scrollHeight;
+  }
+  function goEvent(e) {
+    if (e.k < 0) return;
+    const lat = world.LAT[(e.k / world.W) | 0] / DEG, lon = ((e.k % world.W) + 0.5) / world.W * 360 - 180;
+    if (e.city && alive(e.city, hy)) selectCity(e.city, false);
+    flyTo(lat, lon, Math.max(prefs.view === 'globe' ? view.zoom : mapv.zoom / 1.1, 1.8));
+    const r = stage.getBoundingClientRect();
+    if (r.bottom < 80 || r.top > innerHeight - 80) stage.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  // ---- cards
+  function clearHistSel() {
+    const had = selState;
+    selCity = null; selState = null;
+    if (had) { paintPolitics(); if (snap) renderHistory(); }
+  }
+  function selectCity(ct, flyThere, quiet) {
+    const y = hy, had = selState;
+    selCity = ct; selState = null; selected = null; pinPoint = null;
+    if (had) { paintPolitics(); renderHistory(); }
+    for (const g of feats) if (g._btn) g._btn.setAttribute('aria-pressed', 'false');
+    const p = AN.ownerAt(annals, ct, y), cap = AN.capitalAt(annals, p, y) === ct;
+    const [, nm, gl] = AN.nameAt(ct, y), cul = AN.cultureAt(ct, y);
+    const step = (y / AN.STEP) | 0, pop = ct.pops[step] || ct.pops[Math.max(0, step - 1)];
+    const from = ct.from >= 0 ? annals.cities[ct.from] : null;
+    const rows = [
+      ['People', fmtPeople(pop)],
+      ['Held by', stateTitle(p, y) + (cap ? ', as its capital' : '')],
+      ['Speech', cul.autonym],
+      ['Founded', `year ${ct.founded}, ` + (from ? 'from ' + AN.nameAt(from, ct.founded)[1] : 'the first town of the ' + AN.cultureAt(ct, ct.founded).autonym)],
+    ];
+    const old = ct.names.filter(n => n[0] <= y && n[1] !== nm).map(n => n[1]);
+    if (old.length) rows.push(['Once called', andList([...new Set(old)])]);
+    const WORK = { walls: 'walls', temple: 'temple', palace: 'palace', library: 'library', lighthouse: 'lighthouse', bridge: 'bridge', road: 'road', aqueduct: 'aqueduct', observatory: 'observatory', tomb: 'tomb', canal: 'canal' };
+    const works = ct.works.filter(w => w.year <= y).map(w => `${WORK[w.kind]} (${w.year})`);
+    if (works.length) rows.push(['Built', andList(works)]);
+    let last = null;
+    for (const e of annals.events) { if (e.year > y) break; if (e.imp >= 1 && (e.city === ct || e.from === ct) && e.type !== 'rise') last = e; }
+    if (last) rows.push(['Lately', last.year + ': ' + last.text]);
+    showPin(nm, (gl ? '“' + gl + '”' : 'meaning lost') + ' · a city in year ' + y, rows);
+    if (flyThere) flyTo(cityPos[ct.id][0], cityPos[ct.id][1], Math.max(prefs.view === 'globe' ? view.zoom : mapv.zoom / 1.1, 2));
+    dirty = true;
+  }
+  function selectState(p, flyThere, quiet) {
+    const y = hy, st = snap.states.find(s => s.p === p);
+    if (!st) return;
+    const changed = selState !== p;
+    selState = p; selCity = null; selected = null; pinPoint = null;
+    for (const g of feats) if (g._btn) g._btn.setAttribute('aria-pressed', 'false');
+    if (changed) { paintPolitics(); renderHistory(); }
+    const cul = AN.cultureAt(p, y), r = AN.rulerAt(p, y), lit = r && r.culture.wroteAt != null && r.culture.wroteAt <= y;
+    const parent = p.parent >= 0 ? annals.polities[p.parent] : null;
+    const rows = [
+      ['Capital', AN.nameAt(st.capital, y)[1]],
+      ['Cities', String(st.n)],
+      ['People', fmtPeople(st.pop)],
+      ['Speech', cul.autonym],
+      lit ? ['Ruler', `${r.name}${r.epithet ? ' ' + r.epithet : ''}, since ${r.since}`] : null,
+      ['Since', `year ${p.born}` + (parent ? `, out of ${stateName(parent, p.born)}` : '')],
+    ];
+    showPin(stateTitle(p, y), KINDN[st.kind] + ' in year ' + y, rows);
+    if (flyThere) {
+      const c = centres.get(p.id);
+      const z = c ? C.clamp(2.2 - Math.log10(c.cells) * 0.45, 1, 2.4) : 1.6;
+      if (c) flyTo(c.lat, c.lon, z);
+    }
+    dirty = true;
+  }
+
+  // ---- on the map
+  // the population of the n-th largest city this year, below which towns show as specks
+  function popRank(n) {
+    if (!snap._sorted) snap._sorted = snap.cities.map(c => c.pop).sort((a, b) => b - a);
+    const a = snap._sorted;
+    return n >= a.length ? 0 : a[n];
+  }
+  function cityNear(x, y, rad) {
+    if (!snap) return null;
+    let best = null, bd = rad * rad;
+    for (const c of snap.cities) {
+      const [la, lo] = cityPos[c.ct.id], p = project(la, lo);
+      if (prefs.view === 'globe' && p.z < 0.06) continue;
+      const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+  function drawHistory(ctx, zoom, boxes) {
+    const globeView = prefs.view === 'globe';
+    const pxRad = globeView ? radius() : mapPx() / C.TAU;     // screen pixels per radian at the centre
+    const cellSr = (C.TAU / world.W) * (Math.PI / world.H);
+    ctx.save();
+    ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    // state names, across the land they hold
+    if (prefs.labels) {
+      for (const st of snap.states) {
+        if (st.n < 2) continue;
+        const c = centres.get(st.p.id);
+        if (!c) continue;
+        const diam = 2 * Math.sqrt(c.area * cellSr / Math.PI) * pxRad;
+        if (diam < 50) continue;
+        const p = project(c.lat, c.lon);
+        let alpha = 0.92;
+        if (globeView) { if (p.z < 0.15) continue; alpha *= C.smoothstep(0.15, 0.4, p.z); }
+        const text = st.p.name.toUpperCase();
+        let size = C.clamp(diam / 7, 10.5, 20);
+        ctx.font = `650 ${size}px Recursive, ui-sans-serif, system-ui, sans-serif`;
+        if ('letterSpacing' in ctx) ctx.letterSpacing = (size * 0.14).toFixed(1) + 'px';
+        let tw = ctx.measureText(text).width;
+        if (tw > diam * 1.25) {
+          size = Math.max(10, size * diam * 1.25 / tw);
+          ctx.font = `650 ${size}px Recursive, ui-sans-serif, system-ui, sans-serif`;
+          if ('letterSpacing' in ctx) ctx.letterSpacing = (size * 0.14).toFixed(1) + 'px';
+          tw = ctx.measureText(text).width;
+          if (tw > diam * 1.6) continue;
+        }
+        const b = [p.x - tw / 2 - 3, p.y - size * 0.6, p.x + tw / 2 + 3, p.y + size * 0.6];
+        if (boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue;
+        boxes.push(b);
+        const [h, s0, l0] = st.p.hsl;
+        ctx.globalAlpha = alpha * (selState && selState !== st.p ? 0.5 : 1);
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = 'rgba(7, 9, 15, 0.7)'; ctx.lineWidth = 3.4;
+        ctx.strokeText(text, p.x, p.y);
+        ctx.fillStyle = hsl(h, Math.min(80, s0 + 12), Math.max(80, l0 + 30));
+        ctx.fillText(text, p.x, p.y);
+      }
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    }
+    // cities: every one as a dot, the biggest and the capitals by name
+    const vis = [];
+    for (const c of snap.cities) {
+      const [la, lo] = cityPos[c.ct.id], p = project(la, lo);
+      if (globeView ? p.z < 0.06 : (p.x < -30 || p.x > SW + 30 || p.y < -30 || p.y > SH + 30)) continue;
+      vis.push({ c, p, a: globeView ? C.smoothstep(0.06, 0.25, p.z) : 1 });
+    }
+    const zs = C.clamp(0.7 + 0.28 * zoom, 0.9, 1.7);
+    // only the larger towns count at a distance; the rest are specks until you come closer
+    const nState = new Map(snap.states.map(s => [s.p, s.n]));
+    const rankCut = snap.cities.length <= 1 ? 1 : popRank(Math.round(60 * zoom * zoom));
+    for (const v of vis) {
+      const { c, p } = v;
+      const big = c.capital && nState.get(c.p) >= 2;
+      v.big = big;
+      if (!big && c.pop < rankCut && c.ct !== selCity) {
+        v.r = 0.9; v.speck = true;
+        ctx.globalAlpha = v.a * 0.55; ctx.fillStyle = '#f6f1e8';
+        ctx.fillRect(p.x - 0.9, p.y - 0.9, 1.8, 1.8);
+        continue;
+      }
+      const r = C.clamp(0.8 + 0.7 * Math.log10(c.pop / 400), 0.9, 3.2) * zs;
+      v.r = r;
+      ctx.globalAlpha = v.a;
+      if (big) {
+        ctx.fillStyle = 'rgba(7, 9, 15, 0.8)';
+        ctx.beginPath(); ctx.arc(p.x, p.y, r + 3.2, 0, C.TAU); ctx.fill();
+        ctx.strokeStyle = '#f6f1e8'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r + 2.2, 0, C.TAU); ctx.stroke();
+      } else {
+        ctx.fillStyle = 'rgba(7, 9, 15, 0.75)';
+        ctx.beginPath(); ctx.arc(p.x, p.y, r + 1.2, 0, C.TAU); ctx.fill();
+      }
+      ctx.fillStyle = '#f6f1e8';
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, C.TAU); ctx.fill();
+    }
+    if (selCity) {
+      const v = vis.find(v => v.c.ct === selCity);
+      if (v) {
+        ctx.globalAlpha = 1; ctx.strokeStyle = '#9fd0f0'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(v.p.x, v.p.y, v.r + 5, 0, C.TAU); ctx.stroke();
+      }
+    }
+    if (prefs.labels || selCity) {
+      const order = vis.slice().sort((a, b) => (b.c.ct === selCity) - (a.c.ct === selCity) || b.big - a.big || b.c.pop - a.c.pop);
+      const max = Math.round(8 + 9 * zoom * zoom);
+      let n = 0;
+      ctx.textAlign = 'left';
+      for (const v of order) {
+        const isSel = v.c.ct === selCity;
+        if (!isSel && (!prefs.labels || n >= max || v.speck)) continue;
+        const size = v.big ? 12.5 : 11.5;
+        ctx.font = `${v.big ? 700 : 560} ${size}px Recursive, ui-sans-serif, system-ui, sans-serif`;
+        const tw = ctx.measureText(v.c.name).width;
+        const lx = v.p.x + v.r + (v.big ? 6 : 4), ly = v.p.y;
+        const b = [lx - 2, ly - size * 0.62, lx + tw + 2, ly + size * 0.62];
+        if (!isSel && boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue;
+        boxes.push(b, [v.p.x - v.r - 2, v.p.y - v.r - 2, v.p.x + v.r + 2, v.p.y + v.r + 2]);
+        n++;
+        ctx.globalAlpha = v.a;
+        ctx.strokeStyle = 'rgba(7, 9, 15, 0.75)'; ctx.lineWidth = 3.2;
+        ctx.strokeText(v.c.name, lx, ly);
+        ctx.fillStyle = isSel ? '#9fd0f0' : v.big ? '#fbf7ef' : '#e9e3d8';
+        ctx.fillText(v.c.name, lx, ly);
+      }
+    }
+    ctx.restore();
+  }
+
   // ---------------------------------------------------------------- legend
   function renderLegend() {
     const el = $('#legend'), layer = prefs.layer;
@@ -686,9 +1125,15 @@
       dirty = true;
     });
   }
+  $('#t-hist').addEventListener('click', () => setHistory(!prefs.history));
+  $('#h-play').addEventListener('click', () => (playing ? stopPlay() : startPlay()));
+  $('#h-year').addEventListener('input', e => { stopPlay(); pendingYear = Number(e.target.value); showYear(pendingYear); });
+  $('#h-all').addEventListener('change', () => { if (annals) renderChronicle(); });
+  $('#h-cap').addEventListener('click', () => { if (capEvent) goEvent(capEvent); });
   $('#new').addEventListener('click', () => { if (!busy) build(C.seedWord()); });
   $('#seedform').addEventListener('submit', e => { e.preventDefault(); if (!busy) build($('#seed').value); });
   $('#pin-x').addEventListener('click', () => {
+    clearHistSel();
     selected = null; pinPoint = null; hidePin(); dirty = true;
     for (const g of feats) if (g._btn) g._btn.setAttribute('aria-pressed', 'false');
   });
@@ -747,6 +1192,7 @@
   $('#v-map').setAttribute('aria-pressed', String(prefs.view === 'map'));
   $('#layer').value = prefs.layer;
   renderLegend();
+  syncHistUI();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const f of feats) f._tw = null; dirty = true; });
 
   let sinceDraw = 0;
@@ -763,5 +1209,6 @@
   build(C.store.get('globe:seed', null) || C.seedWord());
 
   // debug handle for headless checks
-  window.globeApp = { get world() { return world; }, get feats() { return feats; }, view, mapv, prefs, build, setView, setLayer, selectFeature, showPlace, project, pick };
+  window.globeApp = { get world() { return world; }, get feats() { return feats; }, get annals() { return annals; }, get year() { return hy; },
+    view, mapv, prefs, build, setView, setLayer, selectFeature, showPlace, project, pick, setHistory, setYear, selectCity, selectState };
 })();

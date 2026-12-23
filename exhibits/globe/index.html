@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Globe</title>
-<meta name="claude:search" content="A procedural planet generator: type a seed word and a whole world forms, with drifting tectonic plates raising mountain ranges and ocean trenches, winds carrying rain into rain shadows, rivers finding the sea, climate zones and biomes, all named in a made-up language. Spin the 3D globe or read it as a flat map, switch to temperature, rainfall, elevation or plate layers, and browse a gazetteer of continents, oceans, rivers and peaks. Like a fantasy world map maker or a terrain generator.">
+<meta name="claude:search" content="A procedural planet generator: type a seed word and a whole world forms, with drifting tectonic plates raising mountain ranges and ocean trenches, winds carrying rain into rain shadows, rivers finding the sea, climate zones and biomes, all named in a made-up language. Spin the 3D globe or read it as a flat map, switch to temperature, rainfall, elevation or plate layers, and browse a gazetteer of continents, oceans, rivers and peaks. Then run 3,000 years of history: peoples settle the best land, found cities, learn writing, bronze and sail, wage wars, build empires that split apart, and their languages drift into new tongues, all told in a chronicle with borders on a timeline. Like a fantasy world map maker, a terrain generator or a history simulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -60,6 +60,19 @@
   .legend b { color: var(--ink); font-weight: 600; }
   .zoombar { position: absolute; right: 14px; bottom: 12px; display: flex; gap: 6px; z-index: 2; }
   .zoombar button { min-width: 44px; min-height: 44px; background: color-mix(in srgb, var(--panel) 85%, transparent); }
+  .timeline { position: absolute; left: 14px; right: 14px; bottom: 12px; z-index: 2; display: grid; gap: 1px; padding: 5px 10px 6px 5px; background: color-mix(in srgb, var(--panel) 90%, transparent); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  .tl-row { display: flex; align-items: center; gap: 10px; }
+  .tl-play { min-width: 40px; min-height: 40px; padding: 0; display: grid; place-items: center; }
+  .tl-play svg { width: 15px; height: 15px; fill: currentColor; }
+  #h-year { flex: 1; min-width: 0; }
+  .tl-year { font-variant-numeric: tabular-nums; font-weight: 750; font-size: 16px; white-space: nowrap; min-width: 5.6em; text-align: right; }
+  .tl-year span { color: var(--muted); font-weight: 500; font-size: 13px; }
+  .tl-cap { display: block; width: 100%; min-height: 22px; padding: 0 2px 0 50px; border: 0; background: transparent; text-align: left; font-size: 13px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tl-cap:hover { color: var(--ink); background: transparent; }
+  .tl-cap b { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .stage.hist .zoombar { bottom: 94px; }
+  .stage.hist .readout { bottom: 98px; }
+  .stage.hist .legend { bottom: 148px; }
   .nogl { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; font-size: 14px; z-index: 2; }
 
   aside { overflow-y: auto; border-left: 1px solid var(--line); padding: 16px 16px 28px; display: grid; gap: 20px; align-content: start; }
@@ -104,6 +117,33 @@
   .settings label output { color: var(--muted); font-variant-numeric: tabular-nums; }
   footer.note { font-size: 13px; color: var(--muted); }
 
+  .hist h3 { font-size: 14px; font-weight: 720; margin: 18px 0 6px; }
+  .hist .stats { margin-top: 10px; }
+  .peoples, .states, .chron { list-style: none; margin: 0; padding: 0; }
+  .peoples li { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 1px 9px; padding: 5px 0; font-size: 14px; }
+  .peoples .sw, .states .sw { width: 12px; height: 12px; border-radius: 3px; }
+  .peoples .sw { margin-top: 4px; }
+  .peoples b { font-weight: 720; }
+  .peoples .sub { grid-column: 2; font-size: 13px; color: var(--muted); }
+  .states { display: grid; gap: 2px; }
+  .states button { width: 100%; display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 0 9px; padding: 6px 8px; min-height: 40px; text-align: left; border-color: transparent; background: transparent; font-weight: 650; }
+  .states button:hover { background: var(--panel); border-color: var(--line); }
+  .states button[aria-pressed=true] { background: var(--panel); color: var(--ink); border-color: var(--accent); }
+  .states .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .states .meta { font-size: 13px; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .chron-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 6px; }
+  .chron-head h3 { margin: 0; }
+  .chron-head label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .chron { max-height: 440px; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4px 0; }
+  .chron button { width: 100%; display: grid; grid-template-columns: 3.2em minmax(0, 1fr); gap: 8px; padding: 6px 6px 6px 2px; min-height: 0; border: 0; border-radius: 6px; background: transparent; text-align: left; font-weight: 450; font-size: 14px; line-height: 1.42; }
+  .chron button:hover { background: var(--panel); }
+  .chron b { font-weight: 650; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+  .chron .imp3 span { font-weight: 640; }
+  .chron .minor span { color: var(--muted); }
+  .chron .now b { color: var(--accent); }
+  .chron-empty { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
+
+  @media (max-width: 1240px) { header h1 small { display: none; } }
   @media (max-width: 900px) {
     body { height: auto; overflow: auto; }
     main { grid-template-columns: 1fr; }
@@ -113,6 +153,10 @@
   }
   @media (max-width: 700px) {
     .pin { top: auto; bottom: 66px; left: 8px; right: 8px; max-width: none; }
+    .stage.hist .pin { bottom: 94px; max-height: calc(100% - 150px); overflow-y: auto; }
+    .timeline { left: 8px; right: 8px; bottom: 8px; }
+    .stage.hist .zoombar { display: none; }
+    .stage.hist .readout { display: none; }
     .toggles { right: 8px; top: 8px; }
     .legend { left: 10px; right: auto; bottom: 14px; width: 180px; }
   }
@@ -143,6 +187,7 @@
     <option value="rain">Rainfall</option>
     <option value="plates">Plates</option>
   </select>
+  <button id="t-hist" aria-pressed="false">History</button>
 </header>
 <main>
   <div class="stage" id="stage">
@@ -167,6 +212,14 @@
       <button id="z-out" aria-label="Zoom out">−</button>
       <button id="z-in" aria-label="Zoom in">+</button>
     </div>
+    <div class="timeline hidden" id="timeline">
+      <div class="tl-row">
+        <button class="tl-play" id="h-play" aria-label="Play through history"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="h-play-icon" d="M4 2.2v11.6l9.6-5.8z"/></svg></button>
+        <input type="range" id="h-year" min="0" max="3000" step="10" value="3000" aria-label="Year">
+        <div class="tl-year" id="h-yearout"><span>year</span> 3000</div>
+      </div>
+      <button class="tl-cap" id="h-cap" type="button"></button>
+    </div>
     <div class="nogl hidden" id="nogl">This browser can't draw the 3D globe, so here is the map.</div>
     <div class="veil" id="veil"><div class="box"><p id="veil-msg">Cooling the crust</p><div class="bar"><i id="veil-bar"></i></div></div></div>
   </div>
@@ -178,6 +231,18 @@
       <p id="p-visit" class="visit" hidden></p>
       <p class="intro">Every world here grows from its seed word. Plates drift and collide to raise mountains, winds carry rain until the mountains wring it out, rivers find their way down to the sea, and the climate decides what grows where.</p>
       <div class="stats" id="stats"></div>
+    </section>
+    <section class="hist" id="h-sec" hidden>
+      <h2>History</h2>
+      <p class="intro" id="h-intro"></p>
+      <div class="stats" id="h-stats"></div>
+      <h3>Peoples</h3>
+      <ul class="peoples" id="h-peoples"></ul>
+      <h3 id="h-states-h">Largest states</h3>
+      <ol class="states" id="h-states"></ol>
+      <div class="chron-head"><h3>Chronicle</h3><label><input type="checkbox" id="h-all"> Every event</label></div>
+      <ol class="chron" id="h-chron" aria-label="Chronicle"></ol>
+      <p class="chron-empty" id="h-chron-empty" hidden>Nothing has happened yet. Move the year forward or press play.</p>
     </section>
     <section>
       <h2>What covers the land</h2>
@@ -207,6 +272,7 @@
 <script src="lang.js"></script>
 <script src="features.js"></script>
 <script src="render.js"></script>
+<script src="annals.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

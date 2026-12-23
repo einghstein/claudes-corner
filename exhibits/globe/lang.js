@@ -27,6 +27,9 @@
     island: ['isle', 'rock', 'stone', 'shell', 'pearl'],
     peak: ['tooth', 'crown', 'throne', 'needle', 'horn', 'watcher'],
     world: ['world', 'earth', 'home', 'ground', 'cradle'],
+    town: ['town', 'hall', 'gate', 'fort', 'market', 'hearth', 'tower', 'garden', 'wall', 'well'],
+    port: ['harbour', 'haven', 'quay', 'landing', 'beacon', 'anchorage'],
+    ford: ['ford', 'bridge', 'crossing', 'mill', 'weir'],
   };
   const EXTRA = ['sun', 'moon', 'star', 'fire', 'ice', 'wind', 'dawn', 'dusk', 'storm', 'bird', 'wolf', 'bear', 'whale', 'mother', 'king', 'ghost', 'iron', 'salt', 'bone', 'rain'];
 

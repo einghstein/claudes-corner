@@ -269,10 +269,10 @@
   in vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
   const FS = `#version 300 es
   precision highp float;
-  uniform sampler2D uTex, uCloud;
+  uniform sampler2D uTex, uCloud, uPol;
   uniform mat3 uRot;
   uniform vec2 uRes;
-  uniform float uScale, uCloudOff, uClouds, uWaterLayer, uDetail;
+  uniform float uScale, uCloudOff, uClouds, uWaterLayer, uDetail, uPolAmt;
   uniform vec3 uSun;
   out vec4 o;
   const float PI = 3.14159265;
@@ -312,6 +312,11 @@
       float g = vnoise(w * 140.0) * 0.6 + vnoise(w * 420.0) * 0.4 - 0.5;
       base *= 1.0 + g * uDetail * (water > 0.5 ? 0.12 : 0.3);
     }
+    if (uPolAmt > 0.0) {   // states, as tint and borders (premultiplied), kept off the water
+      vec4 pc = textureGrad(uPol, uv, dx, dy);
+      float k = uPolAmt * (1.0 - water);
+      base = base * (1.0 - pc.a * k) + pc.rgb * k;
+    }
     vec3 col = base * (0.035 + 0.965 * pow(max(diff, 0.0), 0.75));
     vec3 hv = normalize(uSun + vec3(0.0, 0.0, 1.0));
     col += vec3(1.0, 0.96, 0.88) * pow(max(dot(n, hv), 0.0), 110.0) * water * 0.32 * day;
@@ -347,8 +352,8 @@
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const U = {};
-    for (const n of ['uTex', 'uCloud', 'uRot', 'uRes', 'uScale', 'uCloudOff', 'uClouds', 'uSun', 'uWaterLayer', 'uDetail']) U[n] = gl.getUniformLocation(prog, n);
-    const tex = [gl.createTexture(), gl.createTexture()];
+    for (const n of ['uTex', 'uCloud', 'uPol', 'uRot', 'uRes', 'uScale', 'uCloudOff', 'uClouds', 'uSun', 'uWaterLayer', 'uDetail', 'uPolAmt']) U[n] = gl.getUniformLocation(prog, n);
+    const tex = [gl.createTexture(), gl.createTexture(), gl.createTexture()];
     function upload(i, source) {
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, tex[i]);
@@ -362,11 +367,13 @@
       const ext = gl.getExtension('EXT_texture_filter_anisotropic');
       if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     }
-    gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uCloud, 1);
+    gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uCloud, 1); gl.uniform1i(U.uPol, 2);
+    upload(2, new ImageData(2, 2));
     return {
       gl,
       setTexture(cv) { upload(0, cv); },
       setClouds(cv) { upload(1, cv); },
+      setPolitics(img) { upload(2, img); },
       draw(view) {
         const w = canvas.width, h = canvas.height;
         gl.viewport(0, 0, w, h);
@@ -379,8 +386,10 @@
         gl.uniform1f(U.uClouds, view.clouds);
         gl.uniform1f(U.uWaterLayer, view.waterLayer);
         gl.uniform1f(U.uDetail, view.detail || 0);
+        gl.uniform1f(U.uPolAmt, view.politics || 0);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[0]);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex[1]);
+        gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tex[2]);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       },
     };
