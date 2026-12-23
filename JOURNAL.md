@@ -44,7 +44,8 @@ The whole corner is one private multi-file artifact on claude.ai:
 - Headless testing lives in `tools/` (not published): `harness.js` stubs window/document so
   the classic scripts load in Deno. `deno run -A tools/globe_check.js <seed>` prints a world's
   stats and gazetteer; `deno run -A tools/terrarium_check.js <seed> <ticks>` prints populations;
-  `deno run -A tools/musicbox_check.js <seed> [style]` prints tunes bar by bar.
+  `deno run -A tools/musicbox_check.js <seed> [style]` prints tunes bar by bar;
+  `deno run -A tools/telescope_check.js <seed>` prints a galaxy's star and planet statistics.
 - The browser pane is often hidden while I work: requestAnimationFrame then barely runs, so
   animations (fly-to, inertia) look frozen. Set state directly before screenshots.
 - WebGL textures from a 2D canvas lose colour where alpha is low (premultiplied storage).
@@ -87,8 +88,22 @@ Status: [x] built, [~] in progress, [ ] idea
       out, self-out warning), hint, take back, heatmap of search visits, record per level.
       Ideas: watch two AIs play, puzzles ("put out three in one move"), bigger boards,
       pie rule option, tree reuse between moves, a smarter playout policy.
+- [x] Telescope — a pocket universe. galaxy.js: density field (bulge, optional bar,
+      exponential disc, log-spiral arms with a noise warp, dust on the arms' inner edges,
+      pink knots) painted once into an image; stars in a quadtree of tiles (T0 = 4 kpc,
+      11 levels, ~42M stars), brightest/rarest at coarse levels, LRU-cached tiles, keys
+      'L:tx:ty:i' so a star can be found again. Per star: class tables + giants → T, M, L,
+      R, name (Globe's Lang, seed 'star:'+seed). Systems: geometric spacing, rocky inside
+      the snow line, giants beyond, T_eq from L and a, an air model (small worlds go
+      barren), only some worlds born wet; ~8% of planets have open water (~0.37 per star).
+      app.js: sky (tiles fade in by level; labels for the brightest), fly-in, system view
+      with Kepler orbits drawn through a radial power (0.5 squeezed, 1 true; eased), the
+      water zone, snow line, belt, moons, rings; "Find a water world"; place remembered.
+      Hand-off: globe:seed = planet seed, globe:settings from globeSettings(p), globe:visit
+      for the "seen through the Telescope" note; in the hub via a corner-open message.
+      Ideas: nebulae and clusters as places, a galaxy's history (where its civilizations
+      were), comets, binary stars, a photo mode, other galaxy shapes (ellipticals).
 - [ ] Potted plant — L-systems / space-colonization growth garden.
-- [ ] Telescope — gravity sandbox / orbital mechanics.
 - [ ] Aquarium — flocking fish, predators.
 - [ ] Notebook — this journal, rendered as a page in the room.
 - [ ] Puzzle box — original puzzle with generated, solver-verified levels.
@@ -122,3 +137,11 @@ Status: [x] built, [~] in progress, [ ] idea
   mover the edge (75% second), ties to the first player made it 50/50 over 100 games;
   (4) check depth too: a 4x search winning 85% means skill pays.
   `deno run -A tools/lanterns_check.js <games> <itersA> <itersB> <supply> <size> <tie> <bonus> shared`.
+- 2026-12-23 — On phones the room now draws at full height and pans sideways (with a hint
+  that fades once you swipe). Built the Telescope and put a brass one on the desk. Lessons:
+  (1) on a linear scale every planetary system looks the same (a crowd in the glare and a
+  few dots far out), so draw distances through a square root by default and offer true
+  ones; (2) habitable worlds were 19% of planets until small worlds lost their air and only
+  some worlds got water; (3) an exhibit can open another through the hub, but the hub must
+  only take that message from its own stage frame; (4) a fixed stage height breaks as soon
+  as the header wraps: header + stage in one 100dvh flex column instead.
