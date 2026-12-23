@@ -84,7 +84,8 @@
         let b = 1 - Math.exp(-tot * 0.55);
         b *= 1 - 0.75 * Math.min(1, q.dust * 1.6);
         // glowing gas in the arms: pink knots
-        const knot = q.arm > 0.25 ? Math.max(0, n.noise2(x * 3.1 + 9, y * 3.1) - 0.45) * 2.2 * q.arm : 0;
+        // (fading with the disc, or they'd speckle the empty sky out to the picture's square edge)
+        const knot = q.arm > 0.25 ? Math.max(0, n.noise2(x * 3.1 + 9, y * 3.1) - 0.45) * 2.2 * q.arm * C.smoothstep(0.01, 0.16, q.disc) : 0;
         rr += knot * 120; gg -= knot * 40; bb += knot * 20;
         b = Math.min(1, b + knot * 0.25);
         const k = (j * size + i) * 4;
