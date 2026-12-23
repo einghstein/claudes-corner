@@ -316,7 +316,9 @@
     if (!h || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-    drag = { part: h.part, id: e.pointerId, x, y, moved: false, angle: h.angle };
+    // taken by the rim a knob turns round its middle; taken by the middle, up and right turn it up
+    const knob = h.part === 'volume' || h.part === 'tuning';
+    drag = { part: h.part, id: e.pointerId, x, y, px: x, py: y, moved: false, angle: h.angle, slide: knob && view.knobFar(h.part, x, y) < 0.5 };
     if (h.part === 'dial') tuneTo(h.freq, false);
   });
   canvas.addEventListener('pointermove', e => {
@@ -334,8 +336,11 @@
       if (h && h.part === 'dial') tuneTo(h.freq, true);
       else tuneTo(dialFreq(x), true);
     } else if (drag.part === 'tuning' || drag.part === 'volume') {
-      const a = view.knobAngle(drag.part, x, y), da = wrapAngle(a - drag.angle);
-      drag.angle = a;
+      const a = view.knobAngle(drag.part, x, y);
+      let da = wrapAngle(a - drag.angle);
+      // straight across the middle the angle means nothing, so go by the distance there too
+      if (drag.slide || Math.abs(da) > 1.4 || view.knobFar(drag.part, x, y) < 0.4) da = (x - drag.px - (y - drag.py)) * 0.028;
+      drag.angle = a; drag.px = x; drag.py = y;
       if (drag.part === 'tuning') tuneTo(target + da / (2 * Math.PI) * 360, true);
       else {
         const v = C.clamp(vol + da / (1.5 * Math.PI), 0, 1);

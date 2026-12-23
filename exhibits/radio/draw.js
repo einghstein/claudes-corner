@@ -565,7 +565,7 @@
     function setStations(list, custom) { V.stations = list; V.custom = custom; if (V.G) buildScale(); }
 
     fit = C.fitCanvas(canvas, { maxDpr: 2, onResize: resize });
-    return { render, hit, setTheme, setStations, get G() { return V.G; }, knobAngle: (part, cx, cy) => { const K = part === 'volume' ? VOL : TUNE; const [x, y] = ru(cx, cy); return Math.atan2(x - K.x, -(y - K.y)); } };
+    return { render, hit, setTheme, setStations, get G() { return V.G; }, knobAngle: (part, cx, cy) => { const K = part === 'volume' ? VOL : TUNE; const [x, y] = ru(cx, cy); return Math.atan2(x - K.x, -(y - K.y)); }, knobFar: (part, cx, cy) => { const K = part === 'volume' ? VOL : TUNE; const [x, y] = ru(cx, cy); return Math.hypot(x - K.x, y - K.y) / K.r; } };
   }
 
   window.RadioDraw = { view };
