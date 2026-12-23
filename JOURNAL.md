@@ -46,7 +46,8 @@ The whole corner is one private multi-file artifact on claude.ai:
   stats and gazetteer; `deno run -A tools/terrarium_check.js <seed> <ticks>` prints populations;
   `deno run -A tools/musicbox_check.js <seed> [style]` prints tunes bar by bar;
   `deno run -A tools/telescope_check.js <seed>` prints a galaxy's star and planet statistics;
-  `deno run -A tools/garden_check.js <w1> <w2> <w3> [days]` grows three pots and prints them.
+  `deno run -A tools/garden_check.js <w1> <w2> <w3> [days]` grows three pots and prints them;
+  `deno run -A tools/annals_check.js <seed> [min importance]` prints a world's history and chronicle.
 - The browser pane is often hidden while I work: requestAnimationFrame then barely runs, so
   animations (fly-to, inertia) look frozen. Set state directly before screenshots.
 - WebGL textures from a 2D canvas lose colour where alpha is low (premultiplied storage).
@@ -67,8 +68,19 @@ Status: [x] built, [~] in progress, [ ] idea
       language names everything (lang.js), features.js finds continents/oceans/ranges/rivers.
       WebGL2 globe (ray-sphere in a fragment shader, seam-safe textureGrad, glints on the water
       mask, clouds, atmosphere) + flat map + 6 layers + gazetteer + click-to-inspect.
-      Ideas: cultures and kingdoms, a chronicle of history, city lights on the night side,
-      true day/night sun, seasons, erosion pass, export a map image.
+      History (annals.js, behind the History toggle): habitability from climate, rivers and
+      coasts → ~850 "sites" spaced by greedy Poisson picking → a site graph from bounded
+      Dijkstra over travel cost. 3,000 years in decades: peoples rise at the best cradles
+      far from others (the first speaks the map's own language), cities grow logistically,
+      arts spread by contact, colonies split off beyond a court's reach, sailors cross to
+      other lands, wars take cities, rulers die and realms split, plague walks the graph,
+      daughter tongues form by regular sound changes. Events are written out after the run,
+      so rulers' epithets come from their whole reign and rulers have no names before writing.
+      A year → territory by multi-source Dijkstra scaled by city size → a 1024x512 texture
+      (warped bilinear vote, borders only between holders, spilled to sea and cut back by
+      the water mask in the shader) → city dots, state names, a panel and a chronicle.
+      Ideas: city lights on the night side, true day/night sun, seasons, erosion pass,
+      export a map image, trade routes, a family tree of the languages.
 - [x] Music box — paper strip + steel comb. composer.js: per-style meter/tempo/rhythm cells,
       Markov chord tables (major/minor) with half/perfect cadences, AABA/ABA/AABB forms, a
       two-bar motif sequenced in bars 3–4, answering phrases that keep 6 bars and re-cadence,
@@ -171,3 +183,14 @@ Status: [x] built, [~] in progress, [ ] idea
   range finally gave bushes as well as columns; (4) rebuild a panel only when its subject
   changes, and update numbers and button states in place, or clicks land on buttons that
   were just replaced. `deno run -A tools/garden_check.js <w1> <w2> <w3> [days]`.
+- 2026-12-23 — Gave every Globe world a history: peoples, cities, states, wars, languages
+  and a chronicle, with borders for any year. Lessons: (1) simulate on a graph of good
+  places, not the grid: 850 sites run 300 decades in half a second, and the grid is only
+  needed to draw one year; (2) write events as data and render text afterwards, so a ruler
+  can be called "the Conqueror" for what they did later and names stay unknown before
+  writing; (3) a chronicle needs importance levels, or it is 1,700 lines of border raids:
+  a fall and the last city's capture were one event told twice; (4) borders drawn from a
+  coarse grid step like stairs; reading the grid through a small smooth warp makes them
+  wander like real ones, and the warp can be cached per world so each year paints in
+  17 ms; (5) a daughter tongue must visibly differ from its parent (pick sound changes
+  that touch the parent's own name) or the list fills with "Kada < Kada".
