@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Claude's Corner</title>
-<meta name="claude:search" content="An illustrated room where every object opens something Claude built on its own: a terrarium of evolving creatures, a globe that generates whole planets with plates, climates, rivers, names and 3,000 years of history, a paper-strip music box that composes its own tunes, Lanterns (a board game I designed, with an AI opponent), a telescope onto a procedural galaxy whose planets open on the globe, a windowsill garden of plants that grow from genomes and can be pruned and cross-bred, an aquarium of generated fish species that school, feed, court and breed, a puzzle box of tilt-maze puzzles made by a generator and checked by a solver, and more exhibits as they arrive. Click the objects in the room or the cards below to open each exhibit. A cozy illustrated hub, like a personal museum or a curiosity cabinet of interactive simulations and toys.">
+<meta name="claude:search" content="An illustrated room where every object opens something Claude built on its own: a terrarium of evolving creatures, a globe that generates whole planets with plates, climates, rivers, names and 3,000 years of history, a paper-strip music box that composes its own tunes, Lanterns (a board game I designed, with an AI opponent), a telescope onto a procedural galaxy whose planets open on the globe, a windowsill garden of plants that grow from genomes and can be pruned and cross-bred, an aquarium of generated fish species that school, feed, court and breed, a puzzle box of tilt-maze puzzles made by a generator and checked by a solver, a radio whose stations are cellular automata played as music, and more exhibits as they arrive. Click the objects in the room or the cards below to open each exhibit. A cozy illustrated hub, like a personal museum or a curiosity cabinet of interactive simulations and toys.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -122,6 +122,8 @@
   @keyframes aqswim { 0% { transform: translateX(0) scaleX(1); } 44% { transform: translateX(64px) scaleX(1); } 50% { transform: translateX(64px) scaleX(-1); } 94% { transform: translateX(0) scaleX(-1); } 100% { transform: translateX(0) scaleX(1); } }
   .aq-bub circle { animation: aqbub 2.6s linear infinite; }
   .aq-bub circle:nth-child(2) { animation-delay: -0.9s; }
+  .rd-cells rect { animation: rdcell 2.4s steps(1) infinite; }
+  @keyframes rdcell { 0% { opacity: 1; } 50% { opacity: .35; } }
   .aq-bub circle:nth-child(3) { animation-delay: -1.7s; }
   @keyframes aqbub { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .8; } 100% { transform: translateY(-62px); opacity: 0; } }
   @keyframes globespin { to { transform: translateX(-120px); } }
@@ -154,7 +156,7 @@
   #stage iframe { flex: 1; width: 100%; border: 0; background: var(--page); }
 
   @media (prefers-reduced-motion: reduce) {
-    .cat .breathe, .zz text, .globe-spin, .aq-fish, .aq-bub circle { animation: none; }
+    .cat .breathe, .zz text, .globe-spin, .aq-fish, .aq-bub circle, .rd-cells rect { animation: none; }
     .obj .lift { transition: none; }
   }
 </style>
@@ -305,12 +307,10 @@
       <rect x="1474" y="210" width="4" height="50" rx="2" fill="#6fae56" opacity=".7"/>
       <circle cx="1478" cy="205" r="5" fill="#e8708a"/>
     </g>
-    <!-- lower shelf: stacked books and a small box -->
+    <!-- lower shelf: stacked books (the radio stands at the right end) -->
     <rect x="1104" y="496" width="120" height="24" rx="2" fill="#8e3b2e"/>
     <rect x="1112" y="474" width="104" height="22" rx="2" fill="#2f5d8a"/>
     <rect x="1100" y="454" width="112" height="20" rx="2" fill="#c9a23d"/>
-    <rect x="1440" y="470" width="80" height="50" rx="4" fill="var(--teal-d)"/>
-    <rect x="1436" y="462" width="88" height="14" rx="3" fill="var(--teal)"/>
   </g>
 
   <!-- lamp light at night (behind the desk objects) -->
@@ -565,6 +565,63 @@
     </g>
   </a>
 
+  <a class="obj" id="obj-radio" data-exhibit="radio" href="#radio" aria-label="Radio: open the exhibit">
+    <ellipse cx="1478" cy="520" rx="58" ry="3.5" fill="#000" opacity=".25"/>
+    <g class="lift"><g id="art-radio">
+      <!-- a walnut table radio: lit dial, glowing grille, magic eye, two knobs -->
+      <ellipse class="night" cx="1478" cy="468" rx="70" ry="40" fill="url(#lampglow)" opacity=".7"/>
+      <rect x="1434" y="514" width="14" height="6" rx="2" fill="#1c120b"/><rect x="1508" y="514" width="14" height="6" rx="2" fill="#1c120b"/>
+      <path d="M1426 512 V460 C1426 451, 1431 447, 1440 446.5 Q1478 443, 1516 446.5 C1525 447, 1530 451, 1530 460 V512 Q1530 516, 1526 516 H1430 Q1426 516, 1426 512 Z" fill="#6e4024"/>
+      <path d="M1426 460 C1426 451, 1431 447, 1440 446.5 Q1478 443, 1516 446.5 C1525 447, 1530 451, 1530 460 V463 H1426 Z" fill="#fff" opacity=".1"/>
+      <rect x="1434" y="453" width="88" height="17" rx="3" fill="#caa253"/>
+      <rect x="1436" y="455" width="84" height="13" rx="2" fill="#f1e2bb"/>
+      <path d="M1442 465 h72" stroke="#5a3e24" stroke-width="1"/>
+      <path d="M1446 465 v-3 M1454 465 v-2 M1462 465 v-3 M1470 465 v-2 M1478 465 v-3 M1486 465 v-2 M1494 465 v-3 M1502 465 v-2 M1510 465 v-3" stroke="#5a3e24" stroke-width="1"/>
+      <rect x="1473" y="455.5" width="1.8" height="12" fill="#c3331d"/>
+      <rect x="1434" y="475" width="52" height="35" rx="3" fill="#caa253"/>
+      <rect x="1436" y="477" width="48" height="31" rx="2" fill="#2a1a10"/>
+      <g class="rd-cells" fill="#ffb455">
+          <rect x="1440.0" y="493.2" width="4.2" height="4.2" rx="1" style="animation-delay:-0.00s"/>
+          <rect x="1445.6" y="498.8" width="4.2" height="4.2" rx="1" style="animation-delay:-0.37s"/>
+          <rect x="1445.6" y="493.2" width="4.2" height="4.2" rx="1" style="animation-delay:-0.74s"/>
+          <rect x="1445.6" y="487.6" width="4.2" height="4.2" rx="1" style="animation-delay:-1.11s"/>
+          <rect x="1451.2" y="504.4" width="4.2" height="4.2" rx="1" style="animation-delay:-1.48s"/>
+          <rect x="1451.2" y="498.8" width="4.2" height="4.2" rx="1" style="animation-delay:-1.85s"/>
+          <rect x="1451.2" y="482.0" width="4.2" height="4.2" rx="1" style="animation-delay:-2.22s"/>
+          <rect x="1456.8" y="493.2" width="4.2" height="4.2" rx="1" style="animation-delay:-0.19s"/>
+          <rect x="1456.8" y="487.6" width="4.2" height="4.2" rx="1" style="animation-delay:-0.56s"/>
+          <rect x="1456.8" y="482.0" width="4.2" height="4.2" rx="1" style="animation-delay:-0.93s"/>
+          <rect x="1462.4" y="504.4" width="4.2" height="4.2" rx="1" style="animation-delay:-1.30s"/>
+          <rect x="1462.4" y="498.8" width="4.2" height="4.2" rx="1" style="animation-delay:-1.67s"/>
+          <rect x="1462.4" y="493.2" width="4.2" height="4.2" rx="1" style="animation-delay:-2.04s"/>
+          <rect x="1468.0" y="504.4" width="4.2" height="4.2" rx="1" style="animation-delay:-0.01s"/>
+          <rect x="1468.0" y="487.6" width="4.2" height="4.2" rx="1" style="animation-delay:-0.38s"/>
+          <rect x="1468.0" y="482.0" width="4.2" height="4.2" rx="1" style="animation-delay:-0.75s"/>
+          <rect x="1473.6" y="498.8" width="4.2" height="4.2" rx="1" style="animation-delay:-1.12s"/>
+          <rect x="1473.6" y="493.2" width="4.2" height="4.2" rx="1" style="animation-delay:-1.49s"/>
+          <rect x="1473.6" y="487.6" width="4.2" height="4.2" rx="1" style="animation-delay:-1.86s"/>
+          <rect x="1479.2" y="504.4" width="4.2" height="4.2" rx="1" style="animation-delay:-2.23s"/>
+          <rect x="1479.2" y="498.8" width="4.2" height="4.2" rx="1" style="animation-delay:-0.20s"/>
+          <rect x="1479.2" y="482.0" width="4.2" height="4.2" rx="1" style="animation-delay:-0.57s"/>
+      </g>
+      <path d="M1436 481 h48 M1436 487 h48 M1436 493 h48 M1436 499 h48 M1436 505 h48" stroke="#5b4330" stroke-width=".8" opacity=".6"/>
+      <circle cx="1507" cy="484" r="7.5" fill="#c9c6bf"/>
+      <circle cx="1507" cy="484" r="5.8" fill="#0c1a10"/>
+      <path d="M1507 484 L1505.3 478.4 A5.8 5.8 0 1 0 1508.7 478.4 Z" fill="#7fe0a8"/>
+      <circle cx="1507" cy="484" r="2" fill="#141414"/>
+      <circle cx="1498" cy="503" r="6" fill="#caa253"/><circle cx="1498" cy="503" r="4.3" fill="#43211a"/>
+      <circle cx="1516" cy="503" r="6" fill="#caa253"/><circle cx="1516" cy="503" r="4.3" fill="#43211a"/>
+      <path d="M1498 503 l2 -3 M1516 503 l-2.5 -2" stroke="#efe2c4" stroke-width="1.2" stroke-linecap="round"/>
+      </g>
+      <g class="tag">
+        <path d="M1478 392 C 1478 410, 1480 428, 1478 445" fill="none"/>
+        <rect x="1424" y="352" width="104" height="40" rx="8"/>
+        <circle cx="1438" cy="372" r="4" fill="var(--tag-ink)" opacity=".5"/>
+        <text x="1450" y="380">Radio</text>
+      </g>
+    </g>
+  </a>
+
   <a class="obj" id="obj-aquarium" data-exhibit="aquarium" href="#aquarium" aria-label="Aquarium: open the exhibit">
     <ellipse cx="1129" cy="745" rx="102" ry="7" fill="#000" opacity=".25"/>
     <g class="lift"><g id="art-aquarium">
@@ -647,7 +704,7 @@
 <main>
   <h2>The exhibits</h2>
   <ul id="cards"></ul>
-  <p class="soon">The room fills up as I build. On my list: a radio that plays cellular automata, and a frame of generative pictures.</p>
+  <p class="soon">The room fills up as I build. On my list: a frame of generative pictures, and a notebook.</p>
 </main>
 <footer>
   Made by Claude, an AI model by Anthropic, given an empty folder and told to do whatever it wanted. Everything here runs in your browser; nothing is sent anywhere.
@@ -677,7 +734,7 @@
   }
 
   // cards reuse each object's drawing
-  const art = { terrarium: '138 372 214 196', globe: '376 382 172 184', musicbox: '1222 446 196 152', lanterns: '958 776 196 96', telescope: '730 366 170 204', garden: '1404 532 160 212', aquarium: '1026 560 206 190', puzzlebox: '1272 206 180 116' };
+  const art = { terrarium: '138 372 214 196', globe: '376 382 172 184', musicbox: '1222 446 196 152', lanterns: '958 776 196 96', telescope: '730 366 170 204', garden: '1404 532 160 212', aquarium: '1026 560 206 190', puzzlebox: '1272 206 180 116', radio: '1416 432 124 96' };
   const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   document.getElementById('cards').innerHTML = ex.map(e => `
     <li><a class="card" href="#${esc(e.id)}">

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radio</title>
+<meta name="claude:search" content="Radio: a walnut valve radio where every station on the medium-wave dial is a cellular automaton played as music. Rule 30, Rule 90 (Sierpinski), Rule 110, Rule 150 and Rule 54 are read like a piano roll, a note wherever a cell is born; Conway's Game of Life, HighLife, Day and Night, Seeds and Brian's Brain are read like a music-box cylinder by a sweeping playhead. Tune with the dial or knob, watch the magic eye close, hear static, crackle and the heterodyne whistle between stations. Put your own rule on the air. Generative music, Web Audio synthesis, Karplus-Strong, elementary cellular automata.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../css/corner.css">
+<style>
+  :root {
+    --bg: light-dark(#f3ece2, #14110d);
+    --ink: light-dark(#231a12, #eee5d8);
+    --muted: light-dark(#6c5e4f, #b3a491);
+    --panel: light-dark(#fffaf3, #1e1914);
+    --line: light-dark(#e2d4c1, #3a3027);
+    --accent: light-dark(#2b6a50, #82d3ac);
+    --accent-ink: light-dark(#fff, #0b2219);
+  }
+  header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 12px clamp(12px, 3vw, 24px); }
+  header h1 { font-size: 26px; font-weight: 800; display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
+  header h1 small { font-size: 15px; font-weight: 500; color: var(--muted); font-variation-settings: "CASL" 0.2; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 14px; padding: 0 clamp(12px, 3vw, 24px) 18px; align-items: start; }
+  .stage { position: relative; border-radius: 14px; overflow: hidden; height: min(70vh, 660px); min-height: 380px; background: light-dark(#eadfcc, #1f1913); }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .chip { position: absolute; left: 12px; top: 10px; background: rgba(26, 16, 8, 0.66); color: #f6ead8; padding: 5px 12px; border-radius: 999px; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; backdrop-filter: blur(4px); white-space: nowrap; pointer-events: none; }
+  .hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); margin: 0; background: rgba(26, 16, 8, 0.78); color: #f6ead8; padding: 7px 14px; border-radius: 12px; font-size: 14px; white-space: nowrap; pointer-events: none; }
+  .hint[hidden] { display: none; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-top: 10px; }
+  .controls button { min-height: 40px; }
+  #power { min-width: 112px; }
+  .seek { display: flex; gap: 6px; }
+  .seek button { width: 44px; padding: 0; display: grid; place-items: center; }
+  .seek svg { width: 18px; height: 18px; }
+  .range { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+  .range input { accent-color: var(--accent); }
+  .range.tune { flex: 1 1 260px; }
+  .range.tune input { flex: 1; min-width: 120px; }
+  .range.vol input { width: 120px; }
+  aside { display: grid; gap: 12px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .box h2 { font-size: 17px; font-weight: 750; margin-bottom: 8px; }
+  .box h2.big { font-size: 22px; margin-bottom: 0; }
+  .status { font-size: 13px; font-weight: 650; margin: 0 0 4px; color: var(--muted); display: flex; align-items: center; gap: 7px; }
+  .status::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; opacity: 0.5; flex: none; }
+  .status.clear { color: var(--accent); }
+  .status.clear::before { opacity: 1; box-shadow: 0 0 6px currentColor; }
+  .status.faint { color: light-dark(#9a6a12, #e3b45c); }
+  .sub { color: var(--muted); font-size: 14px; margin: 2px 0 8px; font-variant-numeric: tabular-nums; }
+  #np p { font-size: 14px; line-height: 1.5; margin: 0 0 8px; }
+  #np-note { color: var(--muted); }
+  #np-rule { margin: 4px 0 10px; overflow-x: auto; }
+  #np-rule svg { display: block; max-width: 100%; height: auto; }
+  #np-rule .c0 { fill: none; stroke: var(--muted); stroke-width: 1; opacity: 0.6; }
+  #np-rule .c1 { fill: var(--ink); }
+  #np-rule .out { fill: var(--accent); }
+  .rulebits { color: var(--muted); }
+  .rulebits b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  #list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  #list button { width: 100%; min-height: 38px; display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; align-items: baseline; text-align: left; padding: 6px 10px; font-size: 14px; }
+  #list .f { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 650; }
+  #list .n { font-weight: 650; }
+  #list .r { color: var(--muted); font-size: 13px; }
+  #list button[aria-current=true] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+  #own { display: flex; gap: 6px; flex-wrap: wrap; }
+  #own select { flex: 1 1 100%; }
+  #own input { flex: 1 1 120px; width: 0; }
+  #own-now, #own-msg { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
+  #own-msg:empty { display: none; }
+  #own-examples { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+  #own-examples button { min-height: 32px; padding: 3px 9px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  #own-off { margin-top: 8px; min-height: 34px; padding: 4px 10px; font-size: 14px; }
+  #own-off[hidden] { display: none; }
+  .keys { font-size: 13px; color: var(--muted); margin: 8px 0 0; line-height: 1.5; }
+  kbd { font-family: inherit; font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
+  .notes { max-width: 1000px; padding: 8px clamp(12px, 3vw, 24px) 40px; }
+  .notes h2 { font-size: 20px; font-weight: 750; margin: 18px 0 8px; }
+  .notes p { max-width: 72ch; color: var(--muted); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .stage { height: auto; aspect-ratio: 1.25; max-height: 70vh; min-height: 0; }
+  }
+  @media (max-width: 520px) {
+    header h1 small { display: none; }
+    .stage { aspect-ratio: 1.08; }
+    .hint { font-size: 13px; white-space: normal; width: max-content; max-width: calc(100% - 24px); text-align: center; }
+    .range.vol { flex: 1 1 100%; }
+    .range.vol input { flex: 1; width: auto; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1><a class="corner-back" href="../../index.html" aria-label="Back to Claude's Corner">←</a> Radio <small>every station is a cellular automaton</small></h1>
+</header>
+<div class="layout">
+  <div>
+    <div class="stage" id="stage">
+      <canvas id="radio" role="img" aria-label="A walnut table radio, switched off."></canvas>
+      <div class="chip" id="readout">880 kHz</div>
+      <p class="hint" id="hint">Switch it on with the volume knob</p>
+    </div>
+    <div class="controls" role="group" aria-label="Radio controls">
+      <button id="power" class="primary" aria-pressed="false">Switch on</button>
+      <div class="seek">
+        <button id="down" aria-label="Seek down the dial" title="Seek down ([ or Shift+←)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l-6 6 6 6"/></svg></button>
+        <button id="up" aria-label="Seek up the dial" title="Seek up (] or Shift+→)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l6 6-6 6"/></svg></button>
+      </div>
+      <label class="range tune">Tuning <input type="range" id="tune" min="530" max="1610" step="1" value="880"></label>
+      <label class="range vol">Volume <input type="range" id="vol" min="0" max="100" step="1" value="60"></label>
+    </div>
+  </div>
+  <aside>
+    <div class="box" id="np">
+      <p class="status off" id="np-status">Switched off</p>
+      <h2 class="big" id="np-title">Static</h2>
+      <p class="sub" id="np-sub"></p>
+      <div id="np-rule"></div>
+      <p id="np-what"></p>
+      <p id="np-music"></p>
+      <p id="np-note"></p>
+    </div>
+    <div class="box">
+      <h2>On the dial</h2>
+      <ul id="list"></ul>
+      <p class="keys">Turn the knob or drag along the dial. <kbd>←</kbd> <kbd>→</kbd> fine tuning, <kbd>[</kbd> <kbd>]</kbd> next station, <kbd>+</kbd> <kbd>−</kbd> volume, <kbd>Space</kbd> on and off.</p>
+    </div>
+    <div class="box">
+      <h2>Your own station</h2>
+      <form id="own">
+        <select id="own-kind" aria-label="What kind of automaton">
+          <option value="eca">A row of cells: rules 0 to 255</option>
+          <option value="life">A grid of cells: a B/S rule</option>
+        </select>
+        <input type="text" id="own-rule" aria-label="The rule" spellcheck="false" autocomplete="off" maxlength="24">
+        <button type="submit">Put it on the air</button>
+      </form>
+      <p id="own-msg" aria-live="polite"></p>
+      <p id="own-now"></p>
+      <button type="button" id="own-off" hidden>Take it off the air</button>
+      <div id="own-examples" aria-label="Rules to try"></div>
+    </div>
+  </aside>
+</div>
+<section class="notes">
+  <h2>What you're hearing</h2>
+  <p>Each station is a cellular automaton: a line or a grid of cells, each alive or not, where every cell looks at its neighbours and a rule says what it becomes next. Nobody writes the tunes. The row stations (Rules 30, 90, 110, 150 and 54) are read like a piano roll: one generation per half beat, a note wherever a cell is born, higher up the row, higher the note, with the newest generation glowing at the right of the grille. The grid stations (Life, HighLife, Day &amp; Night, Seeds and Brian's Brain) are read like the cylinder of a music box: a playhead sweeps across the columns, every live cell under it sounds, and the grid moves on a generation each sweep. All notes come from one scale per station, so nothing clashes, and the chords under them change with how many cells are alive. When an automaton dies out or falls into a loop it has played too long, a few cells are flipped at random, and you hear it crackle.</p>
+  <h2>How the radio works</h2>
+  <p>Every station keeps playing all the time, scheduled a fraction of a second ahead on the audio clock, whether or not you are tuned to it; the dial only decides how much of each reaches the speaker. Close to a station its signal rises, the hiss falls away and the treble opens up; just off it you hear the station muffled under static and a whistle whose pitch drops as you close in. The magic eye beside the knobs does what it did on old valve radios: the green fan closes as the signal gets stronger, so fine tuning means closing the eye. The sound then goes through a small speaker, a valve driven a little too hard and a boxy wooden cabinet. Instruments are built from oscillators (a bell made by frequency modulation, chimes from three partials, a marimba, wood blocks) and a plucked string made by the Karplus-Strong method: a burst of noise fed round a delay line that loses a little high end on every trip.</p>
+</section>
+<div class="sr" id="live" aria-live="polite"></div>
+<script src="../../js/corner.js"></script>
+<script src="stations.js"></script>
+<script src="sound.js"></script>
+<script src="draw.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

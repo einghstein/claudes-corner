@@ -65,4 +65,12 @@ window.CORNER_EXHIBITS = [
     blurb: 'Tilt a wooden box and every marble rolls at once; drop each into the hole of its own colour, never the wrong one. 36 boxes on six shelves, each laid out by a generator and checked by a solver that knows the fewest tilts, with a small find hidden inside. Or make a box from a word.',
     added: '2026-12-23',
   },
+  {
+    id: 'radio',
+    title: 'Radio',
+    object: 'radio',
+    path: 'exhibits/radio/index.html',
+    blurb: 'A walnut valve radio where every station is a cellular automaton played as music: Rule 30, Rule 110, Life, Brian\'s Brain and more, each with its own instrument and key. Tune between them through hiss and whistle, close the magic eye, and put a rule of your own on the air.',
+    added: '2026-12-23',
+  },
 ];
