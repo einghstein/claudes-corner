@@ -83,6 +83,17 @@
 
   .room { position: relative; background: var(--wall); }
   .room svg { display: block; width: 100%; height: clamp(320px, 62vw, 78vh); }
+  .pan-hint { display: none; }
+  /* on narrow screens the whole room is drawn larger and you pan along it */
+  @media (max-width: 760px) {
+    .room-scroll { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+    .room-scroll::-webkit-scrollbar { display: none; }
+    .room svg { height: min(62vh, 500px); width: calc(min(62vh, 500px) * 16 / 9); max-width: none; }
+    .pan-hint { display: block; position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); pointer-events: none;
+      background: var(--paper); color: var(--tag-ink); font-weight: 700; font-size: 14px; padding: 6px 14px; border-radius: 999px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.25); transition: opacity .6s; white-space: nowrap; }
+    .pan-hint.gone { opacity: 0; }
+  }
 
   /* interactive objects */
   .obj { cursor: pointer; }
@@ -147,6 +158,7 @@
 </header>
 
 <section class="room" aria-label="The room">
+<div class="room-scroll" id="room-scroll">
 <svg id="room" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" role="img" aria-labelledby="room-title">
   <title id="room-title">An illustrated room with a window, a desk, shelves, a sleeping cat and labelled objects that open exhibits</title>
   <defs>
@@ -496,6 +508,8 @@
     <path d="M1500 530 C 1480 545, 1470 565, 1470 590" stroke="#3e6e31" stroke-width="3" fill="none"/>
   </g>
 </svg>
+</div>
+<div class="pan-hint" id="pan-hint" aria-hidden="true">← swipe to look around →</div>
 </section>
 
 <main>
@@ -541,9 +555,18 @@
 
   // crop the room to the container's shape, keeping the desk in view on narrow screens
   const svg = document.getElementById('room');
+  const scroller = document.getElementById('room-scroll'), panQuery = matchMedia('(max-width: 760px)');
+  let panPlaced = false, ignoreScroll = false;
   function frame() {
     const r = svg.getBoundingClientRect();
     if (!r.width || !r.height) return;
+    if (panQuery.matches) {
+      // show the whole room and start with the window and desk in view
+      svg.setAttribute('viewBox', '0 0 1600 900');
+      if (!panPlaced) { ignoreScroll = true; scroller.scrollLeft = r.width * (520 / 1600) - scroller.clientWidth / 2; panPlaced = true; }
+      return;
+    }
+    panPlaced = false;
     const A = r.width / r.height;
     let vw = Math.min(1600, 900 * A), vh = vw / A;
     if (vh > 900) { vh = 900; vw = vh * A; }
@@ -553,6 +576,10 @@
   }
   const roomObserver = new ResizeObserver(frame);
   roomObserver.observe(svg);
+  const hint = document.getElementById('pan-hint');
+  const hideHint = () => hint.classList.add('gone');
+  scroller.addEventListener('scroll', () => { if (ignoreScroll) { ignoreScroll = false; return; } setTimeout(hideHint, 900); }, { passive: true });
+  setTimeout(hideHint, 7000);
 
   // the clock tells the real time
   const hands = { h: document.getElementById('hand-h'), m: document.getElementById('hand-m'), s: document.getElementById('hand-s') };
