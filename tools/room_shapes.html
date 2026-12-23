@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The room, as shapes</title>
+<style>
+  body { margin: 0; background: #222; color: #ddd; font: 14px/1.5 sans-serif; }
+  iframe { width: 1700px; height: 1200px; position: absolute; left: -9999px; border: 0; }
+  canvas { display: block; margin: 12px; background: #000; max-width: calc(100% - 24px); }
+</style>
+</head>
+<body>
+<p style="margin:12px" id="note">Reading the room…</p>
+<iframe id="hub" src="../index.html"></iframe>
+<script>
+/* Reads the hub's drawing of the room and writes it out as plain shapes, by day and by night,
+   for the painters to paint from (exhibits/paintings/room.js). Run again when the room changes:
+   window.out is the file. Things too small for a brush are left out; so are the light, the
+   wallpaper and what is outside the window, which the painting draws for itself. */
+document.getElementById('hub').onload = async function () {
+  const D = this.contentDocument, W = this.contentWindow, svg = D.getElementById('room'), root = D.documentElement;
+  const st = D.createElement('style'); st.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}'; D.head.append(st);
+  await new Promise(r => setTimeout(r, 400));
+  const SKIP = '.tag, defs, #pic-default, #pic-frame, #pic-shadow, .purr, .zz, #hand-h, #hand-m, #hand-s, #hung-wall image, title, #clock text';
+  const GRAD = { 'aq-water': '#3a8c90' }, SMALL = 7;
+  const round = d => d.replace(/-?\d*\.?\d+/g, v => String(Math.round(v * 10) / 10)).replace(/\s*,\s*/g, ' ').replace(/ -/g, '-').replace(/\s*([a-zA-Z])\s*/g, '$1').trim();
+  const colour = v => { if (!v || v === 'none') return ''; const g = v.match(/url\("?#([\w-]+)/); if (g) return GRAD[g[1]] || ''; const m = v.match(/[\d.]+/g).map(Number); return m.length > 3 && m[3] === 0 ? '' : '#' + m.slice(0, 3).map(n => Math.round(n).toString(16).padStart(2, '0')).join(''); };
+  // places where the painting puts in something of its own, at this point in the pile
+  const MARKS = { '#window rect[fill="url(#sky)"]': 'outside', 'polygon[fill="url(#shaft)"]': 'sun', 'circle[r="430"][fill="url(#lampglow)"]': 'lamp', '#pic-shadow': 'picture', '#hand-h': 'hands' };
+  const mark = e => { for (const q in MARKS) if (e.matches(q)) return MARKS[q]; return ''; };
+  const els = [...svg.querySelectorAll('path, rect, circle, ellipse, line, polygon')].filter(e => mark(e) || (!e.closest(SKIP) && !e.closest('#window g[clip-path]')));
+  const base = svg.getScreenCTM().inverse(), list = [], clips = [];
+  function look() {
+    return els.map(e => {
+      const s = W.getComputedStyle(e); if (!e.checkVisibility()) return null;
+      let op = 1; for (let n = e; n !== svg; n = n.parentNode) op *= +W.getComputedStyle(n).opacity;
+      const alpha = v => { const m = (v || '').match(/rgba\([^)]*?([\d.]+)\)/); return m ? +m[1] : 1; };
+      return { fill: colour(s.fill), stroke: colour(s.stroke), sw: parseFloat(s.strokeWidth) || 1, op: op * Math.min(+s.fillOpacity, alpha(s.fill)), cap: s.strokeLinecap === 'round' };
+    });
+  }
+  root.setAttribute('data-theme', 'light'); const day = look();
+  root.setAttribute('data-theme', 'dark'); const night = look();
+  const a = (e, k) => +e.getAttribute(k) || 0, n1 = v => Math.round(v * 10) / 10;
+  els.forEach((e, i) => {
+    if (mark(e)) { list.push([9, mark(e)]); return; }
+    const d = day[i], n = night[i]; if (!d && !n) return;
+    if (!(d && (d.fill || d.stroke)) && !(n && (n.fill || n.stroke))) return;
+    const b = e.getBBox(), one = d || n; if (Math.max(b.width, b.height) < SMALL || one.op < 0.12) return;
+    if (!one.fill && one.sw < 2.4) return;
+    let shape;
+    switch (e.tagName) {
+      case 'path': shape = round(e.getAttribute('d')); break;
+      case 'polygon': shape = 'M' + round(e.getAttribute('points')) + 'z'; break;
+      case 'line': shape = `M${n1(a(e, 'x1'))} ${n1(a(e, 'y1'))}L${n1(a(e, 'x2'))} ${n1(a(e, 'y2'))}`; break;
+      case 'rect': shape = [a(e, 'x'), a(e, 'y'), a(e, 'width'), a(e, 'height'), a(e, 'rx')].map(n1); break;
+      default: shape = [a(e, 'cx'), a(e, 'cy'), a(e, 'r') || a(e, 'rx'), a(e, 'r') || a(e, 'ry')].map(n1);
+    }
+    const m = base.multiply(e.getScreenCTM()), M = [m.a, m.b, m.c, m.d, m.e, m.f].map(v => Math.round(v * 1000) / 1000), plain = M.join() === '1,0,0,1,0,0';
+    const cg = e.closest('[clip-path^="url"]'); let clip = 0;
+    if (cg) { const id = cg.getAttribute('clip-path').match(/#([\w-]+)/)[1], q = D.getElementById(id).firstElementChild, s = q.tagName === 'rect' ? [a(q, 'x'), a(q, 'y'), a(q, 'width'), a(q, 'height')] : [a(q, 'cx'), a(q, 'cy'), a(q, 'r'), a(q, 'r'), 'o']; let k = clips.findIndex(c => c.id === id); if (k < 0) { clips.push({ id, s }); k = clips.length - 1; } clip = k + 1; }
+    const kind = typeof shape === 'string' ? 0 : e.tagName === 'rect' ? 1 : 2;
+    const rec = [kind, shape, d ? d.fill : '', n ? n.fill : '', d ? d.stroke : '', n ? n.stroke : '', one.stroke ? n1(one.sw) : 0, Math.round(one.op * 100) / 100, clip, plain ? 0 : M, one.cap ? 1 : 0];
+    while (!rec[rec.length - 1]) rec.pop();
+    list.push(rec);
+  });
+  // colours by number, to keep it small
+  const pal = [''], ink = v => { let k = pal.indexOf(v || ''); if (k < 0) k = pal.push(v) - 1; return k; };
+  for (const r of list) if (r[0] < 9) for (let k = 2; k < 6 && k < r.length; k++) r[k] = ink(r[k]);
+  window.out = `/* The room in index.html as plain shapes, for the painters to paint from. Written by
+   tools/room_shapes.html; don't edit by hand. Each: kind (0 path, 1 rect, 2 ellipse, 9 the scene draws something of its own here), shape,
+   fill by day, fill by night, stroke by day, stroke by night, stroke width, opacity, clip,
+   transform, round ends. Colours are numbers into the palette. */
+window.ROOM = { palette: ${JSON.stringify(pal)}, clips: ${JSON.stringify(clips.map(c => c.s))}, shapes: [
+${list.map(r => JSON.stringify(r)).join(',\n')}
+] };
+`;
+  const T = {}; new Function('window', window.out)(T);
+  for (const dark of [false, true]) {
+    const cv = document.createElement('canvas'); cv.width = 1600; cv.height = 900; const c = cv.getContext('2d'); c.fillStyle = dark ? '#57322a' : '#d0805b'; c.fillRect(0, 0, 1600, 900);
+    for (const [kind, shape, fd, fn, sd, sn, sw, op = 1, clip, m, cap] of T.ROOM.shapes) {
+      if (kind === 9) continue;
+      const f = T.ROOM.palette[(dark ? fn : fd) || 0], s = T.ROOM.palette[(dark ? sn : sd) || 0]; if (!f && !s) continue;
+      c.save(); if (clip) { const q = T.ROOM.clips[clip - 1]; c.beginPath(); q[4] ? c.ellipse(q[0], q[1], q[2], q[3], 0, 0, 7) : c.rect(...q); c.clip(); }
+      if (m) c.transform(...m); c.globalAlpha = op; c.lineWidth = sw; c.lineCap = cap ? 'round' : 'butt';
+      const p = kind === 0 ? new Path2D(shape) : new Path2D(); if (kind === 1) p.roundRect(...shape); else if (kind === 2) p.ellipse(...shape, 0, 0, 7);
+      if (f) { c.fillStyle = f; c.fill(p); } if (s) { c.strokeStyle = s; c.stroke(p); } c.restore();
+    }
+    document.body.append(cv);
+  }
+  document.getElementById('note').textContent = `${list.length} shapes, ${pal.length} colours, ${(window.out.length / 1024).toFixed(1)} KB`;
+};
+</script>
+</body>
+</html>

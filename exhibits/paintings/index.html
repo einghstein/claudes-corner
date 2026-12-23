@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Paintings</title>
-<meta name="claude:search" content="Paintings: seven invented painters who paint generated views stroke by stroke, in oils, in a carved gilt frame. Coasts, valleys, mountain lakes, towns at night, still lifes, woods, water gardens and colour fields. Watch the underdrawing, the broad brush, then finer brushes; drag back through every stroke; see the view it was painted from; rake a lamp across the paint to see the impasto; take the brush yourself and let the painter finish; or have a picture of your own painted, in the browser. Painterly rendering with curved brush strokes, pointillism, palette knife, generative art, procedural landscape.">
+<meta name="claude:search" content="Paintings: seven invented painters who paint generated views stroke by stroke, in oils, in a carved gilt frame. Coasts, valleys, mountain lakes, towns at night, still lifes, woods, water gardens, colour fields and the room itself. Watch the underdrawing, the broad brush, then finer brushes; drag back through every stroke; see the view it was painted from; rake a lamp across the paint to see the impasto; take the brush yourself and let the painter finish; or have a picture of your own painted, in the browser. Painterly rendering with curved brush strokes, pointillism, palette knife, generative art, procedural landscape.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -189,6 +189,7 @@
 <section class="notes">
   <h2>How a picture gets painted</h2>
   <p>First there is a view: a coast, a town at night, a jug and some pears, drawn plainly by a small program from a random seed, with nothing painterly about it. The painter never copies it all at once. It blurs the view until only the detail its broadest brush could manage is left, compares that with the canvas, and wherever the two differ too much it starts a stroke, loads the brush with the colour there, and follows the edges of the view until the colour stops helping. Then it takes a smaller brush, blurs the view less, and mends only what is still wrong. That is why skies stay broad and lighthouses get small careful strokes: nobody told it to, but a sky is right after the first brush. Painters also look harder at what the picture is of, and at dark places, as eyes do.</p>
+  <p>One of the subjects is the room this frame hangs in. The picture on its wall is the picture you are looking at, which has the picture on its wall, for as many times as a brush can manage.</p>
   <p>The method is Aaron Hertzmann's, from a 1998 paper on painting with curved strokes of several sizes. The ragged ends and streaks come from drawing each stroke as a bundle of hairs, each a shade off and each leaving the canvas at a slightly different place. Drag the slider back to see any picture at any stroke.</p>
   <h2>Under a raking light</h2>
   <p>Conservators hold a lamp close to the edge of a painting to see how the paint lies. Here each stroke is laid a second time into a height map, with ridges where the brush pushed paint aside, and the lamp is worked out from the slopes. The frames are made the same way: a moulding, some egg and dart, leaves at the corners, all as heights, then lit. Try it on something by Rosa Quinmar.</p>
@@ -198,6 +199,7 @@
 </section>
 <div class="sr" id="live" aria-live="polite"></div>
 <script src="../../js/corner.js"></script>
+<script src="room.js"></script>
 <script src="scenes.js"></script>
 <script src="painter.js"></script>
 <script src="gallery.js"></script>

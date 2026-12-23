@@ -32,7 +32,7 @@
   function grad(c, x0, y0, x1, y1, stops) { const g = c.createLinearGradient(x0, y0, x1, y1); for (const [t, col] of stops) g.addColorStop(t, typeof col === 'string' ? col : rgb(col)); return g; }
   function blob(c, x, y, rx, ry, col, a = 1, turn = 0) { c.beginPath(); c.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), turn, 0, Math.PI * 2); c.fillStyle = rgb(col, a); c.fill(); }
   function soft(c, x, y, rad, col, a) { const g = c.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, rgb(col, a)); g.addColorStop(1, rgb(col, 0)); c.fillStyle = g; c.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
-  function poly(c, pts, fill) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = typeof fill === 'string' ? fill : rgb(fill); c.fill(); }
+  function poly(c, pts, fill) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = Array.isArray(fill) ? rgb(fill) : fill; c.fill(); }
   // go over a rectangle pixel by pixel; fn gives [r, g, b, alpha?], or nothing to leave it be
   function pixels(c, x0, y0, x1, y1, fn) {
     x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(W, Math.ceil(x1)); y1 = Math.min(H, Math.ceil(y1));
@@ -644,6 +644,73 @@
     c.putImageData(img, 0, 0);
   }
 
+  // ------------------------------------------------------------------ this room
+  // The room in index.html (room.js has its shapes) from wherever the painter sat down: x is the
+  // left edge of what they see, low the bottom, wide the width, all in the room's own units.
+  const SEATS = [
+    { x: 392, low: 900, wide: 1180, names: ["Claude's Corner", 'The Room'], see: ['lamp', 'cat', 'picture'] },
+    { x: 92, low: 782, wide: 950, names: ['The Desk by the Window', 'Terrarium and Globe'], see: ['lamp', 'globe', 'terrarium', 'picture'] },
+    { x: 985, low: 890, wide: 585, names: ['Interior with a Cat', 'The Cat Asleep'], see: ['cat', 'tank', 'plant'] },
+    { x: 1112, low: 842, wide: 860, names: ['The Green Chair', 'The Chair by the Wall'], see: ['chair', 'plant', 'radio'] },
+  ];
+  const THINGS = { lamp: [690, 440, 90], cat: [1290, 812, 130], picture: [860, 216, 130], globe: [462, 470, 80], terrarium: [245, 480, 110], tank: [1129, 624, 100], plant: [1484, 610, 90], chair: [1766, 600, 130], radio: [1478, 482, 70] };
+  function room(c, r, t, season) {
+    const R = window.ROOM, night = !!t.moon || t === TIMES.dusk, seat = r.pick(SEATS), k = W / seat.wide, x0 = seat.x, y0 = seat.low - H / k;
+    const X = x => (x - x0) * k, Y = y => (y - y0) * k, sx = r.float(190, 580), sy = r.float(130, 210);
+    c.fillStyle = night ? '#57322a' : '#d0805b'; c.fillRect(0, 0, W, H);
+    c.save(); c.scale(k, k); c.translate(-x0, -y0);
+    c.fillStyle = night ? '#4d2b24' : '#c4724b'; for (let x = Math.floor(x0 / 44) * 44; x < x0 + seat.wide; x += 44) c.fillRect(x, -200, 22, 940);
+    const own = {
+      outside() {
+        c.save(); c.beginPath(); c.rect(132, 82, 496, 426); c.clip();
+        c.fillStyle = grad(c, 0, 82, 0, 440, [[0, t.sky[0]], [0.6, t.sky[1]], [1, t.sky[2]]]); c.fillRect(132, 82, 496, 426);
+        if (t.moon) for (let i = 0; i < 16; i++) blob(c, r.float(140, 620), r.float(90, 330), 2.4, 2.4, hex('#fff6dc'));
+        const orb = t.moon || t.sun; if (orb) { soft(c, sx, sy, 120, hex(orb), 0.55); blob(c, sx, sy, 25, 25, hex(orb)); }
+        for (let i = 0; i < 6; i++) { const x = r.float(130, 630), y = r.float(120, 330); for (let j = 0; j < 4; j++) blob(c, x + r.float(-46, 46), y + r.float(-8, 5), r.float(26, 54), r.float(7, 13), mix(hex(t.light), hex(t.sky[1]), t.moon ? 0.72 : r.float(0.05, 0.4)), 0.8); }
+        const land = { spring: '#86ad57', summer: '#7d9a45', autumn: '#b08a3c', winter: '#dfe5ea' }[season];
+        for (const [y, a, len, dim] of [[392, 26, 96, 0.5], [424, 20, 70, 0.28], [462, 14, 120, 0.06]]) { const o = r.float(0, 6), pts = [[132, 510]]; for (let x = 132; x <= 628; x += 12) pts.push([x, y + Math.sin(x / len + o) * a]); pts.push([628, 510]); poly(c, pts, mix(mix(hex(land), hex(t.sky[1]), dim), hex(t.shadow), t.moon ? 0.78 : t === TIMES.dusk ? 0.55 : 0.12)); }
+        c.restore();
+      },
+      sun() { if (!night && t.sun) poly(c, [[132, 300], [628, 300], [1020, 900], [420, 900]], grad(c, 380, 300, 720, 900, [[0, rgb(hex(t.light), 0.3)], [0.5, rgb(hex(t.light), 0.26)], [1, rgb(hex(t.light), 0.34)]])); },
+      lamp() {
+        if (!night) return;
+        soft(c, 676, 440, 520, hex('#ffb866'), 0.42); soft(c, 676, 440, 250, hex('#ffd796'), 0.5);
+        poly(c, [[640, 436], [716, 430], [800, 566], [540, 566]], grad(c, 0, 430, 0, 566, [[0, 'rgba(255,232,180,0.6)'], [1, 'rgba(255,226,168,0.08)']]));
+      },
+      picture() { // the frame; what is in it comes last
+        c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(723, 129, 286, 194);
+        const g = night ? ['#8f6d36', '#b8924e', '#5e4420'] : ['#c99a48', '#ecca84', '#8a6427'];
+        c.fillStyle = g[1]; c.fillRect(717, 119, 286, 194); poly(c, [[1003, 119], [1003, 313], [717, 313], [737, 293], [983, 139]], g[2]);
+        c.fillStyle = g[0]; c.fillRect(725, 127, 270, 178); c.fillStyle = g[1]; c.fillRect(733, 135, 254, 162);
+        c.fillRect(822, 99, 76, 10); c.fillRect(858, 106, 4, 14);
+        if (night) soft(c, 860, 150, 150, hex('#ffcf87'), 0.4);
+      },
+      hands() { c.strokeStyle = '#2b1d14'; c.lineCap = 'round'; const h = r.float(0, 12); for (const [a, len, w] of [[h / 12, 30, 7], [h % 1, 44, 5]]) { c.lineWidth = w; c.beginPath(); c.moveTo(1310, 128); c.lineTo(1310 + Math.sin(a * 2 * Math.PI) * len, 128 - Math.cos(a * 2 * Math.PI) * len); c.stroke(); } },
+    };
+    for (const [kind, shape, fd, fn, sd, sn, sw, op = 1, clip, m, round] of R.shapes) {
+      if (kind === 9) { own[shape](); continue; }
+      const f = R.palette[(night ? fn : fd) || 0], s = sw ? R.palette[(night ? sn : sd) || 0] : ''; if (!f && !s) continue;
+      c.save();
+      if (clip) { const q = R.clips[clip - 1]; c.beginPath(); if (q[4]) c.ellipse(q[0], q[1], q[2], q[3], 0, 0, 7); else c.rect(q[0], q[1], q[2], q[3]); c.clip(); }
+      if (m) c.transform(...m);
+      c.globalAlpha = op; c.lineCap = round ? 'round' : 'butt';
+      const p = kind === 0 ? new Path2D(shape) : new Path2D(); if (kind === 1) p.rect(shape[0], shape[1], shape[2], shape[3]); else if (kind === 2) p.ellipse(shape[0], shape[1], shape[2], shape[3], 0, 0, 7);
+      if (f) { c.fillStyle = f; c.fill(p); } if (s) { c.strokeStyle = s; c.lineWidth = Math.max(sw, 1.2 / k); c.stroke(p); }
+      c.restore();
+    }
+    // the cat is grey on a dark rug: light its back and put it on the floor, or no brush will find it
+    c.globalCompositeOperation = 'soft-light'; soft(c, 1262, 772, 96, WHITE, 0.95); soft(c, 1192, 800, 40, WHITE, 0.8); c.globalCompositeOperation = 'multiply'; soft(c, 1310, 852, 90, hex('#3a3442'), 0.35); c.globalCompositeOperation = 'source-over';
+    // the light over everything: a pool round the lamp by night, the hour of the day otherwise
+    if (night) { soft(c, 690, 470, 330, hex('#ffd08a'), 0.22); soft(c, 1270, 760, 300, hex('#ffc987'), 0.13); const g = c.createRadialGradient(700, 470, 260, 700, 470, 1150); g.addColorStop(0, 'rgba(14,6,20,0)'); g.addColorStop(1, 'rgba(14,6,20,0.55)'); c.fillStyle = g; c.fillRect(x0, y0, seat.wide, H / k); }
+    else { c.globalCompositeOperation = 'soft-light'; c.fillStyle = grad(c, 380, 0, 1700, 300, [[0, rgb(hex(t.light), 0.6)], [1, rgb(hex(t.shadow), t.sun ? 0.5 : 0.3)]]); c.fillRect(x0, y0, seat.wide, H / k); c.globalCompositeOperation = 'source-over'; }
+    c.restore();
+    // the picture on the wall is this picture, which has this picture on its wall
+    const fx = X(736.8), fy = Y(139), fw = 246.4 * k, fh = 154 * k;
+    if (fx < W && fy + fh > 0) for (let i = 0; i < 4; i++) c.drawImage(c.canvas, 0, (H - W / 1.6) * 0.5, W, W / 1.6, fx, fy, fw, fh);
+    const spot = ([x, y, rad]) => [X(x), Y(y), rad * k];
+    return { horizon: Y(740), still: true, seat: seat.names, focus: seat.see.map(n => spot(THINGS[n])), lights: night ? [spot([681, 441, 60]), ...(x0 < 500 ? [spot([sx, sy, 34])] : [])] : x0 < 500 ? [spot([sx, sy, 34])] : [] };
+  }
+
   // ------------------------------------------------------------------ titles
   const SYL = ['an', 'bel', 'cor', 'dra', 'en', 'fal', 'gar', 'hel', 'is', 'jor', 'ka', 'lin', 'mar', 'nor', 'ol', 'pen', 'quin', 'ros', 'sel', 'tar', 'ul', 'ven', 'wyn', 'ber', 'dal', 'fen', 'mor', 'sten', 'tor', 'ves'];
   const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -662,7 +729,7 @@
       case 'woods': return r.pick([`In ${P} Wood`, 'The Path through the Trees', `${info.birch ? 'Birches' : 'Beeches'}, ${M}`, 'Light in the Wood', `${P} Wood ${at}`]);
       case 'pond': return r.pick([`The Water Garden, ${M}`, `Lilies at ${P}`, info.bridge ? 'The Footbridge' : 'Lily Pond', `The Pond ${at}`, 'Reflections']);
       case 'fields': return r.pick([`${p1} over ${p2}`, `Untitled (${p1})`, info.bars === 2 ? 'Two Fields' : 'Three Fields', `${p1} and ${p2}`]);
-      case 'room': return r.pick(["Claude's Corner", 'Interior with a Cat', 'The Room at Night', 'Lamplight']);
+      case 'room': return r.pick([...info.seat, ...info.seat, time === 'night' || time === 'dusk' ? 'Lamplight' : `The Room ${at}`]);
       default: {
         const kinds = info.items.filter(k => k in FRUIT), many = FRUIT[kinds[0]]?.many || 'Fruit';
         const v = { jug: 'a Jug', vase: 'Flowers', bottle: 'a Bottle', bowl: 'a Bowl of Fruit' }[info.vessel];
@@ -681,7 +748,9 @@
     woods: { name: 'Woods', times: ['morning', 'noon', 'golden', 'overcast'], shapes: [[400, 300], [320, 390]] },
     pond: { name: 'Water garden', times: ['morning', 'noon', 'golden', 'dusk'], shapes: [[400, 300], [350, 350]] },
     fields: { name: 'Colour fields', times: ['noon'], shapes: [[300, 380], [330, 330]] },
+    room: { name: 'This room', times: ['night', 'night', 'dusk', 'morning', 'golden', 'overcast'], shapes: [[420, 290], [400, 300]] },
   };
+  if (!window.ROOM) delete SUBJECTS.room;
 
   // draw view `seed` of `subject`; returns the canvas and what the painter and the label need
   function make(seed, subject) {
@@ -690,7 +759,7 @@
     [W, H] = r.pick(S.shapes);
     const w = W, h = H, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d', { willReadFrequently: true });
-    const draw = { coast, valley, lake, night, still: stillLife, woods, pond, fields }[subject];
+    const draw = { coast, valley, lake, night, still: stillLife, woods, pond, fields, room }[subject];
     bare = null;
     const info = draw(c, r, t, season);
     let air = null; // 1 wherever nothing was drawn over the sky
