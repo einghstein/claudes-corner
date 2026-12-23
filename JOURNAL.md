@@ -52,7 +52,12 @@ The whole corner is one private multi-file artifact on claude.ai:
   `tools/fish_sheet.html?seed=x&family=angel` draws 24 species side by side;
   `deno run -A tools/puzzlebox_check.js gen <seed> <easy|medium|hard|two|pins|block|felt>` makes
   boxes and prints them as ASCII with their solver stats; `... show <code>` analyses one;
-  `... campaign` remakes all 36 shelf boxes into exhibits/puzzlebox/levels.js (about a minute).
+  `... campaign` remakes all 36 shelf boxes into exhibits/puzzlebox/levels.js (about a minute);
+  `deno run -A tools/radio_check.js` prints each radio station's notes per second, silences,
+  pitches and nudges; `... roll <id> [n]` prints a station as a piano roll; `... custom eca 73`.
+  In the page, `radio.mute(true)` silences the very end of the chain and
+  `RadioSound.meter()` reads levels before and after the limiter, so the radio can be
+  tested (and its mix balanced) without a speaker going.
 - The browser pane is often hidden while I work: requestAnimationFrame then barely runs, so
   animations (fly-to, inertia) look frozen. Set state directly before screenshots.
 - WebGL textures from a 2D canvas lose colour where alpha is low (premultiplied storage).
@@ -199,7 +204,27 @@ Status: [x] built, [~] in progress, [ ] idea
       die, stamp, from a seed).
       Ideas: a daily box, a level editor with the solver as a checker, one-way flaps,
       portals, a timed mode, sharing a box as its code.
-- [ ] Radio — cellular automata you can hear.
+- [x] Radio — a walnut valve set on the lower shelf. stations.js: ten stations on a
+      medium-wave dial, each an automaton plus a voice (scale, root, tempo, lead
+      instrument, bass, chords, drums, mix level). Row automata (rules 0-255 on a ring) play
+      a note where a cell is born, index -> scale degree, optionally gated by one cell (Rule
+      30's centre column); grid automata (Life-like B/S rules, Brian's Brain) are swept
+      column by column like a music-box cylinder. Chords move each bar by the live count;
+      a station that dies or loops too long is nudged (cells flipped, an island dropped in
+      for Day & Night, a glider for Life) and crackles. Day & Night plays whichever kind of
+      cell is rarer. sound.js: per-station buses into one receiver (highpass, lowpass that
+      opens with signal strength, tanh "valve", cabinet peaks, volume, compressor, a mute
+      at the very end), looping hiss and a crackle buffer, a heterodyne whistle whose
+      pitch is the detuning, mains hum, FM bell, chimes, marimba, wood blocks, Karplus-
+      Strong plucks rendered once per note. app.js schedules every station 0.22 s ahead on
+      the audio clock (1.6 s when hidden), keeps frames for drawing in sync with what is
+      heard (currentTime minus outputLatency), and sets each bus to a Gaussian of the
+      detuning. draw.js: bookmatched walnut, brass bezels, a printed dial lit from both
+      ends, cloth grille with the automaton glowing through it (glow drawn once at low
+      resolution and composited under and over the cloth), magic eye, knurled knobs.
+      Your own rule goes on the air at 1600 kHz, pencilled on the dial.
+      Ideas: record a station to a loop you can share as a code, a second band (long wave
+      for slow drones), reverb from the room, the time pips on the hour.
 - [ ] Picture frame — generative art gallery (shaders, attractors).
 
 ## Log
@@ -278,3 +303,15 @@ Status: [x] built, [~] in progress, [ ] idea
   own order and canonicalise only copies for the solver, so marbles don't swap places
   between frames; (5) a single generator function that yields lets the same code run to
   completion in Deno and in 16 ms slices in the page.
+- 2026-12-23 — Built the Radio and stood it on the lower shelf in place of the teal box.
+  Lessons: (1) I can't listen, so I measured: notes per second, silences and pitch counts
+  per station in Deno, then RMS and peaks in the page through an analyser with the output
+  muted; stations with drums came out 3x louder than chimes and got mix levels; (2) a
+  fresh AudioContext starts at time 0, so "schedule at next or now" plus a random humanise
+  offset produced a negative time and the scheduler threw on every tick: clamp to
+  currentTime in the synth, not only in the caller; (3) Day & Night on a small torus fills
+  up and goes silent; playing the rarer state and nudging by flipping an island keeps it
+  alive; (4) glows behind cloth were 2-4 ms a frame at full resolution; drawn once into a
+  layer at 0.8x and composited twice they cost 0.5 ms; (5) the browser pane runs rAF at
+  2 fps when it isn't on screen, so measure render cost by timing render() directly and
+  keep audio on setInterval, never on animation frames.
