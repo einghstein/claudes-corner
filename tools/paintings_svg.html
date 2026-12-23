@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Paintings: a picture as SVG</title>
+<style>
+  body { margin: 0; padding: 20px; background: #57322a; color: #eee; font: 14px/1.5 sans-serif; display: flex; flex-wrap: wrap; gap: 20px; }
+  figure { margin: 0; } figcaption { margin-top: 6px; }
+</style>
+</head>
+<body>
+<script src="../js/corner.js"></script>
+<script src="../exhibits/paintings/scenes.js"></script>
+<script src="../exhibits/paintings/painter.js"></script>
+<script>
+/* The default picture in the room's frame: a painting with very big brushes, stripped of every
+   stroke that ends up hidden, written out as SVG paths. Params: subject, seeds=a,b,c, keep.
+   window.out holds the markup of each, for pasting into the hub. */
+(function () {
+  const q = new URLSearchParams(location.search), P = window.Painters, S = window.Scenes, C = window.Corner;
+  P.PAINTERS.room = { ...P.PAINTERS.wynjorsen, brushes: [19, 9.5, 5, 2.8], T: [30, 30, 27, 26], min: 3, steps: 7, jit: [0.012, 0.05, 0.035], see: { sat: 1.14, con: 1.05 } };
+  const keep = +(q.get('keep') || 300), k = 0.56, hex = c => '#' + c.map(v => Math.round(C.clamp(v, 0, 255)).toString(16).padStart(2, '0')).join(''), n1 = v => String(Math.round(v * 10) / 10).replace(/^(-?)0\./, '$1.');
+  window.out = {};
+  for (const seed of (q.get('seeds') || 'a,b,c,d,e,f').split(',')) {
+    const scene = S.make(seed, q.get('subject') || 'coast'), it = P.plan(scene, 'room', seed);
+    let r; do r = it.next(); while (!r.done);
+    const plan = r.value, W = scene.W, H = scene.H;
+    let list = plan.layers.filter(l => l.kind === 'paint').flatMap(l => l.strokes.map(s => ({ s, R: l.R, d: path(s) })));
+    // which strokes can still be seen at the end? Drop the least seen a few at a time; the
+    // first brush is the floor under everything, so its strokes only go once nothing shows them
+    const eye = P.desk(scene, 'room'); // a stroke matters by how much of it shows and how far its colour is from the broad view
+    for (const o of list) { const m = Math.floor(o.s.q.length / 4) * 2; const near = scene.focus.some(([x, y, r]) => Math.hypot(o.s.q[m] - x, o.s.q[m + 1] - y) < r); o.w = (10 + eye.off(o.s.q[m], o.s.q[m + 1], 38, o.s.col)) * (near ? 7 : 1); }
+    const base = plan.layers.find(l => l.kind === 'paint').R;
+    const count = () => {
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d', { willReadFrequently: true });
+      const code = i => (i + 1) * 5119, seen = new Map();
+      list.forEach((o, i) => { c.strokeStyle = '#' + code(i).toString(16).padStart(6, '0'); c.lineWidth = o.R * 2; c.lineJoin = 'round'; c.stroke(new Path2D(o.d.full)); });
+      const d = c.getImageData(0, 0, W, H).data;
+      for (let i = 0; i < d.length; i += 4) { const v = d[i] << 16 | d[i + 1] << 8 | d[i + 2]; seen.set(v, (seen.get(v) || 0) + 1); }
+      list.forEach((o, i) => { o.px = seen.get(code(i)) || 0; });
+    };
+    for (let pass = 0; pass < 12; pass++) {
+      count(); list = list.filter(o => o.px > 0 || (o.R === base && pass < 11));
+      const extra = list.filter(o => o.R !== base).sort((a, b) => a.px * a.w - b.px * b.w), room = keep - list.filter(o => o.R === base && o.px > 6).length;
+      if (extra.length > room) { const gone = new Set(extra.slice(0, Math.ceil((extra.length - room) / (12 - pass)))); list = list.filter(o => !gone.has(o)); }
+    }
+    count(); list = list.filter(o => o.px > 6);
+    let svg = `<rect width="${n1(W * k)}" height="${n1(H * k)}" fill="${hex(plan.ground)}"/>`, R = 0;
+    for (const o of list) { if (o.R !== R) { svg += (R ? '</g>' : '') + `<g stroke-width="${n1(o.R * 2 * k)}">`; R = o.R; } svg += `<path stroke="${hex(o.s.col)}" d="${o.d.small}"/>`; }
+    svg += '</g>';
+    window.out[seed] = svg;
+    const f = document.createElement('figure');
+    f.innerHTML = `<svg width="448" viewBox="0 0 ${W * k} ${H * k}" fill="none" stroke-linejoin="round">${svg}</svg><figcaption>${seed}: ${scene.title}, ${list.length} strokes, ${(svg.length / 1024).toFixed(1)} KB</figcaption>`;
+    document.body.append(f);
+  }
+  // a stroke's middle line, in full, and cut to a few points at the hub's scale
+  function path(s) {
+    const m = s.q.length / 2, pts = []; for (let i = 0; i < m; i++) pts.push([s.q[i * 2], s.q[i * 2 + 1]]);
+    const few = Math.min(m, Math.max(2, Math.round(s.len / 14) + 1)), cut = []; for (let i = 0; i < few; i++) cut.push(pts[Math.round(i * (m - 1) / (few - 1))]);
+    let d = '', px = 0, py = 0;
+    cut.forEach((p, i) => { const x = Math.round(p[0] * 0.56 * 10) / 10, y = Math.round(p[1] * 0.56 * 10) / 10; d += i ? (i === 1 ? 'l' : ' ') + n1(x - px) + ' ' + n1(y - py) : `M${n1(x)} ${n1(y)}`; px = x; py = y; });
+    return { full: 'M' + pts.map(p => p.join(' ')).join('L'), small: d.replace(/ -/g, '-') };
+  }
+})();
+</script>
+</body>
+</html>

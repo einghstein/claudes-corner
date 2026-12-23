@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Paintings: scene sheet</title>
+<style>
+  body { margin: 12px; background: #222; color: #ddd; font: 13px system-ui, sans-serif; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  figure { margin: 0; } canvas { width: 100%; display: block; } figcaption { margin-top: 3px; }
+</style>
+</head>
+<body>
+<!-- tools/paintings_sheet.html?genre=coast&seed=a&n=12 : raw scenes, before any painting -->
+<div class="grid" id="g"></div>
+<script src="../js/corner.js"></script>
+<script src="../exhibits/paintings/scenes.js"></script>
+<script src="../exhibits/paintings/painter.js"></script>
+<script>
+  // ?paint=wynjorsen|ostervane|fennard|tolven|quinmar|belmorsen|dalvenna (or all) paints each scene at 2x;
+  // &rake=1 lights the finished paint from the side
+  const q = new URLSearchParams(location.search), n = +(q.get('n') || 14), seed = q.get('seed') || 'sheet', style = q.get('paint');
+  const genres = q.get('genre') ? [q.get('genre')] : Object.keys(Scenes.SUBJECTS);
+  window.timings = [];
+  if (q.get('w')) document.getElementById('g').style.gridTemplateColumns = `repeat(auto-fill, minmax(${q.get('w')}px, 1fr))`;
+  for (let i = 0; i < n; i++) {
+    const t00 = performance.now(), g = genres[i % genres.length], sc = Scenes.make(seed + i, g);
+    const f = document.createElement('figure'), ms = Math.round(performance.now() - t00);
+    let extra = ` · drawn in ${ms} ms`;
+    if (style) {
+      const t0 = performance.now(), who = style === 'all' ? Object.keys(Painters.PAINTERS)[i % 7] : style, it = Painters.plan(sc, who, seed + i);
+      let res; while (!(res = it.next()).done);
+      const p = res.value, t1 = performance.now();
+      const cv = document.createElement('canvas'); cv.width = p.W * 2; cv.height = p.H * 2;
+      const c = cv.getContext('2d', { willReadFrequently: true }); c.fillStyle = `rgb(${p.ground.map(v => v | 0)})`; c.fillRect(0, 0, cv.width, cv.height);
+      for (const s of p.strokes) Painters.paint(c, s, 2);
+      const t2 = performance.now();
+      f.appendChild(cv);
+      extra += ` · ${Painters.PAINTERS[who].hand} · ${p.count} strokes (${p.layers.map(l => l.strokes.length).join('+')}), plan ${Math.round(t1 - t0)} ms, paint ${Math.round(t2 - t1)} ms`;
+      timings.push([g, p.count, Math.round(t1 - t0), Math.round(t2 - t1)]);
+    } else f.appendChild(sc.canvas);
+    const cap = document.createElement('figcaption');
+    cap.textContent = `${g} · ${sc.time} · ${sc.season} — “${sc.title}” ${sc.size.join(' × ')} cm${extra}`;
+    f.appendChild(cap);
+    document.getElementById('g').appendChild(f);
+  }
+</script>
+</body>
+</html>

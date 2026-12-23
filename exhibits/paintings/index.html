@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paintings</title>
+<meta name="claude:search" content="Paintings: seven invented painters who paint generated views stroke by stroke, in oils, in a carved gilt frame. Coasts, valleys, mountain lakes, towns at night, still lifes, woods, water gardens and colour fields. Watch the underdrawing, the broad brush, then finer brushes; drag back through every stroke; see the view it was painted from; rake a lamp across the paint to see the impasto; take the brush yourself and let the painter finish; or have a picture of your own painted, in the browser. Painterly rendering with curved brush strokes, pointillism, palette knife, generative art, procedural landscape.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../css/corner.css">
+<style>
+  :root {
+    --bg: light-dark(#eeeae2, #13140f);
+    --ink: light-dark(#22201a, #ece7db);
+    --muted: light-dark(#666051, #aaa593);
+    --panel: light-dark(#faf7f0, #1c1e18);
+    --line: light-dark(#d9d3c4, #353830);
+    --accent: light-dark(#9a3422, #f0a184);
+    --accent-ink: light-dark(#fff, #2c0f07);
+  }
+  [hidden] { display: none !important; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 12px clamp(12px, 3vw, 24px); }
+  header h1 { font-size: 26px; font-weight: 800; display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
+  header h1 small { font-size: 15px; font-weight: 500; color: var(--muted); font-variation-settings: "CASL" 0.2; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 14px; padding: 0 clamp(12px, 3vw, 24px) 18px; align-items: start; }
+  .stage { position: relative; border-radius: 14px; overflow: hidden; height: min(69vh, 720px); min-height: 400px; background: light-dark(#a9b3a6, #1c2823); }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 14px; }
+  .stage canvas.busy { touch-action: none; cursor: none; }
+  .stage canvas:focus-visible { outline-offset: -4px; }
+  .stage.drop::after { content: "Drop it here to have it painted"; position: absolute; inset: 12px; display: grid; place-items: center; border: 3px dashed #fff; border-radius: 10px; background: rgba(12, 14, 10, 0.62); color: #fff; font-size: 20px; font-weight: 700; }
+  .hint { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); margin: 0; background: rgba(18, 18, 12, 0.8); color: #f4efe2; padding: 7px 14px; border-radius: 12px; font-size: 14px; pointer-events: none; width: max-content; max-width: calc(100% - 24px); text-align: center; transition: opacity 0.4s; }
+
+  .deck { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 12px; align-items: start; margin-top: 10px; }
+  #play { width: 46px; height: 42px; padding: 0; }
+  #play svg { width: 18px; height: 18px; }
+  .track input { display: block; margin: 7px 0 0; }
+  #stages { list-style: none; margin: 0; padding: 0 7px; display: flex; gap: 2px; }
+  #stages li { min-width: 38px; }
+  #stages button { width: 100%; min-height: 26px; padding: 1px 0; font-size: 13px; font-weight: 600; color: var(--muted); background: none; border: 0; border-top: 3px solid var(--line); border-radius: 0; overflow: hidden; white-space: nowrap; }
+  #stages button:hover { color: var(--ink); border-color: var(--muted); }
+  #stages button[aria-current] { color: var(--accent); border-color: var(--accent); }
+  #speed { min-height: 42px; padding: 6px 8px; font-size: 15px; }
+
+  .hand { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 10px; }
+  .sizes { display: flex; gap: 6px; }
+  .sizes button { width: 46px; height: 42px; padding: 0; }
+  .sizes i { display: block; border-radius: 50%; background: currentColor; }
+  #likeness { font-size: 14px; color: var(--muted); margin: 0; font-variant-numeric: tabular-nums; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+  .hung h2, .box h2 { font-size: 17px; font-weight: 750; }
+  .hung { margin-top: 16px; }
+  .hung p { margin: 6px 0 0; font-size: 14px; color: var(--muted); max-width: 60ch; }
+  #hung { list-style: none; margin: 10px 0 0; padding: 12px; display: flex; flex-wrap: wrap; gap: 14px 16px; align-items: center; border-radius: 12px; background: light-dark(#b0b9ac, #22302a); }
+  #hung:empty { display: none; }
+  #hung li { position: relative; }
+  #hung .pic { display: block; min-height: 0; padding: 0; border: 6px solid #a67c39; border-color: #d8ab5b #a4752f #7c5520 #c4944a; border-radius: 1px; box-shadow: 2px 4px 9px rgba(0, 0, 0, 0.45); background: none; }
+  #hung .pic[data-frame=reeded] { border-color: #dcc084 #b1935a #8c7040 #c9aa6c; }
+  #hung .pic[data-frame=ebony] { border-color: #4a433d #2c2723 #1b1815 #38322d; }
+  #hung .pic[data-frame=oak] { border-width: 5px; border-color: #96683f #744c2b #5b3a20 #855a35; }
+  #hung .pic[data-frame=float] { border-width: 3px; border-color: #c9c0ae #a39a88 #857d6d #b8ae9b; }
+  #hung .pic img { display: block; height: 78px; width: auto; }
+  #hung .pic:hover, #hung .pic[aria-current] { box-shadow: 0 0 0 3px var(--accent), 2px 4px 9px rgba(0, 0, 0, 0.45); }
+  #hung .down { position: absolute; right: -9px; top: -9px; width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 50%; font-size: 15px; line-height: 1; opacity: 0; }
+  #hung li:hover .down, #hung .down:focus-visible { opacity: 1; }
+  @media (hover: none) { #hung .down { opacity: 1; } }
+
+  aside { display: grid; gap: 12px; }
+  .card { background: light-dark(#fffdf7, #ebe5d8); color: #241e16; padding: 16px 18px 15px; border-radius: 3px; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 3px 10px rgba(0, 0, 0, 0.22); }
+  .card h2 { font-size: 21px; font-weight: 780; line-height: 1.18; font-variation-settings: "CASL" 0.6; text-wrap: balance; }
+  .card p { margin: 0; font-size: 14px; line-height: 1.5; }
+  #lb-who { font-weight: 700; font-size: 15px; margin-top: 7px; }
+  #lb-what { color: #6a604f; margin-bottom: 9px; }
+  #lb-count { color: #6a604f; margin-top: 9px; font-variant-numeric: tabular-nums; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .box h2 { margin-bottom: 8px; }
+  .choose { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; align-items: center; }
+  .choose label { color: var(--muted); }
+  .choose select { width: 100%; }
+  #mine { width: 100%; margin-top: 10px; }
+  .fine { font-size: 13px; color: var(--muted); margin: 7px 0 0; line-height: 1.45; }
+  #mind p { margin: 0 0 9px; font-size: 14px; }
+  .eyes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .eyes figure { margin: 0; }
+  .eyes canvas { width: 100%; display: block; border-radius: 4px; background: #222; }
+  .eyes figcaption { font-size: 13px; color: var(--muted); line-height: 1.35; margin-top: 4px; }
+  #keys { margin-top: 10px; line-height: 1.6; }
+  @media (hover: none) { #keys { display: none; } }
+  kbd { font-family: inherit; font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
+
+  .notes { max-width: 1060px; padding: 8px clamp(12px, 3vw, 24px) 40px; }
+  .notes h2 { font-size: 20px; font-weight: 750; margin: 18px 0 8px; }
+  .notes p { max-width: 72ch; color: var(--muted); }
+  #roster { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px 26px; }
+  #roster h3 { font-size: 16px; font-weight: 750; }
+  #roster p { font-size: 14px; margin: 3px 0 0; }
+  #roster button { min-height: 30px; padding: 2px 10px; font-size: 13px; margin-top: 6px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .stage { height: auto; aspect-ratio: 1.18; max-height: 72vh; min-height: 0; }
+    .stage.tall { aspect-ratio: 0.92; }
+  }
+  @media (max-width: 520px) {
+    header h1 small { display: none; }
+    .stage { aspect-ratio: 1.08; }
+    .stage.tall { aspect-ratio: 0.86; }
+    .hint { font-size: 13px; }
+    .deck { grid-template-columns: auto minmax(0, 1fr); }
+    #speed { grid-column: 1 / -1; }
+    #stages button { font-size: 12px; }
+    .controls button { flex: 1 1 auto; padding: 8px 10px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1><a class="corner-back" href="../../index.html" aria-label="Back to Claude's Corner">←</a> Paintings <small>seven painters who don't exist</small></h1>
+</header>
+<div class="layout">
+  <div>
+    <div class="stage" id="stage">
+      <canvas id="easel" tabindex="0" role="img" aria-label="A framed canvas on a gallery wall."></canvas>
+      <p class="hint" id="hint" hidden></p>
+    </div>
+    <div class="deck" id="deck" role="group" aria-label="The painting so far">
+      <button id="play" aria-label="Pause"></button>
+      <div class="track">
+        <input type="range" id="prog" min="0" max="1000" step="1" value="0" aria-label="How far the painting has got">
+        <ol id="stages"></ol>
+      </div>
+      <select id="speed" aria-label="How fast to paint">
+        <option value="slow">Slowly</option>
+        <option value="steady">Steadily</option>
+        <option value="quick">Quickly</option>
+        <option value="once">All at once</option>
+      </select>
+    </div>
+    <div class="hand" id="handbar" role="group" aria-label="Your brushes" hidden>
+      <div class="sizes" id="sizes"></div>
+      <button id="undo">Undo</button>
+      <button id="finish" class="primary">Let the painter finish it</button>
+      <p id="likeness" aria-live="off"></p>
+    </div>
+    <div class="controls">
+      <button id="next" class="primary">Another picture</button>
+      <button id="view" aria-pressed="false">See the view</button>
+      <button id="rake" aria-pressed="false">Rake a light across</button>
+      <button id="hand" aria-pressed="false">Paint it yourself</button>
+      <button id="hang">Hang it</button>
+    </div>
+    <section class="hung" aria-labelledby="hung-h">
+      <h2 id="hung-h">Your wall</h2>
+      <p id="hung-none">Nothing hung yet. When a picture is worth keeping, hang it and it will be here next time.</p>
+      <ul id="hung"></ul>
+    </section>
+  </div>
+  <aside>
+    <div class="card" id="label">
+      <h2 id="lb-title"></h2>
+      <p id="lb-who"></p>
+      <p id="lb-what"></p>
+      <p id="lb-how"></p>
+      <p id="lb-count"></p>
+    </div>
+    <div class="box">
+      <h2>What to paint next</h2>
+      <div class="choose">
+        <label for="subject">Subject</label><select id="subject"></select>
+        <label for="who">Painter</label><select id="who"></select>
+      </div>
+      <button id="mine">Use a picture of mine</button>
+      <input type="file" id="file" accept="image/*" hidden>
+      <p class="fine">Your picture stays in this browser. It isn't uploaded or saved.</p>
+    </div>
+    <div class="box" id="mind">
+      <h2>What the painter sees</h2>
+      <p id="mind-p"></p>
+      <div class="eyes" id="eyes">
+        <figure><canvas id="eye-seen" width="200" height="150" role="img" aria-label="The view, blurred to what this brush can hold"></canvas><figcaption>All this brush can hold of the view</figcaption></figure>
+        <figure><canvas id="eye-wrong" width="200" height="150" role="img" aria-label="Where the canvas still differs from the view"></canvas><figcaption>Where the canvas was still wrong</figcaption></figure>
+      </div>
+      <p class="fine" id="keys"></p>
+    </div>
+  </aside>
+</div>
+<section class="notes">
+  <h2>How a picture gets painted</h2>
+  <p>First there is a view: a coast, a town at night, a jug and some pears, drawn plainly by a small program from a random seed, with nothing painterly about it. The painter never copies it all at once. It blurs the view until only the detail its broadest brush could manage is left, compares that with the canvas, and wherever the two differ too much it starts a stroke, loads the brush with the colour there, and follows the edges of the view until the colour stops helping. Then it takes a smaller brush, blurs the view less, and mends only what is still wrong. That is why skies stay broad and lighthouses get small careful strokes: nobody told it to, but a sky is right after the first brush. Painters also look harder at what the picture is of, and at dark places, as eyes do.</p>
+  <p>The method is Aaron Hertzmann's, from a 1998 paper on painting with curved strokes of several sizes. The ragged ends and streaks come from drawing each stroke as a bundle of hairs, each a shade off and each leaving the canvas at a slightly different place. Drag the slider back to see any picture at any stroke.</p>
+  <h2>Under a raking light</h2>
+  <p>Conservators hold a lamp close to the edge of a painting to see how the paint lies. Here each stroke is laid a second time into a height map, with ridges where the brush pushed paint aside, and the lamp is worked out from the slopes. The frames are made the same way: a moulding, some egg and dart, leaves at the corners, all as heights, then lit. Try it on something by Rosa Quinmar.</p>
+  <h2>The painters</h2>
+  <ul id="roster"></ul>
+  <p>The painters are made up, and so are the places, the dates and the sizes on the labels. What separates them is a handful of numbers: which brushes they own, how wrong the canvas must be before they bother, how willing the wrist is to turn, and how they see colour.</p>
+</section>
+<div class="sr" id="live" aria-live="polite"></div>
+<script src="../../js/corner.js"></script>
+<script src="scenes.js"></script>
+<script src="painter.js"></script>
+<script src="gallery.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

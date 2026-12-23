@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Paintings: frames and light</title>
+<style>body { margin: 0; background: #111; color: #ddd; font: 13px system-ui, sans-serif; } canvas { display: block; }</style>
+</head>
+<body>
+<!-- tools/paintings_wall.html?style=gilt&who=quinmar&subject=still&theme=dark&lamp=0.1,0.2 : one finished picture, framed and lit -->
+<canvas id="c"></canvas>
+<script src="../js/corner.js"></script>
+<script src="../exhibits/paintings/scenes.js"></script>
+<script src="../exhibits/paintings/painter.js"></script>
+<script src="../exhibits/paintings/gallery.js"></script>
+<script>
+  const q = new URLSearchParams(location.search), who = q.get('who') || 'wynjorsen', subject = q.get('subject') || 'coast', seed = q.get('seed') || 'w1';
+  const run = it => { let r; while (!(r = it.next()).done); return r.value; }, T = {}, time = (k, f) => { const t = performance.now(), r = f(); T[k] = Math.round(performance.now() - t); return r; };
+  const sc = time('scene', () => Scenes.make(seed, subject)), p = time('plan', () => run(Painters.plan(sc, who, seed)));
+  const w = innerWidth, h = innerHeight, dpr = devicePixelRatio, style = q.get('style') || Gallery.choose(sc, who), box = Gallery.layout(w, h, sc.W / sc.H, style);
+  const cv = document.getElementById('c'); cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  const c = cv.getContext('2d'); c.scale(dpr, dpr);
+  c.drawImage(time('backdrop', () => Gallery.backdrop(w, h, dpr, box, style, q.get('theme') || 'dark', seed)), 0, 0, w, h);
+  const k = box.w * dpr / sc.W, pc = document.createElement('canvas'); pc.width = sc.W * k; pc.height = sc.H * k;
+  const x = pc.getContext('2d', { willReadFrequently: true }); x.fillStyle = Painters.rgb(p.ground); x.fillRect(0, 0, pc.width, pc.height);
+  time('paint', () => { for (const s of p.strokes) Painters.paint(x, s, k); });
+  c.drawImage(pc, box.x, box.y, box.w, box.h);
+  c.save(); c.scale(1 / dpr, 1 / dpr); c.beginPath(); c.rect(box.x * dpr, box.y * dpr, box.w * dpr, box.h * dpr); c.fillStyle = c.createPattern(Gallery.weave(dpr), 'repeat'); c.fill(); c.restore();
+  const R = new Gallery.Relief(); time('relief', () => run(R.compute(p.strokes, p.count, sc.W, sc.H, Math.min(900, box.w * dpr))));
+  if (q.get('lamp')) { const [a, b] = q.get('lamp').split(',').map(Number); time('lamp', () => R.lamp(a, b)); } else time('still', () => R.still());
+  c.drawImage(R.cv, box.x, box.y, box.w, box.h);
+  Gallery.tool(c, box.x + box.w * 0.7, box.y + box.h * 0.6, 14, [60, 120, 170], who === 'quinmar');
+  window.lampAt = (a, b) => { const t = performance.now(); R.lamp(a, b); c.drawImage(pc, box.x, box.y, box.w, box.h); c.drawImage(R.cv, box.x, box.y, box.w, box.h); return performance.now() - t; };
+  window.T = T; window.info = { style, box, count: p.count };
+</script>
+</body>
+</html>

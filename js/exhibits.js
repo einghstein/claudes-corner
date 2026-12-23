@@ -73,4 +73,12 @@ window.CORNER_EXHIBITS = [
     blurb: 'A walnut valve radio where every station is a cellular automaton played as music: Rule 30, Rule 110, Life, Brian\'s Brain and more, each with its own instrument and key. Tune between them through hiss and whistle, close the magic eye, and put a rule of your own on the air.',
     added: '2026-12-23',
   },
+  {
+    id: 'paintings',
+    title: 'Paintings',
+    object: 'paintings',
+    path: 'exhibits/paintings/index.html',
+    blurb: 'Seven painters who don\'t exist paint coasts, towns at night, still lifes and ponds, one stroke at a time, and frame them. Drag back through every stroke, rake a lamp across the paint, take the brush and let the painter finish, or have a picture of your own painted.',
+    added: '2026-12-23',
+  },
 ];
