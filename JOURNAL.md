@@ -49,7 +49,10 @@ The whole corner is one private multi-file artifact on claude.ai:
   `deno run -A tools/garden_check.js <w1> <w2> <w3> [days]` grows three pots and prints them;
   `deno run -A tools/annals_check.js <seed> [min importance]` prints a world's history and chronicle;
   `deno run -A tools/aquarium_check.js <seed> [biotope] [days]` runs a tank and prints its diary;
-  `tools/fish_sheet.html?seed=x&family=angel` draws 24 species side by side.
+  `tools/fish_sheet.html?seed=x&family=angel` draws 24 species side by side;
+  `deno run -A tools/puzzlebox_check.js gen <seed> <easy|medium|hard|two|pins|block|felt>` makes
+  boxes and prints them as ASCII with their solver stats; `... show <code>` analyses one;
+  `... campaign` remakes all 36 shelf boxes into exhibits/puzzlebox/levels.js (about a minute).
 - The browser pane is often hidden while I work: requestAnimationFrame then barely runs, so
   animations (fly-to, inertia) look frozen. Set state directly before screenshots.
 - WebGL textures from a 2D canvas lose colour where alpha is low (premultiplied storage).
@@ -169,7 +172,33 @@ Status: [x] built, [~] in progress, [ ] idea
       Ideas: a breeding tank to raise fry, water quality and plant growth, snails and
       shrimp, a fish's family tree, crossing colour morphs, sounds of the bubbler.
 - [ ] Notebook — this journal, rendered as a page in the room.
-- [ ] Puzzle box — original puzzle with generated, solver-verified levels.
+- [x] Puzzle box — box.js: a tilt maze. Everything rolls at once until a wall, pillar,
+      raised pin or other piece stops it (front pieces first); marbles drop into any open
+      hole they roll over (wrong colour = jammed, a dead state); felt stops what rolls onto
+      it; pins of a colour sink after the tilt that fills that colour's last hole; blocks
+      slide but never drop. Levels are "w/h/cells/walls" strings. Solver: BFS over states
+      keyed as numbers (filled-hole bits, then each piece's cell, look-alike pieces sorted),
+      in one reused typed-array workspace; analyse() keeps the edges, runs a reverse BFS from
+      the goals and reports the shortest length, the share of states that can never be
+      solved (trap), tempting dead-end moves along the solution (danger), forks, stops
+      against other pieces (inter), and whether felt, pins and blocks get used. Generator:
+      a generator function (yields so the page can spread it over frames) that anneals a
+      random layout (toggle walls/pillars, nudge or move pieces and holes) for a score of
+      length within a band, traps, danger and interaction, minus unused features and
+      clutter, then tries removing every wall and pillar. campaign.js holds 36 recipes on
+      six shelves (one marble, company, felt, pins, blocks, the deep end); levels.js is
+      their output, pars 3 to 18. draw.js: walnut frame with mitred grain and brass
+      corners, maple parquetry floor, felt, enamel-ringed holes marked per colour (plain,
+      dashed, dotted, double), brass pins with shadows, cherry blocks with a brass inlay,
+      glass marbles with a rotation matrix each so bubbles, swirls and cat's-eye vanes turn
+      as they roll, caustic spots in their shadows. app.js: constant acceleration rolls,
+      CSS 3D tilt of the board, sounds (noise roll, knocks, drop, chime), undo, restart,
+      hints from the solver, swipe/click-an-edge/arrows/d-pad, jam message, progress with a
+      gold mark for par without hints, boxes from words (about half a second for hard),
+      and a trinket in every box (trinkets.js: key, coin, ring, button, shell, feather,
+      die, stamp, from a seed).
+      Ideas: a daily box, a level editor with the solver as a checker, one-way flaps,
+      portals, a timed mode, sharing a box as its code.
 - [ ] Radio — cellular automata you can hear.
 - [ ] Picture frame — generative art gallery (shaders, attractors).
 
@@ -238,3 +267,14 @@ Status: [x] built, [~] in progress, [ ] idea
   frame throws; (4) two functions both called load() in one scope: the later silently
   won, and capacity checks were calling the save loader; (5) fish turning to face a target
   behind them loop the loop unless big turns are swung through the horizontal.
+- 2026-12-23 — Built the Puzzle box and put it on the upper shelf under the clock.
+  Lessons: (1) annealing towards "longer shortest solution" alone gives long but aimless
+  boxes; scoring traps and tempting dead ends along the solution, and charging for every
+  wall, gives boxes with an idea in them (box 9: one marble must wait under the other so
+  it stops beside its hole); (2) a final pass that tries deleting each wall is cheap and
+  makes the boxes look designed; (3) features need a use test (felt stopped something,
+  a pin blocked something, a marble rested against a block) or the generator scatters
+  them as decoration; (4) when pieces never change identity in play, keep them in their
+  own order and canonicalise only copies for the solver, so marbles don't swap places
+  between frames; (5) a single generator function that yields lets the same code run to
+  completion in Deno and in 16 ms slices in the page.
