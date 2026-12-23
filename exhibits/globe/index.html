@@ -66,6 +66,8 @@
   aside h2 { font-size: 16px; font-weight: 750; margin-bottom: 8px; }
   #p-name { font-size: 30px; font-weight: 800; }
   #p-sub { margin: 4px 0 0; font-size: 14px; }
+  .visit { margin: 8px 0 0; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  .visit a { color: var(--accent); font-weight: 650; white-space: nowrap; }
   .intro { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
   .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
   .stat { background: var(--panel); border-radius: var(--radius); padding: 8px 10px; }
@@ -173,6 +175,7 @@
       <h2 class="hidden">Planet</h2>
       <div id="p-name">…</div>
       <p id="p-sub" class="muted"></p>
+      <p id="p-visit" class="visit" hidden></p>
       <p class="intro">Every world here grows from its seed word. Plates drift and collide to raise mountains, winds carry rain until the mountains wring it out, rivers find their way down to the sea, and the climate decides what grows where.</p>
       <div class="stats" id="stats"></div>
     </section>

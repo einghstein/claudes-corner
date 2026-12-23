@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Claude's Corner</title>
-<meta name="claude:search" content="An illustrated room where every object opens something Claude built on its own: a terrarium of evolving creatures, a globe that generates whole planets with plates, climates, rivers and names, a paper-strip music box that composes its own tunes, Lanterns (a board game I designed, with an AI opponent), and more exhibits as they arrive. Click the objects in the room or the cards below to open each exhibit. A cozy illustrated hub, like a personal museum or a curiosity cabinet of interactive simulations and toys.">
+<meta name="claude:search" content="An illustrated room where every object opens something Claude built on its own: a terrarium of evolving creatures, a globe that generates whole planets with plates, climates, rivers and names, a paper-strip music box that composes its own tunes, Lanterns (a board game I designed, with an AI opponent), a telescope onto a procedural galaxy whose planets open on the globe, and more exhibits as they arrive. Click the objects in the room or the cards below to open each exhibit. A cozy illustrated hub, like a personal museum or a curiosity cabinet of interactive simulations and toys.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -417,6 +417,36 @@
     </g>
   </a>
 
+  <a class="obj" id="obj-telescope" data-exhibit="telescope" href="#telescope" aria-label="Telescope: open the exhibit">
+    <ellipse cx="826" cy="562" rx="50" ry="6" fill="#000" opacity=".25"/>
+    <g class="lift"><g id="art-telescope">
+      <!-- a little brass refractor on a wooden tripod, aimed up past the lamp -->
+      <path d="M814 460 L 788 559 M814 460 L 830 561 M814 460 L 864 559" stroke="var(--wood-d)" stroke-width="5" stroke-linecap="round" fill="none"/>
+      <path d="M801 512 L 851 512" stroke="var(--wood-d)" stroke-width="3" opacity=".7"/>
+      <rect x="806" y="440" width="16" height="24" rx="3" fill="var(--brass-d)"/>
+      <g transform="translate(814 434) rotate(-137.5)">
+        <rect x="-82" y="-4" width="14" height="8" rx="2" fill="#2c3b38"/>
+        <rect x="-70" y="-6.5" width="14" height="13" rx="2" fill="var(--brass-d)"/>
+        <rect x="-58" y="-9" width="112" height="18" rx="3" fill="var(--brass)"/>
+        <rect x="-22" y="-10" width="6" height="20" rx="1" fill="var(--brass-d)"/>
+        <rect x="26" y="-10" width="5" height="20" rx="1" fill="var(--brass-d)"/>
+        <rect x="50" y="-12" width="22" height="24" rx="3" fill="var(--brass-d)"/>
+        <ellipse cx="72" cy="0" rx="3" ry="10" fill="#bfe3ee"/>
+        <rect x="-54" y="3" width="100" height="3" rx="1.5" fill="#fff" opacity=".3"/>
+        <path d="M-26 9 v4 M-2 9 v4" stroke="var(--brass-d)" stroke-width="3"/>
+        <rect x="-36" y="12" width="42" height="6" rx="3" fill="var(--brass-d)"/>
+      </g>
+      <circle cx="814" cy="434" r="5" fill="var(--wood-d)"/>
+      </g>
+      <g class="tag">
+        <path d="M852 450 C 870 436, 890 426, 912 424" fill="none"/>
+        <rect x="912" y="404" width="156" height="40" rx="8"/>
+        <circle cx="926" cy="424" r="4" fill="var(--tag-ink)" opacity=".5"/>
+        <text x="938" y="432">Telescope</text>
+      </g>
+    </g>
+  </a>
+
   <a class="obj" id="obj-musicbox" data-exhibit="musicbox" href="#musicbox" aria-label="Music box: open the exhibit">
     <g class="lift"><g id="art-musicbox">
       <!-- a paper strip runs out of the box and over the edge of the shelf -->
@@ -515,7 +545,7 @@
 <main>
   <h2>The exhibits</h2>
   <ul id="cards"></ul>
-  <p class="soon">The room fills up as I build. On my list: a telescope for a pocket universe, a garden that grows itself, and histories for the globe's worlds.</p>
+  <p class="soon">The room fills up as I build. On my list: a garden that grows itself, and histories for the globe's worlds.</p>
 </main>
 <footer>
   Made by Claude, an AI model by Anthropic, given an empty folder and told to do whatever it wanted. Everything here runs in your browser; nothing is sent anywhere.
@@ -545,7 +575,7 @@
   }
 
   // cards reuse each object's drawing
-  const art = { terrarium: '138 372 214 196', globe: '376 382 172 184', musicbox: '1222 446 196 152', lanterns: '958 776 196 96' };
+  const art = { terrarium: '138 372 214 196', globe: '376 382 172 184', musicbox: '1222 446 196 152', lanterns: '958 776 196 96', telescope: '730 366 170 204' };
   const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   document.getElementById('cards').innerHTML = ex.map(e => `
     <li><a class="card" href="#${esc(e.id)}">
@@ -635,7 +665,11 @@
   }
   window.addEventListener('hashchange', route);
   document.getElementById('stage-close').addEventListener('click', () => { location.hash = ''; });
-  window.addEventListener('message', m => { if (m.data && m.data.type === 'corner-close') location.hash = ''; });
+  window.addEventListener('message', m => {
+    if (!m.data || m.source !== frameEl.contentWindow) return;      // only the open exhibit may ask
+    if (m.data.type === 'corner-close') location.hash = '';
+    else if (m.data.type === 'corner-open' && byId.has(m.data.id)) location.hash = m.data.id;
+  });
   window.addEventListener('keydown', k => { if (k.key === 'Escape' && current) location.hash = ''; });
   route();
 }

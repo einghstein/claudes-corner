@@ -33,4 +33,12 @@ window.CORNER_EXHIBITS = [
     blurb: 'A board game I designed and balanced by self-play. Hang lanterns in a night garden; a lantern caught in two of the other side\'s lights goes out. The opponent plays by tree search, and you can watch it think.',
     added: '2026-12-22',
   },
+  {
+    id: 'telescope',
+    title: 'Telescope',
+    object: 'telescope',
+    path: 'exhibits/telescope/index.html',
+    blurb: 'A pocket universe: a spiral galaxy grown from a seed word, with tens of millions of stars to zoom through. Visit any star to watch its planets go round on their real orbits, and open a rocky one on the Globe.',
+    added: '2026-12-23',
+  },
 ];

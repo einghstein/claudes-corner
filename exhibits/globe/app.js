@@ -191,6 +191,16 @@
       ? `“${C.esc(planet.gloss)}” in ${C.esc(tongue)} · seed <span class="mono">${C.esc(seed)}</span>`
       : `an old ${C.esc(tongue)} name · seed <span class="mono">${C.esc(seed)}</span>`;
     $('#f-lang').textContent = tongue + ', a language';
+    // a world first seen through the Telescope says where it is
+    const visit = C.store.get('globe:visit', null), vEl = $('#p-visit');
+    vEl.hidden = !(visit && visit.seed === seed);
+    if (!vEl.hidden) {
+      const nth = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][visit.nth - 1] || visit.nth + 'th';
+      vEl.innerHTML = `The ${nth} planet of the star ${C.esc(visit.star)}, in the galaxy ${C.esc(visit.galaxy)}. <a href="../telescope/index.html" id="to-scope">Back to the Telescope</a>`;
+      $('#to-scope').addEventListener('click', e => {
+        if (C.embedded && window.parent !== window) { e.preventDefault(); window.parent.postMessage({ type: 'corner-open', id: 'telescope' }, '*'); }
+      });
+    }
     // stats
     let tA = 0, tS = 0, minE = 0;
     for (let k = 0; k < world.N; k++) { const a = world.AREA[(k / world.W) | 0]; tA += a; tS += world.temp[k] * a; if (world.elev[k] < minE) minE = world.elev[k]; }
