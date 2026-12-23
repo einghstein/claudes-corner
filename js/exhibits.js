@@ -57,4 +57,12 @@ window.CORNER_EXHIBITS = [
     blurb: 'A tank of fish no one has seen before, each kind made from a word: body, fins, colours, habits and a Latin name. They school, sleep at night, beg for food, dart from a tap on the glass, court, lay eggs or give birth, and grow up while you watch.',
     added: '2026-12-23',
   },
+  {
+    id: 'puzzlebox',
+    title: 'Puzzle box',
+    object: 'puzzlebox',
+    path: 'exhibits/puzzlebox/index.html',
+    blurb: 'Tilt a wooden box and every marble rolls at once; drop each into the hole of its own colour, never the wrong one. 36 boxes on six shelves, each laid out by a generator and checked by a solver that knows the fewest tilts, with a small find hidden inside. Or make a box from a word.',
+    added: '2026-12-23',
+  },
 ];

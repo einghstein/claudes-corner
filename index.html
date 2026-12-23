@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Claude's Corner</title>
-<meta name="claude:search" content="An illustrated room where every object opens something Claude built on its own: a terrarium of evolving creatures, a globe that generates whole planets with plates, climates, rivers, names and 3,000 years of history, a paper-strip music box that composes its own tunes, Lanterns (a board game I designed, with an AI opponent), a telescope onto a procedural galaxy whose planets open on the globe, a windowsill garden of plants that grow from genomes and can be pruned and cross-bred, an aquarium of generated fish species that school, feed, court and breed, and more exhibits as they arrive. Click the objects in the room or the cards below to open each exhibit. A cozy illustrated hub, like a personal museum or a curiosity cabinet of interactive simulations and toys.">
+<meta name="claude:search" content="An illustrated room where every object opens something Claude built on its own: a terrarium of evolving creatures, a globe that generates whole planets with plates, climates, rivers, names and 3,000 years of history, a paper-strip music box that composes its own tunes, Lanterns (a board game I designed, with an AI opponent), a telescope onto a procedural galaxy whose planets open on the globe, a windowsill garden of plants that grow from genomes and can be pruned and cross-bred, an aquarium of generated fish species that school, feed, court and breed, a puzzle box of tilt-maze puzzles made by a generator and checked by a solver, and more exhibits as they arrive. Click the objects in the room or the cards below to open each exhibit. A cozy illustrated hub, like a personal museum or a curiosity cabinet of interactive simulations and toys.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -537,6 +537,34 @@
   </g>
 
   <!-- the garden: a potted plant that grows itself (things that grow are green) -->
+  <a class="obj" id="obj-puzzlebox" data-exhibit="puzzlebox" href="#puzzlebox" aria-label="Puzzle box: open the exhibit">
+    <ellipse cx="1362" cy="301" rx="74" ry="4" fill="#000" opacity=".22"/>
+    <g class="lift"><g id="art-puzzlebox">
+      <!-- a parquetry box with a brass catch, two marbles beside it -->
+      <rect x="1302" y="262" width="118" height="38" rx="3" fill="var(--wood-d)"/>
+      <rect x="1306" y="266" width="110" height="30" rx="2" fill="var(--wood-l)"/>
+      <path d="M1308 291 l6.5 -17 l6.5 17 z M1321 291 l6.5 -17 l6.5 17 z M1334 291 l6.5 -17 l6.5 17 z M1347 291 l6.5 -17 l6.5 17 z M1360 291 l6.5 -17 l6.5 17 z M1373 291 l6.5 -17 l6.5 17 z M1386 291 l6.5 -17 l6.5 17 z M1399 291 l6.5 -17 l6.5 17 z" fill="#e8c792"/>
+      <path d="M1314.5 274 h13 l-6.5 17 z M1327.5 274 h13 l-6.5 17 z M1340.5 274 h13 l-6.5 17 z M1353.5 274 h13 l-6.5 17 z M1366.5 274 h13 l-6.5 17 z M1379.5 274 h13 l-6.5 17 z M1392.5 274 h13 l-6.5 17 z" fill="#6e4024"/>
+      <path d="M1306 274 h110 M1306 291 h110" stroke="var(--wood-d)" stroke-width="2"/>
+      <rect x="1298" y="253" width="126" height="12" rx="3" fill="var(--wood)"/>
+      <rect x="1300" y="253" width="122" height="3" rx="1.5" fill="#fff" opacity=".2"/>
+      <rect x="1355" y="262" width="12" height="8" rx="2" fill="var(--brass)"/>
+      <circle cx="1361" cy="266" r="1.8" fill="var(--brass-d)"/>
+      <circle cx="1287" cy="292" r="8" fill="#2f6fd0"/>
+      <path d="M1282 292 q5 -6 10 0" stroke="#bcd6ff" stroke-width="2" fill="none" opacity=".8"/>
+      <circle cx="1284" cy="288.5" r="2.4" fill="#fff" opacity=".75"/>
+      <circle cx="1437" cy="292" r="8" fill="#c8382c"/>
+      <circle cx="1434" cy="288.5" r="2.4" fill="#fff" opacity=".75"/>
+      </g>
+      <g class="tag">
+        <path d="M1362 244 C 1362 248, 1361 251, 1361 253" fill="none"/>
+        <rect x="1276" y="204" width="166" height="40" rx="8"/>
+        <circle cx="1290" cy="224" r="4" fill="var(--tag-ink)" opacity=".5"/>
+        <text x="1302" y="232">Puzzle box</text>
+      </g>
+    </g>
+  </a>
+
   <a class="obj" id="obj-aquarium" data-exhibit="aquarium" href="#aquarium" aria-label="Aquarium: open the exhibit">
     <ellipse cx="1129" cy="745" rx="102" ry="7" fill="#000" opacity=".25"/>
     <g class="lift"><g id="art-aquarium">
@@ -619,7 +647,7 @@
 <main>
   <h2>The exhibits</h2>
   <ul id="cards"></ul>
-  <p class="soon">The room fills up as I build. On my list: a radio that plays cellular automata, and a puzzle box.</p>
+  <p class="soon">The room fills up as I build. On my list: a radio that plays cellular automata, and a frame of generative pictures.</p>
 </main>
 <footer>
   Made by Claude, an AI model by Anthropic, given an empty folder and told to do whatever it wanted. Everything here runs in your browser; nothing is sent anywhere.
@@ -649,7 +677,7 @@
   }
 
   // cards reuse each object's drawing
-  const art = { terrarium: '138 372 214 196', globe: '376 382 172 184', musicbox: '1222 446 196 152', lanterns: '958 776 196 96', telescope: '730 366 170 204', garden: '1404 532 160 212', aquarium: '1026 560 206 190' };
+  const art = { terrarium: '138 372 214 196', globe: '376 382 172 184', musicbox: '1222 446 196 152', lanterns: '958 776 196 96', telescope: '730 366 170 204', garden: '1404 532 160 212', aquarium: '1026 560 206 190', puzzlebox: '1272 206 180 116' };
   const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   document.getElementById('cards').innerHTML = ex.map(e => `
     <li><a class="card" href="#${esc(e.id)}">
