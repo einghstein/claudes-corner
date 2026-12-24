@@ -9,11 +9,18 @@
   // ---------------------------------------------------------------- settings
   const DEF = { ocean: 0.66, plates: 14, temp: 0, wet: 1, rough: 1 };
   const settings = Object.assign({}, DEF, C.store.get('globe:settings', {}));
-  const prefs = Object.assign({ view: 'globe', layer: 'terrain', labels: true, clouds: true, grid: false, spin: !reduced, history: false },
+  const prefs = Object.assign({ view: 'globe', layer: 'terrain', labels: true, clouds: true, night: false, roads: true, grid: false, spin: !reduced, history: false },
     C.store.get('globe:prefs', {}));
   const savePrefs = () => C.store.set('globe:prefs', prefs);
   const LAYER_W = { terrain: 2048, elevation: 2048 };
-  const SUN = (() => { const v = [-0.5, 0.42, 0.76], l = Math.hypot(...v); return v.map(x => x / l); })();
+  // the sun stands over the viewer's left shoulder by day; at night it swings round behind the planet
+  const unit = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
+  const SUN_DAY = unit([-0.5, 0.42, 0.76]), SUN_NIGHT = unit([-0.7, 0.44, -0.62]);
+  const SUN_ANG = Math.acos(SUN_DAY.reduce((a, x, i) => a + x * SUN_NIGHT[i], 0));
+  function sunAt(t) {
+    const e = t * t * (3 - 2 * t), a = Math.sin((1 - e) * SUN_ANG) / Math.sin(SUN_ANG), b = Math.sin(e * SUN_ANG) / Math.sin(SUN_ANG);
+    return SUN_DAY.map((x, i) => x * a + SUN_NIGHT[i] * b);
+  }
 
   // ---------------------------------------------------------------- elements & canvases
   const stage = $('#stage'), glCanvas = $('#gl'), mapCanvas = $('#map');
@@ -28,10 +35,13 @@
   const ovFit = C.fitCanvas($('#ov'), {
     onResize(w, h, dpr) {
       SW = w; SH = h; DPR = dpr;
-      glCanvas.width = Math.round(w * dpr); glCanvas.height = Math.round(h * dpr);
       dirty = true;
     },
   });
+  // the stars are drawn once, on a canvas of their own behind the globe
+  let skyFit = null;
+  skyFit = C.fitCanvas($('#sky'), { onResize() { paintSky(); } });
+  function paintSky() { if (skyFit && seed) GR.stars(skyFit.ctx, skyFit.w, skyFit.h, skyFit.dpr, seed); }
   const ov = ovFit.ctx;
   const mapFit = C.fitCanvas(mapCanvas, { onResize() { dirty = true; } });
   const mctx = mapFit.ctx;
@@ -45,9 +55,12 @@
 
   const view = { lat: 0.38, lon: 0, zoom: 1, vlat: 0, vlon: 0 };
   const mapv = { u: 0.5, v: 0.5, zoom: 1, vu: 0, vv: 0 };
-  let fly = null, lastInteract = -1e9, spinAmt = prefs.spin ? 1 : 0;
+  let fly = null, lastInteract = -1e9, nudged = -1e9, spinAmt = prefs.spin ? 1 : 0;
   let B = GR.basis(view.lat, view.lon);
   let busy = false;
+  // night: 0 by day, 1 when the sun has gone round. The measured layers are always read by daylight.
+  const wantNight = () => (prefs.night && prefs.layer === 'terrain' ? 1 : 0);
+  let night = wantNight(), skyT = 1, mag = [0, 1, 0];
 
   const radius = () => Math.min(SW, SH) * (SW < 520 ? 0.47 : 0.42) * view.zoom;
   const mapBase = () => (SW >= SH ? SW : Math.min(SH * 1.7, SW * 2.4));
@@ -84,7 +97,8 @@
       cloudsReady = false;
       selected = null; pinPoint = null; hidePin();
       resetHistory();
-      buildRegions();
+      buildRegions(); paintSky();
+      { const r = C.rng('mag:' + seed), la = (90 - r.float(5, 13)) * DEG, lo = r.float(0, C.TAU); mag = [Math.cos(la) * Math.cos(lo), Math.sin(la), Math.cos(la) * Math.sin(lo)]; }
       if (globe) globe.setTexture(tex.image);
       renderPanel();
       // turn to face the biggest continent
@@ -98,6 +112,7 @@
       dirty = true;
       if (prefs.layer !== 'terrain') await setLayer(prefs.layer, true);
       if (prefs.history && my === gen) await setHistory(true);
+      else if (prefs.night && my === gen) await ensureAnnals();
       if (my !== gen) return;
       const cl = await GR.clouds(w, 1024);
       if (my !== gen) return;
@@ -375,7 +390,7 @@
     mapv.u = mapv.u - Math.floor(mapv.u);
   }
   function zoomBy(f, sx, sy) {
-    lastInteract = performance.now();
+    lastInteract = nudged = performance.now();
     fly = null;
     if (prefs.view === 'globe') { view.zoom = C.clamp(view.zoom * f, 0.75, 4.5); }
     else {
@@ -489,15 +504,16 @@
   }
 
   // ---------------------------------------------------------------- the frame
-  function update(dt) {
+  function update(dt, real) {
     const now = performance.now();
     if (fly) stepFly(dt);
     const idle = !drag && !fly && now - lastInteract > 5000;
     spinAmt = C.clamp(spinAmt + (prefs.spin && idle && !reduced ? dt * 0.5 : -dt * 3), 0, 1);
     if (prefs.view === 'globe') {
-      if (!drag && !fly && (Math.abs(view.vlon) > 1e-4 || Math.abs(view.vlat) > 1e-4)) {
+      if (!drag && !fly && (view.vlon || view.vlat)) {
         view.lon += view.vlon * dt; view.lat = C.clamp(view.lat + view.vlat * dt, -1.5, 1.5);
         const k = Math.exp(-dt * 3.2); view.vlon *= k; view.vlat *= k;
+        if (Math.hypot(view.vlon, view.vlat) < 0.004) view.vlon = view.vlat = 0;      // slower than a pixel a second
         dirty = true;
       }
       if (spinAmt > 0) { view.lon -= 0.055 * spinAmt * dt; dirty = true; }
@@ -506,7 +522,10 @@
       const k = Math.exp(-dt * 3.2); mapv.vu *= k; mapv.vv *= k;
       dirty = true;
     }
-    if (prefs.clouds && cloudsReady && !reduced && prefs.layer === 'terrain' && prefs.view === 'globe') { cloudOff += dt * 0.0016; dirty = true; }
+    if (prefs.clouds && cloudsReady && !calm() && prefs.layer === 'terrain' && prefs.view === 'globe') { cloudOff += dt * 0.0016; dirty = true; }
+    const dark = wantNight();
+    if (night !== dark) { night = reduced ? dark : dark ? Math.min(1, night + real / 1.8) : Math.max(0, night - real / 1.8); dirty = true; }
+    if (night > 0 && !calm() && prefs.view === 'globe') { skyT += dt; dirty = true; }
     if (histOn()) {
       if (playing) {
         playAcc += dt;
@@ -518,10 +537,29 @@
     }
   }
 
+  // ---- keeping pace. Where drawing is slow (no graphics card, a huge screen) the globe is drawn
+  // coarser while it moves and sharp again once it rests, and the clouds and northern lights hold still.
+  const LEVELS = [1, 0.7, 0.5, 0.36];
+  let level = globe && globe.soft ? 2 : 0, shown = 0, pace = 16, paced = 0, goodFor = 0, tryAfter = 12, lastMove = -1e9;
+  const calm = () => reduced || level > 0;
+  // 2: moving under the hand or in flight; 1: only turning slowly by itself, which can do with fewer, sharper frames
+  const motion = () => (fly || pinch || (drag && drag.moved) || performance.now() - nudged < 160 || night !== wantNight() || view.vlon || view.vlat ? 2 : playing || spinAmt > 0 ? 1 : 0);
+  function keepPace(sec) {                       // how long the last frame took, while something moves
+    if (sec > 0.7) { paced = 0; return; }
+    pace += (sec * 1000 - pace) * 0.2;
+    if (++paced < 7) return;
+    if (pace > 46 && level < LEVELS.length - 1) { level++; paced = 0; pace = 30; if (goodFor > 0) tryAfter *= 2; goodFor = 0; }
+    else if (pace < 21 && level > 0 && !globe.soft) { goodFor += sec; if (goodFor > tryAfter) { level--; paced = 0; goodFor = 1e-3; } }
+  }
+
   function drawGlobe() {
     B = GR.basis(view.lat, view.lon);
+    const lit = (night > 0 || histOn()) && lightsNow();
+    const k = DPR * LEVELS[shown], gw = Math.max(1, Math.round(SW * k)), gh = Math.max(1, Math.round(SH * k));
+    if (glCanvas.width !== gw || glCanvas.height !== gh) { glCanvas.width = gw; glCanvas.height = gh; }
     globe.draw({
-      scale: radius() * DPR, rot: B.rot, sun: SUN, cloudOff,
+      scale: radius() * k, rot: B.rot, sun: sunAt(night), cloudOff,
+      lights: lit ? 1 : 0, night, time: calm() ? 0 : skyT, mag,       // held still, a flash of lightning would never go out
       // the cloud texture is soft, so thin the clouds out as we come in close
       clouds: prefs.clouds && cloudsReady && prefs.layer === 'terrain' ? (1 - 0.6 * C.smoothstep(1.3, 2.8, view.zoom)) * (histOn() ? 0.3 : 1) : 0,
       politics: histOn() ? 1 : 0,
@@ -542,6 +580,12 @@
     const first = Math.floor(-x0 / p), last = Math.floor((SW - x0) / p);
     for (let t = first; t <= last; t++) ctx.drawImage(tex.canvas, x0 + t * p, y0, p, hpx);
     if (histOn()) { const pm = mapPolitics(); for (let t = first; t <= last; t++) ctx.drawImage(pm, x0 + t * p, y0, p, hpx); }
+    if (night > 0) {
+      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = night; ctx.fillStyle = '#18233f';
+      ctx.fillRect(0, y0, SW, hpx);
+      if (lightsNow()) { const lm = mapLights(); ctx.globalCompositeOperation = 'lighter'; for (let t = first; t <= last; t++) ctx.drawImage(lm, x0 + t * p, y0, p, hpx); }
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    }
     // a soft shade along the poles' edges so the map does not end abruptly
     if (hpx < SH) {
       ctx.strokeStyle = 'rgba(159, 208, 240, 0.25)'; ctx.lineWidth = 1;
@@ -684,9 +728,10 @@
   const hsl = (h, s, l) => `hsl(${h.toFixed(0)} ${s.toFixed(0)}% ${l.toFixed(0)}%)`;
   const stateCss = p => hsl(p.hsl[0], p.hsl[1], p.hsl[2]);
   const alive = (ct, y) => ct.founded <= y && (ct.ended == null || ct.ended > y);
+  let net = null;                    // the roads and sea lanes of all years, and this year's traffic on them
 
   function resetHistory() {
-    annals = null; annalsGen = -1; snap = null; terr = null; centres = null; cityPos = null;
+    net = null; annals = null; annalsGen = -1; snap = null; terr = null; centres = null; cityPos = null;
     polMap = null; waterMask = null; polMapDirty = true;
     selCity = selState = null; capEvent = null; hy = AN.END;
     stopPlay();
@@ -697,6 +742,7 @@
     $('#t-hist').setAttribute('aria-pressed', String(on));
     stage.classList.toggle('hist', on);
     $('#timeline').classList.toggle('hidden', !on);
+    $('#t-roads').hidden = !on;
     $('#h-sec').hidden = !on;
   }
   async function ensureAnnals() {
@@ -710,7 +756,7 @@
     catch (err) { console.error(err); }
     if (my === gen) veil(false);
     if (!A || my !== gen) return false;
-    annals = A; annalsGen = my;
+    annals = A; annalsGen = my; dirty = true;
     cityPos = A.cities.map(ct => [w.LAT[(ct.k / w.W) | 0] / DEG, ((ct.k % w.W) + 0.5) / w.W * 360 - 180]);
     const roots = A.cultures.filter(c => !c.parent);
     $('#h-intro').textContent = `${capFirst(numWord(roots.length))} ${roots.length === 1 ? 'people' : 'peoples'} rose on ${planet.name} over ${C.fmt(AN.END)} years. ` +
@@ -731,7 +777,20 @@
     }
     if (!world || busy) return;
     if (!(await ensureAnnals()) || !prefs.history) return;
+    if (prefs.roads) await ensureRoads();
     setYear(hy, true);
+  }
+  async function ensureRoads() {
+    if (net || !annals) return !!net;
+    const my = gen, A = annals;
+    veil(true, 'Laying roads…', 0.85);
+    await new Promise(r => setTimeout(r, 30));
+    if (my !== gen) return false;
+    try { net = window.Roads.build(A); } catch (err) { console.error(err); }
+    if (my === gen) veil(false);
+    if (snap) renderWays();
+    dirty = true;
+    return !!net;
   }
 
   function showYear(y) {
@@ -783,6 +842,40 @@
     return polMap;
   }
 
+  // ---- lights
+  // The towns of the year shown, as a texture of lamps. Without History, that is the last year of all.
+  let lampMaker = null, lightsKey = '', lightsCv = null, lightsMap = null;
+  function lightsNow() {
+    if (!annals) return false;
+    const key = annalsGen + ':' + hy;
+    if (key === lightsKey) return true;
+    if (!lampMaker) lampMaker = GR.lamps(globe && globe.soft ? 1024 : 2048);
+    const year = snap && snap.year === hy ? snap : AN.at(annals, hy);
+    lightsCv = lampMaker(year.cities.map(c => {
+      const cul = AN.cultureAt(c.ct, hy);
+      return { lat: cityPos[c.ct.id][0], lon: cityPos[c.ct.id][1], pop: c.pop, id: c.ct.id, era: AN.knows(cul, 'print', hy) ? 2 : AN.knows(cul, 'iron', hy) ? 1 : 0 };
+    }));
+    if (globe) globe.setLights(lightsCv);
+    lightsKey = key; lightsMap = null;
+    return true;
+  }
+  // for the flat map: the shader's squaring, done by multiplying the picture with itself
+  function mapLights() {
+    if (lightsMap) return lightsMap;
+    lightsMap = document.createElement('canvas'); lightsMap.width = lightsCv.width; lightsMap.height = lightsCv.height;
+    const c = lightsMap.getContext('2d', { willReadFrequently: true });
+    c.drawImage(lightsCv, 0, 0); c.globalCompositeOperation = 'multiply'; c.drawImage(lightsCv, 0, 0);
+    c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.8; c.drawImage(lightsMap, 0, 0);
+    return lightsMap;
+  }
+  async function setNight(on) {
+    prefs.night = on; savePrefs();
+    $('#t-night').setAttribute('aria-pressed', String(on));
+    dirty = true;
+    if (on && world && !busy) await ensureAnnals();
+    dirty = true;
+  }
+
   function startPlay() {
     if (!histOn()) return;
     if (hy >= AN.END) { setYear(0); }
@@ -797,8 +890,19 @@
   }
 
   // ---- the panel
+  // what the lines on the map mean, and how many of each there are by now
+  function renderWays() {
+    const el = $('#h-ways');
+    el.hidden = !(net && prefs.roads);
+    if (el.hidden) return;
+    let road = 0, track = 0, lane = 0;
+    for (const e of net.edges) if (e.since <= hy) { if (e.sea) lane++; else if (e.paved != null && e.paved <= hy) road++; else track++; }
+    el.innerHTML = [[road, 'paved road', '#fbe7b2', 2.2, ''], [track, 'track', 'rgba(246, 232, 200, .8)', 1.4, '1.5 3'], [lane, 'sea lane', 'rgba(191, 226, 250, .9)', 1.4, '6 4']]
+      .map(([n, t, c, w, d]) => `<li><svg viewBox="0 0 26 8" aria-hidden="true"><path d="M1 4h24" fill="none" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d}"/></svg><span><b>${C.fmt(n)}</b> ${t}${n === 1 ? '' : 's'}</span></li>`).join('');
+  }
   function renderHistory() {
     const y = hy;
+    renderWays();
     const pop = snap.cities.reduce((a, c) => a + c.pop, 0);
     $('#h-stats').innerHTML = [[C.fmt(snap.cities.length), snap.cities.length === 1 ? 'city' : 'cities'], [C.fmt(snap.states.length), snap.states.length === 1 ? 'state' : 'states'], [fmtPeopleShort(pop), 'people']]
       .map(([b, t]) => `<div class="stat"><b>${b}</b><span>${t}</span></div>`).join('');
@@ -960,10 +1064,82 @@
     }
     return best;
   }
+  // Roads, tracks and sea lanes of the year. From afar only the busy ones show; come closer for the rest.
+  const WAYS = [                                       // busiest last, so they lie on top
+    { line: 'rgba(191, 226, 250, 0.5)', night: 'rgba(150, 196, 236, 0.34)', w: 1, dash: [5, 5] },           // sea lane
+    { line: 'rgba(191, 226, 250, 0.75)', night: 'rgba(170, 208, 240, 0.5)', w: 1.4, dash: [7, 5] },         // busy sea lane
+    { line: 'rgba(246, 232, 200, 0.62)', night: 'rgba(255, 186, 110, 0.2)', w: 1, dash: [1.5, 3] },         // track
+    { line: 'rgba(250, 232, 184, 0.9)', night: 'rgba(255, 180, 96, 0.4)', w: 1.1, back: 'rgba(30, 18, 8, 0.5)' },    // road
+    { line: '#fbe7b2', night: 'rgba(255, 188, 104, 0.62)', w: 1.9, back: 'rgba(30, 18, 8, 0.6)' },          // high road
+  ];
+  function drawRoads(ctx, zoom) {
+    const T = window.Roads.traffic(net, hy), globeView = prefs.view === 'globe', r = globeView ? radius() : 0, px = mapPx(), sun = sunAt(night);
+    const hurry = globeView && shown > 0 ? 2 : 1;        // fewer of them while a slow machine is turning the globe
+    const cut = C.clamp(0.2 * hurry / (zoom * zoom) - 0.028, 0, 1), lanes = C.clamp(0.36 * hurry / Math.pow(zoom, 1.7) - 0.03, 0, 1), sets = WAYS.map(() => [[], []]);
+    for (const c of net.chains) {
+      if (c.since > hy || c.until <= hy) continue;
+      const f = T.by[c.id];
+      if (f < (c.sea ? lanes : cut)) continue;
+      const [mx, my, mz] = c.mid;
+      let n = night > 0.5 ? 1 : 0;
+      if (globeView) {
+        const x = mx * B.right[0] + my * B.right[1] + mz * B.right[2], y = mx * B.up[0] + my * B.up[1] + mz * B.up[2], z = mx * B.c[0] + my * B.c[1] + mz * B.c[2];
+        if (z < (c.sea ? -0.3 : 0.02)) continue;
+        if (Math.abs(x) * r - c.rad * r > SW / 2 || Math.abs(y) * r - c.rad * r > SH / 2) continue;
+        n = x * sun[0] + y * sun[1] + z * sun[2] < 0 ? 1 : 0;
+      } else {
+        const m = (c.n >> 1) * 2, w = c.rad * px / C.TAU, v = (c.uv[m + 1] - mapv.v) * px / 2;
+        if (Math.abs(v) - w > SH / 2 || Math.abs(wrap1(c.uv[m] - mapv.u) * px) - w / Math.max(0.1, Math.sqrt(1 - my * my)) > SW / 2) continue;
+      }
+      sets[c.sea ? (f > 0.3 ? 1 : 0) : c.paved == null || c.paved > hy ? 2 : f > 0.24 ? 4 : 3][n].push(c);
+    }
+    ctx.save();
+    ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+    const wide = C.clamp(0.8 + 0.22 * zoom, 0.9, 1.7);
+    WAYS.forEach((way, i) => {
+      for (const n of [0, 1]) {
+        const list = sets[i][n];
+        if (!list.length) continue;
+        ctx.beginPath();
+        for (const c of list) (globeView ? trailGlobe : trailMap)(ctx, c, r, px);
+        ctx.setLineDash(way.dash || []);
+        if (way.back && !n) { ctx.strokeStyle = way.back; ctx.lineWidth = way.w * wide + 1.6; ctx.stroke(); }
+        ctx.strokeStyle = n ? way.night : way.line; ctx.lineWidth = way.w * wide;
+        ctx.stroke();
+      }
+    });
+    ctx.restore();
+  }
+  // a smooth line through a chain's points, on either view; it breaks off at the edge of the world
+  function trailGlobe(ctx, c, r) {
+    const P = c.xyz, a = B.right, b = B.up, d = B.c;
+    let on = false, lx = 0, ly = 0;
+    for (let i = 0; i < P.length; i += 3) {
+      const x0 = P[i], y0 = P[i + 1], z0 = P[i + 2];
+      if (x0 * d[0] + y0 * d[1] + z0 * d[2] < 0.02) { if (on) ctx.lineTo(lx, ly); on = false; continue; }
+      const x = SW / 2 + (x0 * a[0] + y0 * a[1] + z0 * a[2]) * r, y = SH / 2 - (x0 * b[0] + y0 * b[1] + z0 * b[2]) * r;
+      if (!on) ctx.moveTo(x, y); else ctx.quadraticCurveTo(lx, ly, (lx + x) / 2, (ly + y) / 2);
+      on = true; lx = x; ly = y;
+    }
+    if (on) ctx.lineTo(lx, ly);
+  }
+  function trailMap(ctx, c, r, px) {
+    const P = c.uv;
+    let on = false, lx = 0, ly = 0;
+    for (let i = 0; i < P.length; i += 2) {
+      const x = SW / 2 + wrap1(P[i] - mapv.u) * px, y = SH / 2 + (P[i + 1] - mapv.v) * px / 2;
+      if (on && Math.abs(x - lx) > px / 2) { ctx.lineTo(lx, ly); on = false; }
+      if (!on) ctx.moveTo(x, y); else ctx.quadraticCurveTo(lx, ly, (lx + x) / 2, (ly + y) / 2);
+      on = true; lx = x; ly = y;
+    }
+    if (on) ctx.lineTo(lx, ly);
+  }
+
   function drawHistory(ctx, zoom, boxes) {
     const globeView = prefs.view === 'globe';
     const pxRad = globeView ? radius() : mapPx() / C.TAU;     // screen pixels per radian at the centre
     const cellSr = (C.TAU / world.W) * (Math.PI / world.H);
+    if (prefs.roads && net) drawRoads(ctx, zoom);
     ctx.save();
     ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     // state names, across the land they hold
@@ -1002,12 +1178,15 @@
       }
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     }
-    // cities: every one as a dot, the biggest and the capitals by name
-    const vis = [];
+    // cities: every one as a dot, the biggest and the capitals by name. In the dark their own
+    // lamps mark the place, so there the dots shrink to a warm point.
+    const vis = [], sun = sunAt(night), R = radius();
+    const darkAt = p => (globeView ? C.smoothstep(0.1, -0.12, ((p.x - SW / 2) * sun[0] - (p.y - SH / 2) * sun[1]) / R + p.z * sun[2]) : night);
+    const tint = n => (n > 0.66 ? '#ffd796' : n > 0.33 ? '#fbe4c0' : '#f6f1e8');
     for (const c of snap.cities) {
       const [la, lo] = cityPos[c.ct.id], p = project(la, lo);
       if (globeView ? p.z < 0.06 : (p.x < -30 || p.x > SW + 30 || p.y < -30 || p.y > SH + 30)) continue;
-      vis.push({ c, p, a: globeView ? C.smoothstep(0.06, 0.25, p.z) : 1 });
+      vis.push({ c, p, a: globeView ? C.smoothstep(0.06, 0.25, p.z) : 1, n: darkAt(p) });
     }
     const zs = C.clamp(0.7 + 0.28 * zoom, 0.9, 1.7);
     // only the larger towns count at a distance; the rest are specks until you come closer
@@ -1019,24 +1198,24 @@
       v.big = big;
       if (!big && c.pop < rankCut && c.ct !== selCity) {
         v.r = 0.9; v.speck = true;
-        ctx.globalAlpha = v.a * 0.55; ctx.fillStyle = '#f6f1e8';
+        if (v.n > 0.9) continue;
+        ctx.globalAlpha = v.a * 0.55 * (1 - v.n); ctx.fillStyle = '#f6f1e8';
         ctx.fillRect(p.x - 0.9, p.y - 0.9, 1.8, 1.8);
         continue;
       }
-      const r = C.clamp(0.8 + 0.7 * Math.log10(c.pop / 400), 0.9, 3.2) * zs;
+      const r = C.clamp(0.8 + 0.7 * Math.log10(c.pop / 400), 0.9, 3.2) * zs, ink = tint(v.n);
       v.r = r;
-      ctx.globalAlpha = v.a;
       if (big) {
-        ctx.fillStyle = 'rgba(7, 9, 15, 0.8)';
+        ctx.globalAlpha = v.a * (1 - v.n); ctx.fillStyle = 'rgba(7, 9, 15, 0.8)';
         ctx.beginPath(); ctx.arc(p.x, p.y, r + 3.2, 0, C.TAU); ctx.fill();
-        ctx.strokeStyle = '#f6f1e8'; ctx.lineWidth = 1.3;
+        ctx.globalAlpha = v.a * (1 - 0.45 * v.n); ctx.strokeStyle = ink; ctx.lineWidth = 1.3 - 0.2 * v.n;
         ctx.beginPath(); ctx.arc(p.x, p.y, r + 2.2, 0, C.TAU); ctx.stroke();
-      } else {
-        ctx.fillStyle = 'rgba(7, 9, 15, 0.75)';
+      } else if (v.n < 1) {
+        ctx.globalAlpha = v.a * (1 - v.n); ctx.fillStyle = 'rgba(7, 9, 15, 0.75)';
         ctx.beginPath(); ctx.arc(p.x, p.y, r + 1.2, 0, C.TAU); ctx.fill();
       }
-      ctx.fillStyle = '#f6f1e8';
-      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, C.TAU); ctx.fill();
+      ctx.globalAlpha = v.a; ctx.fillStyle = ink;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * (1 - 0.6 * v.n), 0, C.TAU); ctx.fill();
     }
     if (selCity) {
       const v = vis.find(v => v.c.ct === selCity);
@@ -1125,6 +1304,16 @@
       dirty = true;
     });
   }
+  $('#t-night').setAttribute('aria-pressed', String(!!prefs.night));
+  $('#t-night').addEventListener('click', () => setNight(!prefs.night));
+  $('#t-roads').setAttribute('aria-pressed', String(!!prefs.roads));
+  $('#t-roads').addEventListener('click', async () => {
+    prefs.roads = !prefs.roads; savePrefs();
+    $('#t-roads').setAttribute('aria-pressed', String(prefs.roads));
+    if (prefs.roads && histOn()) await ensureRoads();
+    if (snap) renderWays();
+    dirty = true;
+  });
   $('#t-hist').addEventListener('click', () => setHistory(!prefs.history));
   $('#h-play').addEventListener('click', () => (playing ? stopPlay() : startPlay()));
   $('#h-year').addEventListener('input', e => { stopPlay(); pendingYear = Number(e.target.value); showYear(pendingYear); });
@@ -1176,7 +1365,7 @@
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if (arrows[e.key]) {
       const [dx, dy] = arrows[e.key];
-      lastInteract = performance.now(); fly = null;
+      lastInteract = nudged = performance.now(); fly = null;
       if (prefs.view === 'globe') { view.lon += dx * step * 2; view.lat = C.clamp(view.lat - dy * step * 2, -1.5, 1.5); }
       else { mapv.u += dx * step * 0.5; mapv.v += dy * step; clampMap(); }
       dirty = true; e.preventDefault();
@@ -1195,12 +1384,22 @@
   syncHistUI();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const f of feats) f._tw = null; dirty = true; });
 
-  let sinceDraw = 0;
-  C.loop(dt => {
+  let sinceDraw = 0, lastT = 0, wasMoving = false;
+  C.loop((dt, t) => {
     if (!world) return;
-    update(dt);
+    const real = lastT ? t - lastT : dt, nowMs = performance.now();
+    lastT = t;
+    update(dt, Math.min(0.25, real));
+    if (prefs.view === 'globe' && globe) {
+      const m = motion();
+      if (m === 2 && wasMoving && shown === level) keepPace(real);
+      if (m) lastMove = nowMs;
+      wasMoving = m === 2;
+      const want = m === 2 ? level : m === 1 ? Math.min(level, 1) : nowMs - lastMove > 160 ? 0 : shown;
+      if (want !== shown) { shown = want; dirty = true; }
+    }
     sinceDraw += dt;
-    if (!dirty && sinceDraw < 0.5) return;
+    if (!dirty && (sinceDraw < 0.5 || level > 0)) return;
     dirty = false; sinceDraw = 0;
     if (prefs.view === 'globe' && globe) drawGlobe(); else drawMap();
     drawOverlay();
@@ -1210,5 +1409,6 @@
 
   // debug handle for headless checks
   window.globeApp = { get world() { return world; }, get feats() { return feats; }, get annals() { return annals; }, get year() { return hy; },
-    view, mapv, prefs, build, setView, setLayer, selectFeature, showPlace, project, pick, setHistory, setYear, selectCity, selectState };
+    view, mapv, prefs, build, setView, setLayer, selectFeature, showPlace, project, pick, setHistory, setNight, setYear, selectCity, selectState,
+    get net() { return net; }, get night() { return night; }, get level() { return level; }, get pace() { return pace; }, get shown() { return shown; }, get lights() { return lightsCv; }, frame() { if (prefs.view === 'globe' && globe) drawGlobe(); else drawMap(); drawOverlay(); } };
 })();

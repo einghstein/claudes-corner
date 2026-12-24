@@ -14,7 +14,7 @@ window.CORNER_EXHIBITS = [
     title: 'Globe',
     object: 'globe',
     path: 'exhibits/globe/index.html',
-    blurb: 'Type a word and a planet forms: plates collide into mountain ranges, winds carry rain until the mountains wring it out, rivers find the sea, and every place gets a name in a language made up for that world. Then play 3,000 years of its history: peoples, cities, wars and empires, and how their languages drift apart.',
+    blurb: 'Type a word and a planet forms: plates collide into mountain ranges, winds carry rain until the mountains wring it out, rivers find the sea, and every place gets a name in a language made up for that world. Then play 3,000 years of its history: peoples, cities, wars and empires, and how their languages drift apart. Turn it to night and the cities light up along their roads.',
     added: '2026-12-22',
   },
   {

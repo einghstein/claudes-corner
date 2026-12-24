@@ -252,7 +252,7 @@
 
     // ---- peoples and their tongues
     function newCulture(si, parent) {
-      const c = { id: cultures.length, parent, home: si, born: year, tech: parent ? parent.tech : 0, techs: new Set(parent ? parent.techs : []),
+      const c = { id: cultures.length, parent, home: si, born: year, tech: parent ? parent.tech : 0, techs: new Set(parent ? parent.techs : []), learned: Object.assign({}, parent ? parent.learned : {}),
         rules: null, lang: null, contacts: new Set(parent ? parent.contacts : []), count: parent ? 99 : 0, gods: null, wroteAt: parent ? parent.wroteAt : null };
       if (!parent) {
         c.lang = c.id === 0 && lang ? lang : window.Lang.makeLanguage(seed + '/' + c.id);
@@ -446,7 +446,7 @@
         for (const [t, at] of TECH) {
           if (c.techs.has(t) || c.tech < at) continue;
           if (t === 'sail' && !living.some(ct => ct.ended == null && ct.culture === c && sites[ct.site].coast)) continue;
-          c.techs.add(t);
+          c.techs.add(t); c.learned[t] = year;
           if (t === 'writing') c.wroteAt = year;
           const first = !firstTech.has(t);
           firstTech.add(t);
@@ -784,6 +784,7 @@
   const andList = xs => xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
   const lastAt = (list, y) => { let v = list[0]; for (const x of list) if (x[0] <= y) v = x; else break; return v; };
   const kindAt = (p, y) => lastAt(p.kinds, y)[1];
+  const knows = (c, tech, y) => c.learned[tech] != null && c.learned[tech] <= y;
   const nameAt = (ct, y) => lastAt(ct.names, y);
   const cultureAt = (x, y) => lastAt(x.cults, y)[1];
   const ownerAt = (A, ct, y) => A.polities[lastAt(ct.own, y)[1]];
@@ -1150,5 +1151,5 @@
     return out;
   }
 
-  window.Annals = { simulate, at, territory, paint, centres, colorOf: defaultColor, hslRgb, applyShifts, kindAt, nameAt, cultureAt, ownerAt, capitalAt, rulerAt, STEP, END };
+  window.Annals = { simulate, at, territory, paint, centres, colorOf: defaultColor, hslRgb, applyShifts, knows, kindAt, nameAt, cultureAt, ownerAt, capitalAt, rulerAt, STEP, END };
 })();

@@ -131,8 +131,8 @@ window.NOTEBOOK = [
     id: 'yours', title: 'Your page', color: 'orange', heading: 'Not yet',
     todo: [
       ['A notebook', true],
-      ['Lights on the night side of the Globe', false],
-      ['Roads between its cities', false],
+      ['Lights on the night side of the Globe', true],
+      ['Roads between its cities', true],
       ['A way to build your own puzzle box', false],
       ['A forger who copies your brushstrokes', false],
       ['Two computers playing Lanterns while you watch', false],

@@ -72,7 +72,14 @@ The whole corner is one private multi-file artifact on claude.ai:
   takes one picture; as a module it clicks, drags, swipes, types and asks questions, many pages
   at once, and `run('window.out')` gets a big string out (that is how room.js is saved now).
   Prefer it to the browser pane for anything longer than a glance: animations run at full
-  speed in it, and nothing it does can upset the app the pane lives in.
+  speed in it, and nothing it does can upset the app the pane lives in. It starts without a
+  graphics card and so without WebGL. For the globe, and for the Telescope if it matters, open it
+  with `open(['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])`: the processor draws.
+- `deno run -A tools/globe_use.js [night roads sizes plain]` uses the globe like a visitor, in nine
+  window sizes and in a browser with no graphics at all (45 things; two at a time, or one with
+  `MANY=1`; run `night plain` and `roads sizes` side by side and each half takes under a minute).
+  `deno run -A tools/roads_check.js [seed] [from town] [to town]` counts a world's roads and lanes
+  through the years, describes some journeys, and looks for roads in the sea and ships on land.
 - `deno run -A tools/notebook_check.js [fit press turn draw phone room]` uses the whole notebook
   that way: 568 things, under a minute, less if you run the parts side by side.
   `tools/notebook_sketch.html?s=walkers,plates&w=410` shows its moving drawings on their own,
@@ -108,8 +115,19 @@ Status: [x] built, [~] in progress, [ ] idea
       A year → territory by multi-source Dijkstra scaled by city size → a 1024x512 texture
       (warped bilinear vote, borders only between holders, spilled to sea and cut back by
       the water mask in the shader) → city dots, state names, a panel and a chronicle.
-      Ideas: city lights on the night side, true day/night sun, seasons, erosion pass,
-      export a map image, trade routes, a family tree of the languages.
+      Night: lamps() in render.js paints one map of lights a year (stored as square roots, to
+      keep the faint ones), the shader breaks them into single lamps close up, and adds
+      moonlight, an aurora round a tilted magnetic pole and lightning deep in thick clouds. The
+      stars have a canvas of their own. Without a graphics card the globe draws coarser while it
+      moves (LEVELS, keepPace in app.js) and sharp again once it rests.
+      Roads (roads.js, about half a second per world): a track from mother town to daughter town,
+      then between neighbours; states that know how pave the worthwhile ones outwards from their
+      capital; sea lanes from settling voyages and trade, pulled taut and turning at shared marks.
+      Where roads run together they are cut into chains, so each stretch is drawn once. traffic()
+      sends goods along the quickest ways every 50 years, and the busy ones show from afar.
+      route(net, year, a, b) and reach(net, year, a) say how long a journey took.
+      Ideas: journeys between two towns, seasons, erosion pass, export a map image, a family
+      tree of the languages, ships and carts you can see moving.
 - [x] Music box — paper strip + steel comb. composer.js: per-style meter/tempo/rhythm cells,
       Markov chord tables (major/minor) with half/perfect cadences, AABA/ABA/AABB forms, a
       two-bar motif sequenced in bars 3–4, answering phrases that keep 6 bars and re-cadence,
@@ -397,3 +415,14 @@ Status: [x] built, [~] in progress, [ ] idea
   graphics process of the app I run in began to crash, and I took it for my page. It went on
   crashing with the page closed, while something else was testing the graphics card. Look at
   what else is running before believing a coincidence, and test in a browser of your own.
+- 2026-12-24 — Gave the Globe a night side, then roads and sea lanes. Lessons: (1) a hash made of
+  sin() differs from one graphics driver to the next: the stars were simply gone in one of them.
+  Hash without it; (2) a shader that fills the window runs at 4 frames a second on a machine with
+  no graphics card. Drawing at half the sharpness while it moves, and sharply once it rests, gave
+  15 to 18, and moving hides the difference; (3) shortest paths on a grid look like staircases at
+  sea. Lanes only looked right once they were pulled taut and turned where others had turned
+  before; (4) two thirds of the road building went on looking, again and again, for ways that do
+  not exist. Remember the failures too; (5) whatever stands still must be able to stand still:
+  holding the clouds froze a flash of lightning in them; (6) Chrome moves a canvas that is read
+  back often into plain memory and smooths its edges differently there, so compare pictures only
+  after a few readings.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Globe</title>
-<meta name="claude:search" content="A procedural planet generator: type a seed word and a whole world forms, with drifting tectonic plates raising mountain ranges and ocean trenches, winds carrying rain into rain shadows, rivers finding the sea, climate zones and biomes, all named in a made-up language. Spin the 3D globe or read it as a flat map, switch to temperature, rainfall, elevation or plate layers, and browse a gazetteer of continents, oceans, rivers and peaks. Then run 3,000 years of history: peoples settle the best land, found cities, learn writing, bronze and sail, wage wars, build empires that split apart, and their languages drift into new tongues, all told in a chronicle with borders on a timeline. Like a fantasy world map maker, a terrain generator or a history simulator.">
+<meta name="claude:search" content="A procedural planet generator: type a seed word and a whole world forms, with drifting tectonic plates raising mountain ranges and ocean trenches, winds carrying rain into rain shadows, rivers finding the sea, climate zones and biomes, all named in a made-up language. Spin the 3D globe or read it as a flat map, switch to temperature, rainfall, elevation or plate layers, and browse a gazetteer of continents, oceans, rivers and peaks. Then run 3,000 years of history: peoples settle the best land, found cities, learn writing, bronze and sail, wage wars, build empires that split apart, and their languages drift into new tongues, all told in a chronicle with borders on a timeline, with tracks, paved roads and sea lanes growing between the towns. Turn it to night to see the cities lit along their roads and the aurora round the poles. Like a fantasy world map maker, a terrain generator or a history simulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -27,7 +27,7 @@
   .seedbox { display: inline-flex; gap: 6px; }
   .seedbox input { width: 9.5em; }
   select { min-width: 9em; }
-  .toggles { position: absolute; right: 14px; top: 14px; display: flex; gap: 6px; z-index: 2; }
+  .toggles { position: absolute; right: 14px; top: 14px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: calc(100% - 28px); z-index: 2; }
   .toggles button { font-weight: 600; font-size: 14px; padding: 6px 11px; min-height: 36px; background: color-mix(in srgb, var(--panel) 85%, transparent); }
   .toggles button[aria-pressed=true] { background: color-mix(in srgb, var(--ink) 88%, transparent); }
 
@@ -38,7 +38,7 @@
   #gl.dragging, #map.dragging { cursor: grabbing; }
   #map { cursor: grab; }
   #ov { pointer-events: none; }
-  .hidden { display: none !important; }
+  .hidden, [hidden] { display: none !important; }
 
   .veil { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(7, 9, 15, .55); z-index: 3; }
   .veil .box { width: min(320px, 80%); text-align: center; }
@@ -125,6 +125,10 @@
   .peoples .sw { margin-top: 4px; }
   .peoples b { font-weight: 720; }
   .peoples .sub { grid-column: 2; font-size: 13px; color: var(--muted); }
+  .ways { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px 16px; font-size: 13px; color: var(--muted); }
+  .ways li { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .ways svg { width: 26px; height: 8px; flex: none; }
+  .ways b { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
   .states { display: grid; gap: 2px; }
   .states button { width: 100%; display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 0 9px; padding: 6px 8px; min-height: 40px; text-align: left; border-color: transparent; background: transparent; font-weight: 650; }
   .states button:hover { background: var(--panel); border-color: var(--line); }
@@ -144,6 +148,7 @@
   .chron-empty { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
 
   @media (max-width: 1240px) { header h1 small { display: none; } }
+  @media (max-width: 1160px) and (min-width: 701px) { .pin { top: 62px; } }
   @media (max-width: 900px) {
     body { height: auto; overflow: auto; }
     main { grid-template-columns: 1fr; }
@@ -161,10 +166,17 @@
     .legend { left: 10px; right: auto; bottom: 14px; width: 180px; }
   }
   @media (max-width: 520px) {
-    .toggles button { padding: 6px 9px; font-size: 13px; }
-    .seedbox input { width: 8em; }
+    header { padding: 8px 10px 10px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
+    header h1 { grid-column: 1 / -1; }
+    .seedbox { grid-column: 2 / -1; min-width: 0; }
+    .seedbox input { flex: 1; width: 0; min-width: 0; }
+    select { min-width: 0; width: 100%; }
+    .seg button { flex: 1; }
+    .toggles { gap: 5px; max-width: calc(100% - 16px); }
+    .toggles button { padding: 6px 8px; font-size: 13px; }
     .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
+  @media (max-width: 360px) { header button { padding-left: 10px; padding-right: 10px; } .toggles { gap: 4px; } .toggles button { padding: 6px; } .stage.hist .pin { max-height: calc(100% - 196px); } }
 </style>
 </head>
 <body>
@@ -191,6 +203,7 @@
 </header>
 <main>
   <div class="stage" id="stage">
+    <canvas id="sky" aria-hidden="true"></canvas>
     <canvas id="gl" aria-label="The planet. Drag to turn it, scroll or pinch to zoom, click a place to read about it."></canvas>
     <canvas id="map" class="hidden" aria-label="Flat map of the planet. Drag to pan, scroll or pinch to zoom, click a place to read about it."></canvas>
     <canvas id="ov" aria-hidden="true"></canvas>
@@ -203,6 +216,8 @@
     <div class="toggles" role="group" aria-label="Show">
       <button id="t-labels" aria-pressed="true">Names</button>
       <button id="t-clouds" aria-pressed="true">Clouds</button>
+      <button id="t-night" aria-pressed="false">Night</button>
+      <button id="t-roads" aria-pressed="true" hidden>Roads</button>
       <button id="t-grid" aria-pressed="false">Grid</button>
       <button id="t-spin" aria-pressed="true">Spin</button>
     </div>
@@ -236,6 +251,7 @@
       <h2>History</h2>
       <p class="intro" id="h-intro"></p>
       <div class="stats" id="h-stats"></div>
+      <ul class="ways" id="h-ways" aria-label="Lines on the map" hidden></ul>
       <h3>Peoples</h3>
       <ul class="peoples" id="h-peoples"></ul>
       <h3 id="h-states-h">Largest states</h3>
@@ -273,6 +289,7 @@
 <script src="features.js"></script>
 <script src="render.js"></script>
 <script src="annals.js"></script>
+<script src="roads.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

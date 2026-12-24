@@ -264,20 +264,80 @@
     return cv;
   }
 
+  // City lights: a dark map with a glow for every town, for the night side. Brightness is stored as
+  // its square root, which keeps the faint towns from being rounded away; the shader squares it.
+  const FLAMES = [[255, 122, 40], [255, 158, 66], [255, 190, 104]];     // open fires, oil lamps, good lamps
+  function lamps(w) {
+    const h = w / 2, S = 48, cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    const sprite = ([r, g, b], soft) => {
+      const c = document.createElement('canvas'); c.width = c.height = S;
+      const x = c.getContext('2d'), gr = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+      for (let i = 0; i <= 8; i++) { const t = i / 8; gr.addColorStop(t, `rgba(${r},${g},${b},${(soft ? Math.exp(-t * t * 3.2) * (1 - t) : Math.exp(-t * t * 5) * (1 - t * t)).toFixed(3)})`); }
+      x.fillStyle = gr; x.fillRect(0, 0, S, S);
+      return c;
+    };
+    const cores = FLAMES.map(c => sprite(c, false)), halos = FLAMES.map(c => sprite(c, true)), u = w / 2048;
+    function spot(img, x, y, r, sx, a) {
+      ctx.globalAlpha = a > 1 ? 1 : a;
+      const rx = r * sx;
+      ctx.drawImage(img, x - rx, y - r, rx * 2, r * 2);
+      if (x - rx < 0) ctx.drawImage(img, x - rx + w, y - r, rx * 2, r * 2);
+      else if (x + rx > w) ctx.drawImage(img, x - rx - w, y - r, rx * 2, r * 2);
+    }
+    // towns: [{ lat, lon, pop, era: 0..2, id }]
+    return function (towns) {
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = 'lighter';
+      const X = lon => (lon / 360 + 0.5) * w, Y = lat => (0.5 - lat / 180) * h;
+      for (const t of towns) {
+        const I = Math.pow(C.clamp(t.pop / 520000, 0, 1.2), 0.42), x = X(t.lon), y = Y(t.lat), sx = 1 / Math.max(0.12, Math.cos(t.lat * Math.PI / 180));
+        spot(halos[t.era], x, y, (4 + 17 * I) * u, sx, 0.13 + 0.5 * I);
+        spot(cores[t.era], x, y, (1.7 + 3.1 * I) * u, sx, 0.34 + 0.9 * I);
+        // a big city is a cluster: suburbs and villages scattered round it, always the same ones
+        const n = Math.round(1.6 + 13 * I * I);
+        for (let i = 0; i < n; i++) {
+          const q = (t.id * 131 + i * 7919) >>> 0, a = (q * 2654435761 >>> 0) / 4294967296 * C.TAU, d = (1.8 + 6.4 * Math.sqrt(((q * 40503) % 1000) / 1000)) * (0.55 + 0.75 * I) * u;
+          spot(cores[t.era], x + Math.cos(a) * d * sx, y + Math.sin(a) * d, (0.9 + 0.7 * I) * u, sx, 0.2 + 0.55 * I * (0.3 + 0.7 * ((q * 97) % 100) / 100));
+        }
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      return cv;
+    };
+  }
+
+  // The sky behind the globe: this world's own stars, most of them faint, thicker along one band.
+  function stars(ctx, w, h, dpr, seed) {
+    const r = C.rng('sky:' + seed), n = Math.round(w * h / 1050), a = r.float(-0.5, 0.5), cy = r.float(0.25, 0.75);
+    ctx.clearRect(0, 0, w, h);
+    for (let i = 0; i < n; i++) {
+      const x = r() * w, band = i % 3 === 0;
+      const y = band ? h * cy + (x - w / 2) * a + r.normal() * h * 0.11 : r() * h;
+      const m = Math.pow(r(), 5.5), t = r();                              // few bright, many faint
+      ctx.globalAlpha = (0.16 + 0.8 * m) * (band ? 0.8 : 1);
+      ctx.fillStyle = t < 0.14 ? '#ffd9b0' : t < 0.34 ? '#bcd2ff' : '#f2f4fb';
+      const s = m > 0.55 ? 1.7 : m > 0.15 ? 1.25 : 0.9;
+      if (s > 1.5) { ctx.beginPath(); ctx.arc(x, y, s / 2 + 0.15, 0, C.TAU); ctx.fill(); } else ctx.fillRect(Math.round(x * dpr) / dpr, Math.round(y * dpr) / dpr, Math.max(1, Math.round(s * dpr)) / dpr, Math.max(1, Math.round(s * dpr)) / dpr);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   // ------------------------------------------------------------------ WebGL globe
   const VS = `#version 300 es
   in vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
   const FS = `#version 300 es
   precision highp float;
-  uniform sampler2D uTex, uCloud, uPol;
+  uniform sampler2D uTex, uCloud, uPol, uLight;
   uniform mat3 uRot;
   uniform vec2 uRes;
-  uniform float uScale, uCloudOff, uClouds, uWaterLayer, uDetail, uPolAmt;
-  uniform vec3 uSun;
+  uniform float uScale, uCloudOff, uClouds, uWaterLayer, uDetail, uPolAmt, uLit, uMoon, uTime;
+  uniform vec3 uSun, uMag;
   out vec4 o;
   const float PI = 3.14159265;
-  float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
-  float h3(vec3 q) { return fract(sin(dot(q, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+  // a hash without sin(), which some renderers round very coarsely
+  float h3(vec3 q) { q = fract(q * 0.1031); q += dot(q, q.zyx + 31.32); return fract((q.x + q.y) * q.z); }
   float vnoise(vec3 q) {   // smooth value noise, for grain that the textures are too coarse to hold
     vec3 i = floor(q), f = q - i; f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
@@ -289,11 +349,9 @@
     vec3 atm = vec3(0.36, 0.62, 1.0);
     if (r2 > 1.0) {
       float d = sqrt(r2) - 1.0;
-      float lit = 0.25 + 0.75 * max(0.0, dot(normalize(vec3(p, 0.15)), uSun));
-      float halo = exp(-d * 16.0) * 0.6 * lit;
-      vec2 g = floor(gl_FragCoord.xy / 1.5);
-      float st = step(0.9972, hash(g)) * (0.35 + 0.65 * hash(g + 4.1));
-      o = vec4(atm * halo + vec3(st) * max(0.0, 1.0 - halo * 3.0), 1.0);
+      float lit = mix(0.25, 0.13, uMoon) + 0.75 * max(0.0, dot(normalize(vec3(p, 0.15)), uSun));
+      float halo = exp(-d * 16.0) * 0.6 * lit, a = min(1.0, halo * 3.0);
+      o = vec4(atm * halo / max(a, 0.001), a);       // see-through, so the stars behind stay put
       return;
     }
     vec3 n = vec3(p, sqrt(1.0 - r2));
@@ -317,24 +375,52 @@
       float k = uPolAmt * (1.0 - water);
       base = base * (1.0 - pc.a * k) + pc.rgb * k;
     }
+    float dusk = smoothstep(0.12, -0.14, diff);
     vec3 col = base * (0.035 + 0.965 * pow(max(diff, 0.0), 0.75));
+    col += base * vec3(0.42, 0.62, 1.0) * 0.12 * uMoon * dusk;          // moonlight, so the land can still be made out
+    if (uLit > 0.0 && dusk > 0.0) {
+      vec3 L = textureGrad(uLight, uv, dx, dy).rgb;
+      if (uDetail > 0.0) L *= mix(1.0, 0.55 + 0.9 * vnoise(w * 700.0), uDetail);   // close up a glow breaks into lamps
+      col += L * L * 2.3 * uLit * dusk;
+    }
     vec3 hv = normalize(uSun + vec3(0.0, 0.0, 1.0));
     col += vec3(1.0, 0.96, 0.88) * pow(max(dot(n, hv), 0.0), 110.0) * water * 0.32 * day;
     if (uClouds > 0.0) {
       vec2 cuv = vec2(uv.x + uCloudOff, uv.y);
       float cl = textureGrad(uCloud, cuv, dx, dy).a * uClouds;
-      vec3 cc = vec3(1.0) * (0.03 + 0.97 * pow(max(diff, 0.0), 0.7));
-      col = mix(col, cc, cl * 0.88);
+      vec3 cc = vec3(1.0) * (0.03 + 0.97 * pow(max(diff, 0.0), 0.7)) + vec3(0.03, 0.045, 0.075) * uMoon * dusk;
+      col = mix(col, cc, cl * mix(0.88, 0.6, dusk * uLit));
+      if (uMoon > 0.0 && uTime > 0.0 && dusk > 0.5 && cl > 0.25) {     // lightning, deep in the thickest clouds
+        vec3 g = w * 13.0, c0 = floor(g);
+        float t = uTime * 1.6 + h3(c0) * 7.0, k = h3(c0 + floor(t) * 1.37);
+        if (k > 0.988) col += vec3(0.62, 0.74, 1.0) * cl * exp(-fract(t) * 7.0) * (0.6 + 0.4 * sin(fract(t) * 60.0)) * smoothstep(0.62, 0.0, length(fract(g) - 0.5)) * 0.8;
+      }
     }
     col += vec3(0.008, 0.012, 0.03) * (1.0 - day);
+    if (uMoon > 0.0 && dusk > 0.0) {                                    // the northern and southern lights, round the magnetic poles
+      float s = dot(w, uMag), ml = acos(clamp(abs(s), 0.0, 1.0));      // angle from the nearer pole
+      if (ml > 0.2 && ml < 0.52) {
+        vec3 e1 = normalize(cross(uMag, vec3(0.31, 0.2, 0.93))), e2 = cross(uMag, e1);
+        vec2 q = vec2(dot(w, e1), dot(w, e2)) / sin(ml);               // direction round the pole
+        float sway = vnoise(vec3(q * 2.2, uTime * 0.05 + s)) - 0.5, r = ml - 0.33 - sway * 0.13;
+        float ray = 0.45 + 0.9 * vnoise(vec3(q * 21.0 + sway * 6.0, uTime * 0.35)) * vnoise(vec3(q * 5.0, uTime * 0.11 + 9.0)) * 2.0;
+        float sheet = exp(-pow(r / (r > 0.0 ? 0.018 : 0.055), 2.0)), veil = exp(-pow((r + 0.05) / 0.075, 2.0));
+        col += (vec3(0.16, 0.95, 0.5) * sheet * ray * 0.55 + vec3(0.42, 0.22, 0.75) * veil * ray * 0.2) * dusk * uMoon;
+      }
+    }
     float rim = pow(1.0 - n.z, 2.6);
     col += atm * rim * (0.08 + 0.75 * smoothstep(-0.25, 0.6, diff)) * 0.8;
+    float edge = clamp((1.0 - sqrt(r2)) * uScale, 0.0, 1.0);            // the last pixel of the limb melts into the air
+    if (edge < 1.0) col = mix(atm * 0.6 * (mix(0.25, 0.13, uMoon) + 0.75 * max(0.0, dot(normalize(vec3(p, 0.15)), uSun))), min(col, vec3(1.0)), edge);
     o = vec4(col, 1.0);
   }`;
 
   function createGlobe(canvas) {
-    const gl = canvas.getContext('webgl2', { antialias: true, premultipliedAlpha: false });
+    const gl = canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: false });
     if (!gl) return null;
+    // drawn by the processor, without a graphics card?
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
     const sh = (type, src) => {
       const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
@@ -352,8 +438,8 @@
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const U = {};
-    for (const n of ['uTex', 'uCloud', 'uPol', 'uRot', 'uRes', 'uScale', 'uCloudOff', 'uClouds', 'uSun', 'uWaterLayer', 'uDetail', 'uPolAmt']) U[n] = gl.getUniformLocation(prog, n);
-    const tex = [gl.createTexture(), gl.createTexture(), gl.createTexture()];
+    for (const n of ['uTex', 'uCloud', 'uPol', 'uLight', 'uRot', 'uRes', 'uScale', 'uCloudOff', 'uClouds', 'uSun', 'uMag', 'uWaterLayer', 'uDetail', 'uPolAmt', 'uLit', 'uMoon', 'uTime']) U[n] = gl.getUniformLocation(prog, n);
+    const tex = [gl.createTexture(), gl.createTexture(), gl.createTexture(), gl.createTexture()];
     function upload(i, source) {
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, tex[i]);
@@ -365,15 +451,16 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       const ext = gl.getExtension('EXT_texture_filter_anisotropic');
-      if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+      if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, soft ? 2 : 8);
     }
-    gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uCloud, 1); gl.uniform1i(U.uPol, 2);
-    upload(2, new ImageData(2, 2));
+    gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uCloud, 1); gl.uniform1i(U.uPol, 2); gl.uniform1i(U.uLight, 3);
+    upload(2, new ImageData(2, 2)); upload(3, new ImageData(2, 2));
     return {
-      gl,
+      gl, soft,
       setTexture(cv) { upload(0, cv); },
       setClouds(cv) { upload(1, cv); },
       setPolitics(img) { upload(2, img); },
+      setLights(cv) { upload(3, cv); },
       draw(view) {
         const w = canvas.width, h = canvas.height;
         gl.viewport(0, 0, w, h);
@@ -387,9 +474,14 @@
         gl.uniform1f(U.uWaterLayer, view.waterLayer);
         gl.uniform1f(U.uDetail, view.detail || 0);
         gl.uniform1f(U.uPolAmt, view.politics || 0);
+        gl.uniform1f(U.uLit, view.lights || 0);
+        gl.uniform1f(U.uMoon, view.night || 0);
+        gl.uniform1f(U.uTime, view.time || 0);
+        gl.uniform3fv(U.uMag, view.mag || [0, 1, 0]);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[0]);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex[1]);
         gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tex[2]);
+        gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, tex[3]);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       },
     };
@@ -404,5 +496,5 @@
     return { right, up, c, rot: new Float32Array([right[0], right[1], right[2], up[0], up[1], up[2], c[0], c[1], c[2]]) };
   }
 
-  window.GlobeRender = { paint, clouds, createGlobe, basis, tempRamp, rainRamp, hypso };
+  window.GlobeRender = { paint, clouds, lamps, stars, createGlobe, basis, tempRamp, rainRamp, hypso };
 })();
