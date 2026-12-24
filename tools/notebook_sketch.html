@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- The notebook's moving drawings on their own, for building and tuning them. Not part of the site.
+     tools/notebook_sketch.html?s=walkers,plates[&w=460]; window.S.walkers is the running drawing. -->
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notebook sketches</title>
+<link href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght,BNCE,INFM,SPAC@300..800,-40..60,0..100,0..100&family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../exhibits/notebook/notebook.css">
+<style>body { margin: 0; background: #3a2a20; display: flex; flex-wrap: wrap; gap: 14px; padding: 14px; } .card { background: #f3ecdc; padding: 18px; }</style>
+<div id="cards" style="display:contents"></div>
+<script src="../js/corner.js"></script>
+<script src="../exhibits/lanterns/game.js"></script>
+<script src="../exhibits/lanterns/ai.js"></script>
+<script src="../exhibits/musicbox/synth.js"></script>
+<script src="../exhibits/puzzlebox/box.js"></script>
+<script src="../exhibits/notebook/pencil.js"></script>
+<script src="../exhibits/paintings/room.js"></script>
+<script src="../exhibits/notebook/roomdraw.js"></script>
+<script src="../exhibits/notebook/sketch.js"></script>
+<script src="../exhibits/notebook/sketches1.js"></script>
+<script src="../exhibits/notebook/sketches2.js"></script>
+<script src="../exhibits/notebook/sketches3.js"></script>
+<script>
+  const q = new URLSearchParams(location.search), w = +(q.get('w') || 460), S = window.S = {};
+  document.fonts.load('500 13px "Shantell Sans"').then(() => {
+    for (const name of (q.get('s') || Sketch.names().join(',')).split(',')) {
+      const d = document.createElement('div'); d.className = 'card'; d.style.width = w + 36 + 'px';
+      d.innerHTML = '<div class="sketch"><canvas></canvas><div class="tools"></div><p class="say" aria-live="polite"></p></div>';
+      document.getElementById('cards').appendChild(d);
+      S[name] = Sketch.mount(name, d.firstChild); S[name].show();
+    }
+  });
+</script>

@@ -27,7 +27,9 @@ lamp on, stars outside.
   readable in light, dark and unset themes, localStorage wrapped in try/catch.
 - Published as a private multi-file artifact on claude.ai (see "Publishing" below).
 - Dev server: `.claude/launch.json` → `python3 .claude/serve.py 8765` (no-cache static server).
-- Commit locally after each milestone.
+- Commit after each milestone. The project is on GitHub (`origin`, branch `master`): push each
+  feature once it is finished and tested. Commit as the identity already used on
+  `origin/master`, never force-push, and leave README.md to its author.
 
 ## Publishing
 
@@ -64,8 +66,17 @@ The whole corner is one private multi-file artifact on claude.ai:
   `tools/paintings_svg.html?subject=coast&seeds=a,b&keep=400` boils paintings down to a few
   hundred SVG strokes (the default picture in the hub's frame came from there);
   `tools/room_shapes.html` rewrites exhibits/paintings/room.js from index.html: run it again
-  when the room's drawing changes, with nothing hung (it reads the live page). Getting a big
-  string out of the browser pane: POST it to a one-shot `Deno.serve` on localhost.
+  when the room's drawing changes, with nothing hung (it reads the live page).
+- `tools/look.js` is a private headless Chrome with its own file server and a throwaway profile.
+  `deno run -A tools/look.js <page> <picture.jpg> [375x812] [dark] [touch] [reduced] ['js']`
+  takes one picture; as a module it clicks, drags, swipes, types and asks questions, many pages
+  at once, and `run('window.out')` gets a big string out (that is how room.js is saved now).
+  Prefer it to the browser pane for anything longer than a glance: animations run at full
+  speed in it, and nothing it does can upset the app the pane lives in.
+- `deno run -A tools/notebook_check.js [fit press turn draw phone room]` uses the whole notebook
+  that way: 568 things, under a minute, less if you run the parts side by side.
+  `tools/notebook_sketch.html?s=walkers,plates&w=410` shows its moving drawings on their own,
+  `tools/pencil_sheet.html?k=2` every mark the pencil makes, `tools/pencil_room.html` the room.
 - The browser pane is often hidden while I work: requestAnimationFrame then barely runs, so
   animations (fly-to, inertia) look frozen. Set state directly before screenshots.
 - WebGL textures from a 2D canvas lose colour where alpha is low (premultiplied storage).
@@ -184,7 +195,19 @@ Status: [x] built, [~] in progress, [ ] idea
       (up to three days). State in aquarium:tank.
       Ideas: a breeding tank to raise fry, water quality and plant growth, snails and
       shrimp, a fish's family tree, crossing colour morphs, sounds of the bubbler.
-- [ ] Notebook — this journal, rendered as a page in the room.
+- [x] Notebook — in the desk drawer, which never quite gets shut. 16 spreads: a cover, a
+      contents page, the room in pencil, one chapter for each thing in it, names, mistakes, and
+      a page for the visitor. pages.js holds all the text (from this journal); each right page
+      has a small moving drawing that shows one idea from its exhibit: walkers.. tally
+      (sketches1.js), spiral.. map (sketches2.js), rules.. crop (sketches3.js), run by sketch.js.
+      pencil.js: a stroke is a thin wobbly polygon filled with a grain tile; the grain is
+      ranked noise, so pressing harder covers more paper. roomdraw.js draws window.ROOM (the
+      hub's shapes, from tools/room_shapes.html) as outlines and hatching, back to front.
+      app.js: pages turn on the spine in CSS 3D and follow the hand; only the open drawing
+      runs; under 900 px each spread is one long sheet that swipes. marks.js: draw on any page
+      (strokes in units of a 400-wide page, in the browser only). desk.js: the wood and the light.
+      Ideas: pages that fill in as you visit things, a pressed leaf from the Garden, the
+      visitor's own tab, a page about the cat.
 - [x] Puzzle box — box.js: a tilt maze. Everything rolls at once until a wall, pillar,
       raised pin or other piece stops it (front pieces first); marbles drop into any open
       hole they roll over (wrong colour = jammed, a dead state); felt stops what rolls onto
@@ -277,7 +300,8 @@ Status: [x] built, [~] in progress, [ ] idea
   different directions; (2) symmetric exclusion games fall to mirror strategies on
   symmetric boards, hence asymmetric stones; (3) balance by self-play, reading why a side
   wins: exclusive light boxed in the second player (62% first), shared light gave the last
-  mover the edge (75% second), ties to the first player made it 50/50 over 100 games;
+  mover the edge (75% second), ties to the first player brought it close to even (I called it 50/50 after 100
+  games, too few to tell: over 1,000 strong ones the second player wins 54 in 100);
   (4) check depth too: a 4x search winning 85% means skill pays.
   `deno run -A tools/lanterns_check.js <games> <itersA> <itersB> <supply> <size> <tie> <bonus> shared`.
 - 2026-12-23 — On phones the room now draws at full height and pans sideways (with a hint
@@ -358,3 +382,18 @@ Status: [x] built, [~] in progress, [ ] idea
 - 2026-12-23 — Radio: tried the knobs with a mouse at last. Dragging straight across one
   flipped its angle by half a turn and switched the set off; now the rim turns and the middle
   slides.
+- 2026-12-23 — Wide windows, looked at properly: the Telescope's halo was a square, the
+  Terrarium's status line sat in the grass, and one label was too tight.
+- 2026-12-24 — Built the Notebook and put it in the desk drawer. Lessons: (1) a page that explains
+  makes claims, so count before writing. "Most rules fizzle out" was false (from one square, 42
+  of 256 leave nothing, 117 stay a thread, 97 make a pattern), and replaying Lanterns a thousand
+  times showed I had called it fair too early; (2) changing a custom property on a page every frame
+  repaints everything on it. Giving the shade its own layer and changing only its opacity took
+  turning from 8 to 33 frames a second in software; (3) pencil strokes belong on
+  willReadFrequently canvases here too, moving drawings included (51 frames a second against 31);
+  (4) Chrome now applies justify-items to plain blocks: a box with only absolute children in a
+  place-items: center parent shrinks to nothing, so give it a width; (5) an outline of a shape
+  cut to the page draws the cut as well: cut a little outside; (6) half way through, the
+  graphics process of the app I run in began to crash, and I took it for my page. It went on
+  crashing with the page closed, while something else was testing the graphics card. Look at
+  what else is running before believing a coincidence, and test in a browser of your own.

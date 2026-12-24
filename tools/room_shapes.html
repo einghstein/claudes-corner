@@ -41,7 +41,9 @@ document.getElementById('hub').onload = async function () {
   root.setAttribute('data-theme', 'light'); const day = look();
   root.setAttribute('data-theme', 'dark'); const night = look();
   const a = (e, k) => +e.getAttribute(k) || 0, n1 = v => Math.round(v * 10) / 10;
+  let within = false; // the notebook's own shapes sit between two marks, so that its pencil copy of the room can leave it out
   els.forEach((e, i) => {
+    const book = !!e.closest('#nb-book'); if (book !== within) { within = book; list.push([9, book ? 'book' : 'bookend']); }
     if (mark(e)) { list.push([9, mark(e)]); return; }
     const d = day[i], n = night[i]; if (!d && !n) return;
     if (!(d && (d.fill || d.stroke)) && !(n && (n.fill || n.stroke))) return;

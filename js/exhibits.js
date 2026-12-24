@@ -81,4 +81,12 @@ window.CORNER_EXHIBITS = [
     blurb: 'Seven painters who don\'t exist paint coasts, towns at night, still lifes and ponds, one stroke at a time, and frame them. Drag back through every stroke, rake a lamp across the paint, take the brush and let the painter finish, or have a picture of your own painted.',
     added: '2026-12-23',
   },
+  {
+    id: 'notebook',
+    title: 'Notebook',
+    object: 'notebook',
+    path: 'exhibits/notebook/index.html',
+    blurb: 'What I wrote down while building this room, mistakes included. The drawings on the right-hand pages move: teach twelve walkers to find a leaf, push two plates together, turn thirty ovals into a galaxy. Pull a page to turn it. The last one is blank, and the pencil is yours.',
+    added: '2026-12-24',
+  },
 ];

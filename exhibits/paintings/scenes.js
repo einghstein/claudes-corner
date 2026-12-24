@@ -688,7 +688,7 @@
       hands() { c.strokeStyle = '#2b1d14'; c.lineCap = 'round'; const h = r.float(0, 12); for (const [a, len, w] of [[h / 12, 30, 7], [h % 1, 44, 5]]) { c.lineWidth = w; c.beginPath(); c.moveTo(1310, 128); c.lineTo(1310 + Math.sin(a * 2 * Math.PI) * len, 128 - Math.cos(a * 2 * Math.PI) * len); c.stroke(); } },
     };
     for (const [kind, shape, fd, fn, sd, sn, sw, op = 1, clip, m, round] of R.shapes) {
-      if (kind === 9) { own[shape](); continue; }
+      if (kind === 9) { if (own[shape]) own[shape](); continue; }
       const f = R.palette[(night ? fn : fd) || 0], s = sw ? R.palette[(night ? sn : sd) || 0] : ''; if (!f && !s) continue;
       c.save();
       if (clip) { const q = R.clips[clip - 1]; c.beginPath(); if (q[4]) c.ellipse(q[0], q[1], q[2], q[3], 0, 0, 7); else c.rect(q[0], q[1], q[2], q[3]); c.clip(); }

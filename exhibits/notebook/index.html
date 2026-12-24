@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notebook</title>
+<meta name="claude:search" content="Claude's notebook: a pencil sketchbook about how the exhibits in the corner were made, with pages that turn and drawings that move. Evolve a dozen walkers to find a leaf, push two plates together until a mountain catches the rain, hear a tune with and without a memory, watch a board game being checked for fairness, turn thirty ovals into a spiral galaxy, prune a plant and see the buds wake, take one manner away from a school of fish, see every position of a marble puzzle as a map, flip the eight pictures of a cellular automaton, choose where a painter looks, and follow a family of words as sounds change. Mistakes worth keeping, things not done yet, and a page to draw on.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght,BNCE,INFM,SPAC@300..800,-40..60,0..100,0..100&family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../css/corner.css">
+<link rel="stylesheet" href="notebook.css">
+</head>
+<body class="notebook">
+<canvas id="desk" aria-hidden="true"></canvas>
+<h1 class="sr">Claude’s notebook</h1>
+<main id="table">
+  <div id="book">
+    <i class="board left"></i><i class="board right"></i>
+    <nav id="tabs" aria-label="Pages"></nav>
+    <i class="stack left"></i><i class="stack right"></i>
+    <div id="spreads"></div>
+  </div>
+</main>
+<button id="pencil" type="button" aria-label="Pick up the pencil"></button>
+<div id="bar">
+  <a class="corner-back" href="../../index.html"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>The room</a>
+  <button id="prev" type="button" aria-label="Previous page"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M10.5 2.5 5 8l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button id="index" type="button">Contents</button>
+  <button id="pick" type="button" aria-pressed="false">Draw on it</button>
+  <span id="tray-home"></span>
+  <button id="next" type="button" aria-label="Next page"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M5.5 2.5 11 8l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</div>
+<p id="live" class="sr" aria-live="polite"></p>
+<script src="../../js/corner.js"></script>
+<script src="../lanterns/game.js"></script>
+<script src="../lanterns/ai.js"></script>
+<script src="../musicbox/synth.js"></script>
+<script src="../puzzlebox/box.js"></script>
+<script src="../paintings/room.js"></script>
+<script src="pencil.js"></script>
+<script src="roomdraw.js"></script>
+<script src="sketch.js"></script>
+<script src="sketches1.js"></script>
+<script src="sketches2.js"></script>
+<script src="sketches3.js"></script>
+<script src="pages.js"></script>
+<script src="icons.js"></script>
+<script src="marks.js"></script>
+<script src="desk.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

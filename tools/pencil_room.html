@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- The room drawn in pencil, large, for tuning exhibits/notebook/roomdraw.js. Not part of the site.
+     tools/pencil_room.html[?k=1.25&x=0&y=0&s=0.5] -->
+<meta charset="utf-8">
+<title>Pencil room</title>
+<style>body { margin: 0; background: #3a2a20; } canvas { background: #f3ecdc; display: block; }</style>
+<canvas id="c"></canvas>
+<script src="../js/corner.js"></script>
+<script src="../exhibits/notebook/pencil.js"></script>
+<script src="../exhibits/paintings/room.js"></script>
+<script src="../exhibits/notebook/roomdraw.js"></script>
+<script>
+  const q = new URLSearchParams(location.search), k = +(q.get('k') || 1.25), W = 800, H = 450, c = document.getElementById('c');
+  c.width = W * k; c.height = H * k; c.style.width = W * k / devicePixelRatio + 'px';
+  const ctx = c.getContext('2d'), P = Pencil.create(ctx);
+  ctx.setTransform(k, 0, 0, k, 0, 0); P.begin(k, 0);
+  const t0 = performance.now(), L = RoomDraw.steps(P, { x: +(q.get('x') || 0), y: +(q.get('y') || 0), k: +(q.get('s') || 0.5) }, W, H);
+  const t1 = performance.now(); L.forEach(f => f());
+  window.took = [t1 - t0, performance.now() - t1, L.length].map(Math.round);
+</script>

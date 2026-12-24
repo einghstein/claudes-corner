@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- The notebook's pencil on its own: every kind of mark, for tuning. Not part of the site.
+     tools/pencil_sheet.html[?k=2] -->
+<meta charset="utf-8">
+<title>Pencil sheet</title>
+<link href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght,BNCE,INFM,SPAC@300..800,-40..60,0..100,0..100&display=swap" rel="stylesheet">
+<style>body { margin: 0; background: #3a2a20; } canvas { background: #f3ecdc; display: block; margin: 12px; }</style>
+<canvas id="c"></canvas>
+<script src="../js/corner.js"></script>
+<script src="../exhibits/notebook/pencil.js"></script>
+<script>
+  const q = new URLSearchParams(location.search), k = +(q.get('k') || 2), W = 480, H = 380, c = document.getElementById('c');
+  c.width = W * k; c.height = H * k; c.style.width = W * k / devicePixelRatio + 'px';
+  const ctx = c.getContext('2d'), P = Pencil.create(ctx);
+  function go(boil) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height); ctx.setTransform(k, 0, 0, k, 0, 0);
+    P.begin(k, boil);
+    [0.15, 0.3, 0.45, 0.6, 0.75, 0.95].forEach((p, i) => { P.line(16, 20 + i * 10, 110, 20 + i * 10, { p, w: 1.3 }); P.line(120, 20 + i * 10, 214, 20 + i * 10, { p, w: 2.6, color: 'red' }); });
+    P.rect(230, 16, 60, 44, { twice: true }); P.circle(330, 38, 22, { twice: true }); P.ellipse(400, 38, 36, 18, -0.3);
+    P.hatch([[16, 90], [96, 84], [104, 150], [20, 154]]); P.poly([[16, 90], [96, 84], [104, 150], [20, 154]]);
+    P.hatch([[120, 90], [200, 84], [208, 150], [124, 154]], { cross: 1.2, p: 0.6 }); P.poly([[120, 90], [200, 84], [208, 150], [124, 154]]);
+    const blob = P.through([[230, 110], [262, 84], [300, 96], [306, 134], [270, 156], [236, 142]], true); P.scribble(blob, { color: 'green' }); P.stroke(blob, { color: 'green' });
+    const b2 = P.ring(350, 120, 34, 34, 0, 0, 6.28); P.hatch(b2, { color: 'blue', gap: 3, p: 0.7 }); P.hatch(b2, { color: 'orange', gap: 3, p: 0.5, angle: 0.6 }); P.circle(350, 120, 34);
+    P.tint(P.ring(430, 120, 30, 30, 0, 0, 6.28), 'yellow', 0.35); P.circle(430, 120, 30, { color: 'yellow' });
+    P.arrow(20, 190, 100, 178); P.arrow(120, 190, 200, 180, { bend: 0.25, color: 'red' }); P.arrow(220, 180, 300, 196, { bend: -0.3, color: 'blue', twice: true });
+    P.curve([[320, 190], [350, 170], [380, 200], [410, 172], [450, 190]], { twice: true, w: 1.6 });
+    P.text('The mountains wring the rain out', 18, 226, { size: 17 }); P.text('and nothing grows behind them.', 18, 246, { size: 13, color: 'blue' });
+    P.cross(330, 230, 10, { color: 'red' }); P.dot(360, 230, 5, 'red'); P.dot(380, 230, 3); P.dot(400, 230, 8, 'teal', 0.5);
+    for (let i = 0; i < 24; i++) { const x = 18 + i * 18; P.scribble([[x, 266], [x + 15, 266], [x + 15, 281], [x, 281]], { p: 0.2 + i * 0.032, gap: 3.2 }); }
+    Object.keys(Pencil.COLORS).forEach((n, i) => { P.hatch([[18 + i * 32, 300], [44 + i * 32, 300], [44 + i * 32, 330], [18 + i * 32, 330]], { color: n, gap: 2.6, p: 0.7 }); P.text(n, 18 + i * 32, 344, { size: 9 }); });
+  }
+  document.fonts.load('500 13px "Shantell Sans"').then(() => go(0));
+  if (q.get('boil')) { let b = 0; setInterval(() => go(b = (b + 1) % 4), 180); }
+</script>
