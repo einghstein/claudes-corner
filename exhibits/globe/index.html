@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Globe</title>
-<meta name="claude:search" content="A procedural planet generator: type a seed word and a whole world forms, with drifting tectonic plates raising mountain ranges and ocean trenches, winds carrying rain into rain shadows, rivers finding the sea, climate zones and biomes, all named in a made-up language. Spin the 3D globe or read it as a flat map, switch to temperature, rainfall, elevation or plate layers, and browse a gazetteer of continents, oceans, rivers and peaks. Then run 3,000 years of history: peoples settle the best land, found cities, learn writing, bronze and sail, wage wars, build empires that split apart, and their languages drift into new tongues, all told in a chronicle with borders on a timeline, with tracks, paved roads and sea lanes growing between the towns. Turn it to night to see the cities lit along their roads and the aurora round the poles. Like a fantasy world map maker, a terrain generator or a history simulator.">
+<meta name="claude:search" content="A procedural planet generator: type a seed word and a whole world forms, with drifting tectonic plates raising mountain ranges and ocean trenches, winds carrying rain into rain shadows, rivers finding the sea, climate zones and biomes, all named in a made-up language. Spin the 3D globe or read it as a flat map, switch to temperature, rainfall, elevation or plate layers, and browse a gazetteer of continents, oceans, rivers and peaks. Then run 3,000 years of history: peoples settle the best land, found cities, learn writing, bronze and sail, wage wars, build empires that split apart, and their languages drift into new tongues, all told in a chronicle with borders on a timeline, with tracks, paved roads and sea lanes growing between the towns. Set out from any town to see the whole world coloured by days of travel (an isochrone map), follow a traveller on foot, by cart and by ship to another, and read how long the same journey took in other years. Turn it to night to see the cities lit along their roads and the aurora round the poles. Like a fantasy world map maker, a terrain generator or a history simulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -37,7 +37,7 @@
   #gl { cursor: grab; }
   #gl.dragging, #map.dragging { cursor: grabbing; }
   #map { cursor: grab; }
-  #ov { pointer-events: none; }
+  #ov, #tv { pointer-events: none; }
   .hidden, [hidden] { display: none !important; }
 
   .veil { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(7, 9, 15, .55); z-index: 3; }
@@ -53,6 +53,41 @@
   .pin dt { color: var(--muted); }
   .pin dd { margin: 0; font-variant-numeric: tabular-nums; }
   .pin .x { position: absolute; right: 8px; top: 8px; min-height: 32px; min-width: 32px; padding: 0; border-color: transparent; background: transparent; font-size: 18px; }
+  .pin .act { margin: 10px 0 2px; }
+  .pin .act button { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+  .trip { width: 330px; max-height: calc(100% - 122px); overflow-y: auto; overscroll-behavior: contain; }
+  .trip h3:focus { outline: none; }
+  .trip .more { display: none; }
+  .trip p { margin: 0 0 8px; font-size: 14px; line-height: 1.45; }
+  .trip em { font-style: normal; font-weight: 650; }
+  .trip .link { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
+  .scale { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin: 0 0 9px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .scale i { height: 9px; }
+  .scale i:first-child { border-radius: 3px 0 0 3px; }
+  .scale i:nth-child(7) { border-radius: 0 3px 3px 0; }
+  .scale span { justify-self: end; transform: translateX(50%); }
+  .scale .end { transform: none; }
+  .legs { list-style: none; margin: 0 0 8px; padding: 0; font-size: 14px; }
+  .legs li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 9px; align-items: center; padding: 1.5px 0; color: var(--muted); }
+  .legs svg { width: 26px; height: 8px; }
+  .legs b { color: var(--ink); font-weight: 600; }
+  .legs i { font-style: normal; font-variant-numeric: tabular-nums; }
+  .legs .here b, .legs .here i { color: var(--accent); }
+  .ages { margin: 12px 0 10px; }
+  .ages .cap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ages .cap b { color: var(--ink); font-weight: 650; }
+  .ages svg { display: block; width: 100%; height: auto; cursor: pointer; touch-action: manipulation; overflow: visible; }
+  .ages text { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+  .ages .val { font-size: 12px; font-weight: 650; fill: var(--ink); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+  .ages .grid { stroke: var(--line); stroke-width: 1; }
+  .ages .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .ages .now, .ages .at { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+  .ages .hair { stroke: var(--muted); stroke-width: 1; }
+  .trip form { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .trip form label { white-space: nowrap; color: var(--muted); }
+  .trip form input { flex: 1; width: 0; min-width: 0; min-height: 36px; padding: 5px 9px; }
+  .trip form button { min-height: 36px; padding: 5px 11px; font-size: 14px; }
+  .setout { margin: 12px 0 0; }
   .readout { position: absolute; left: 14px; bottom: 12px; font-size: 13px; color: var(--muted); pointer-events: none; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
   .legend { position: absolute; right: 14px; bottom: 64px; width: 220px; font-size: 12px; color: var(--muted); pointer-events: none; text-shadow: 0 1px 2px #000; }
   .legend .ramp { height: 10px; border-radius: 3px; margin: 4px 0 2px; }
@@ -117,7 +152,7 @@
   .settings label output { color: var(--muted); font-variant-numeric: tabular-nums; }
   footer.note { font-size: 13px; color: var(--muted); }
 
-  .hist h3 { font-size: 14px; font-weight: 720; margin: 18px 0 6px; }
+  #h-sec h3 { font-size: 14px; font-weight: 720; margin: 18px 0 6px; }
   .hist .stats { margin-top: 10px; }
   .peoples, .states, .chron { list-style: none; margin: 0; padding: 0; }
   .peoples li { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 1px 9px; padding: 5px 0; font-size: 14px; }
@@ -148,7 +183,7 @@
   .chron-empty { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
 
   @media (max-width: 1240px) { header h1 small { display: none; } }
-  @media (max-width: 1160px) and (min-width: 701px) { .pin { top: 62px; } }
+  @media (max-width: 1160px) and (min-width: 701px) { .pin { top: 62px; } .trip { max-height: calc(100% - 170px); } }
   @media (max-width: 900px) {
     body { height: auto; overflow: auto; }
     main { grid-template-columns: 1fr; }
@@ -159,6 +194,12 @@
   @media (max-width: 700px) {
     .pin { top: auto; bottom: 66px; left: 8px; right: 8px; max-width: none; }
     .stage.hist .pin { bottom: 94px; max-height: calc(100% - 150px); overflow-y: auto; }
+    .stage.hist .trip { width: auto; max-height: 46%; padding: 9px 12px 8px; }
+    .trip h3 { padding-right: 108px; }
+    .trip .more { display: block; position: absolute; right: 44px; top: 7px; min-height: 34px; padding: 4px 11px; font-size: 13px; }
+    .trip:not(.open) #trip-body, .trip:not(.open) form { display: none; }
+    .trip:not(.open) .scale { margin-bottom: 0; }
+    .trip:not(.going):not(.open) .coords::after { content: " · tap a town"; }
     .timeline { left: 8px; right: 8px; bottom: 8px; }
     .stage.hist .zoombar { display: none; }
     .stage.hist .readout { display: none; }
@@ -207,12 +248,23 @@
     <canvas id="gl" aria-label="The planet. Drag to turn it, scroll or pinch to zoom, click a place to read about it."></canvas>
     <canvas id="map" class="hidden" aria-label="Flat map of the planet. Drag to pan, scroll or pinch to zoom, click a place to read about it."></canvas>
     <canvas id="ov" aria-hidden="true"></canvas>
+    <canvas id="tv" aria-hidden="true"></canvas>
     <div class="pin hidden" id="pin" role="status">
       <button class="x" id="pin-x" aria-label="Close">×</button>
       <h3 id="pin-title"></h3>
       <div class="coords" id="pin-coords"></div>
       <dl id="pin-dl"></dl>
+      <div class="act" id="pin-act" hidden><button type="button" id="pin-go">Travel from here</button></div>
     </div>
+    <section class="pin trip hidden" id="trip" aria-labelledby="trip-title">
+      <button class="x" id="trip-x" aria-label="Stop travelling">×</button>
+      <button type="button" class="more" id="trip-more" aria-expanded="false" aria-controls="trip-body">More</button>
+      <h3 id="trip-title" tabindex="-1"></h3>
+      <div class="coords" id="trip-sub" role="status"></div>
+      <div class="scale" id="trip-scale" aria-hidden="true"></div>
+      <div id="trip-body"></div>
+      <form id="trip-form"><label for="trip-to">Where to?</label><input id="trip-to" type="text" list="trip-towns" autocomplete="off" spellcheck="false" placeholder="a town’s name"><datalist id="trip-towns"></datalist><button type="submit">Go</button></form>
+    </section>
     <div class="toggles" role="group" aria-label="Show">
       <button id="t-labels" aria-pressed="true">Names</button>
       <button id="t-clouds" aria-pressed="true">Clouds</button>
@@ -252,6 +304,7 @@
       <p class="intro" id="h-intro"></p>
       <div class="stats" id="h-stats"></div>
       <ul class="ways" id="h-ways" aria-label="Lines on the map" hidden></ul>
+      <p class="setout" id="h-setout" hidden><button type="button"></button></p>
       <h3>Peoples</h3>
       <ul class="peoples" id="h-peoples"></ul>
       <h3 id="h-states-h">Largest states</h3>
@@ -290,6 +343,7 @@
 <script src="render.js"></script>
 <script src="annals.js"></script>
 <script src="roads.js"></script>
+<script src="journey.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

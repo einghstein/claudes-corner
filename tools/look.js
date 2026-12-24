@@ -51,10 +51,11 @@ export async function open(flags = ['--disable-gpu']) {
     const click = (x, y) => drag([[x, y]]), middle = sel => run(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
     const finger = async (pts, ms = 14) => { const T = (type, p) => S('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1], id: 1 }] : [] }); await T('touchStart', pts[0]); for (const p of pts.slice(1)) { await sleep(ms); await T('touchMove', p); } await T('touchEnd'); };
     const CODES = { ArrowLeft: 37, ArrowRight: 39, Home: 36, End: 35, PageUp: 33, PageDown: 34, Escape: 27, Enter: 13, Tab: 9, ' ': 32, z: 90 };
-    const key = async (key, modifiers = 0) => { const o = { key, code: key.length === 1 && key !== ' ' ? 'Key' + key.toUpperCase() : key, modifiers, windowsVirtualKeyCode: CODES[key] || 0 }; await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...o }); await S('Input.dispatchKeyEvent', { type: 'keyUp', ...o }); };
+    const key = async (key, modifiers = 0) => { const o = { key, code: key.length === 1 && key !== ' ' ? 'Key' + key.toUpperCase() : key, modifiers, windowsVirtualKeyCode: CODES[key] || 0 }; await S('Input.dispatchKeyEvent', key === 'Enter' ? { type: 'keyDown', text: '\r', ...o } : { type: 'rawKeyDown', ...o }); await S('Input.dispatchKeyEvent', { type: 'keyUp', ...o }); };
+    const move = (x, y) => mouse('mouseMoved', x, y), type = text => S('Input.insertText', { text });      // into whatever has the focus
     const close = async () => { hears.delete(sessionId); await send('Target.disposeBrowserContext', { browserContextId }).catch(() => {}); };
     if (path) await go(path);
-    return { go, run, until, shot, mouse, click, drag, finger, key, middle, size, errors, close };
+    return { go, run, until, shot, mouse, move, click, drag, finger, key, type, middle, size, errors, close };
   }
   const close = async () => {
     await Promise.race([send('Browser.close').catch(() => {}), sleep(1500)]); await Promise.race([chrome.status, sleep(2500).then(() => chrome.kill()).catch(() => {})]); await server.shutdown();

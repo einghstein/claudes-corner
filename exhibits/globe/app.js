@@ -285,8 +285,11 @@
   }
 
   // ---------------------------------------------------------------- the info card
+  let J = null, pinGo = null;                       // the journey under way (journey.js), and what the card's button does
   function hidePin() { $('#pin').classList.add('hidden'); }
-  function showPin(title, coords, rows) {
+  function showPin(title, coords, rows, go) {
+    if (J && J.on) J.stop();
+    pinGo = go || null; $('#pin-act').hidden = !go;
     $('#pin-title').textContent = title;
     $('#pin-coords').textContent = coords;
     $('#pin-dl').innerHTML = rows.filter(Boolean).map(([k, v]) => `<dt>${C.esc(k)}</dt><dd>${C.esc(v)}</dd>`).join('');
@@ -462,7 +465,8 @@
     e.currentTarget.classList.remove('dragging');
     if (pointers.size < 2) pinch = null;
     if (pointers.size === 0 && drag) {
-      if (!drag.moved && e.type === 'pointerup') {
+      if (!drag.moved && e.type === 'pointerup' && J.on) J.click(drag.x0, drag.y0, e.pointerType === 'mouse' ? 12 : 18);
+      else if (!drag.moved && e.type === 'pointerup') {
         const city = histOn() ? cityNear(drag.x0, drag.y0, e.pointerType === 'mouse' ? 8 : 14) : null;
         const hit = city ? null : pick(drag.x0, drag.y0);
         if (city) selectCity(city.ct);
@@ -478,7 +482,7 @@
     cv.addEventListener('pointermove', onMove);
     cv.addEventListener('pointerup', onUp);
     cv.addEventListener('pointercancel', onUp);
-    cv.addEventListener('pointerleave', () => { $('#readout').textContent = ''; });
+    cv.addEventListener('pointerleave', () => { $('#readout').textContent = ''; J.leave(); });
     cv.addEventListener('wheel', e => {
       e.preventDefault();
       const [x, y] = stageXY(e);
@@ -490,6 +494,7 @@
     });
   }
   function hover(x, y) {
+    if (J.on) { $('#readout').textContent = J.hover(x, y); return; }
     const hit = pick(x, y);
     if (!hit) { $('#readout').textContent = ''; return; }
     const k = cellAt(hit.lat, hit.lon), e = world.elev[k];
@@ -507,7 +512,7 @@
   function update(dt, real) {
     const now = performance.now();
     if (fly) stepFly(dt);
-    const idle = !drag && !fly && now - lastInteract > 5000;
+    const idle = !drag && !fly && !J.on && now - lastInteract > 5000;
     spinAmt = C.clamp(spinAmt + (prefs.spin && idle && !reduced ? dt * 0.5 : -dt * 3), 0, 1);
     if (prefs.view === 'globe') {
       if (!drag && !fly && (view.vlon || view.vlat)) {
@@ -562,7 +567,7 @@
       lights: lit ? 1 : 0, night, time: calm() ? 0 : skyT, mag,       // held still, a flash of lightning would never go out
       // the cloud texture is soft, so thin the clouds out as we come in close
       clouds: prefs.clouds && cloudsReady && prefs.layer === 'terrain' ? (1 - 0.6 * C.smoothstep(1.3, 2.8, view.zoom)) * (histOn() ? 0.3 : 1) : 0,
-      politics: histOn() ? 1 : 0,
+      politics: histOn() ? 1 : 0, glow: J.on ? 0.42 * night : 0,
       waterLayer: prefs.layer === 'terrain' ? 1 : 0,
       detail: prefs.layer === 'terrain' ? C.smoothstep(1.2, 3, view.zoom) : 0,
     });
@@ -583,6 +588,7 @@
     if (night > 0) {
       ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = night; ctx.fillStyle = '#18233f';
       ctx.fillRect(0, y0, SW, hpx);
+      if (J.on && histOn()) { const pm = mapPolitics(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.42 * night; for (let t = first; t <= last; t++) ctx.drawImage(pm, x0 + t * p, y0, p, hpx); ctx.globalAlpha = night; }
       if (lightsNow()) { const lm = mapLights(); ctx.globalCompositeOperation = 'lighter'; for (let t = first; t <= last; t++) ctx.drawImage(lm, x0 + t * p, y0, p, hpx); }
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     }
@@ -731,6 +737,7 @@
   let net = null;                    // the roads and sea lanes of all years, and this year's traffic on them
 
   function resetHistory() {
+    if (J) J.stop(true);
     net = null; annals = null; annalsGen = -1; snap = null; terr = null; centres = null; cityPos = null;
     polMap = null; waterMask = null; polMapDirty = true;
     selCity = selState = null; capEvent = null; hy = AN.END;
@@ -770,7 +777,7 @@
     prefs.history = on; savePrefs();
     syncHistUI();
     if (!on) {
-      stopPlay();
+      stopPlay(); J.stop();
       if (selCity || selState) { hidePin(); clearHistSel(); }
       dirty = true;
       return;
@@ -805,6 +812,7 @@
     snap = AN.at(annals, y);
     terr = AN.territory(annals, snap);
     centres = AN.centres(annals, terr);
+    if (J.on) J.year();
     paintPolitics();
     showYear(y);
     renderHistory();
@@ -818,7 +826,7 @@
       polRaw = new ImageData(POL_W, POL_H); polPre = new ImageData(POL_W, POL_H);
       polCanvas = document.createElement('canvas'); polCanvas.width = POL_W; polCanvas.height = POL_H;
     }
-    AN.paint(annals, terr, POL_W, POL_H, polRaw.data, { spill: prefs.layer === 'terrain', premul: polPre.data, hi: selState ? selState.id : null });
+    if (!J.paint(polRaw.data, polPre.data, POL_W, POL_H, prefs.layer === 'terrain')) AN.paint(annals, terr, POL_W, POL_H, polRaw.data, { spill: prefs.layer === 'terrain', premul: polPre.data, hi: selState ? selState.id : null });
     if (globe) globe.setPolitics(polPre);
     polMapDirty = true;               // the flat map's copy is made when the map next draws
     dirty = true;
@@ -901,8 +909,10 @@
       .map(([n, t, c, w, d]) => `<li><svg viewBox="0 0 26 8" aria-hidden="true"><path d="M1 4h24" fill="none" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d}"/></svg><span><b>${C.fmt(n)}</b> ${t}${n === 1 ? '' : 's'}</span></li>`).join('');
   }
   function renderHistory() {
-    const y = hy;
+    const y = hy, big = snap.cities.reduce((a, c) => (!a || c.pop > a.pop ? c : a), null);
     renderWays();
+    $('#h-setout').hidden = snap.cities.length < 2;
+    if (big) { const b = $('#h-setout button'); b.textContent = 'Set out from ' + big.name; b.dataset.city = big.ct.id; }
     const pop = snap.cities.reduce((a, c) => a + c.pop, 0);
     $('#h-stats').innerHTML = [[C.fmt(snap.cities.length), snap.cities.length === 1 ? 'city' : 'cities'], [C.fmt(snap.states.length), snap.states.length === 1 ? 'state' : 'states'], [fmtPeopleShort(pop), 'people']]
       .map(([b, t]) => `<div class="stat"><b>${b}</b><span>${t}</span></div>`).join('');
@@ -1016,7 +1026,7 @@
     let last = null;
     for (const e of annals.events) { if (e.year > y) break; if (e.imp >= 1 && (e.city === ct || e.from === ct) && e.type !== 'rise') last = e; }
     if (last) rows.push(['Lately', last.year + ': ' + last.text]);
-    showPin(nm, (gl ? '“' + gl + '”' : 'meaning lost') + ' · a city in year ' + y, rows);
+    showPin(nm, (gl ? '“' + gl + '”' : 'meaning lost') + ' · a city in year ' + y, rows, alive(ct, y) ? () => J.start(ct) : null);
     if (flyThere) flyTo(cityPos[ct.id][0], cityPos[ct.id][1], Math.max(prefs.view === 'globe' ? view.zoom : mapv.zoom / 1.1, 2));
     dirty = true;
   }
@@ -1139,11 +1149,11 @@
     const globeView = prefs.view === 'globe';
     const pxRad = globeView ? radius() : mapPx() / C.TAU;     // screen pixels per radian at the centre
     const cellSr = (C.TAU / world.W) * (Math.PI / world.H);
-    if (prefs.roads && net) drawRoads(ctx, zoom);
+    if (prefs.roads && net) { ctx.globalAlpha = J.on ? 0.5 : 1; drawRoads(ctx, zoom); ctx.globalAlpha = 1; }
     ctx.save();
     ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    // state names, across the land they hold
-    if (prefs.labels) {
+    // state names, across the land they hold (on a journey the land is coloured by days instead)
+    if (prefs.labels && !J.on) {
       for (const st of snap.states) {
         if (st.n < 2) continue;
         const c = centres.get(st.p.id);
@@ -1232,6 +1242,7 @@
       for (const v of order) {
         const isSel = v.c.ct === selCity;
         if (!isSel && (!prefs.labels || n >= max || v.speck)) continue;
+        if (v.c.ct === J.from || v.c.ct === J.to) continue;                 // the journey labels these itself
         const size = v.big ? 12.5 : 11.5;
         ctx.font = `${v.big ? 700 : 560} ${size}px Recursive, ui-sans-serif, system-ui, sans-serif`;
         const tw = ctx.measureText(v.c.name).width;
@@ -1326,6 +1337,12 @@
     selected = null; pinPoint = null; hidePin(); dirty = true;
     for (const g of feats) if (g._btn) g._btn.setAttribute('aria-pressed', 'false');
   });
+  $('#pin-go').addEventListener('click', () => { if (pinGo) pinGo(); });
+  $('#h-setout button').addEventListener('click', e => {
+    J.start(annals.cities[Number(e.currentTarget.dataset.city)]);
+    const r = stage.getBoundingClientRect();
+    if (r.bottom < 80 || r.top > innerHeight - 80) stage.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  });
   $('#z-in').addEventListener('click', () => zoomBy(1.4));
   $('#z-out').addEventListener('click', () => zoomBy(1 / 1.4));
 
@@ -1371,7 +1388,29 @@
       dirty = true; e.preventDefault();
     } else if (e.key === '+' || e.key === '=') { zoomBy(1.25); e.preventDefault(); }
     else if (e.key === '-' || e.key === '_') { zoomBy(1 / 1.25); e.preventDefault(); }
+    else if (e.key === 'Escape' && J.on) { J.stop(); e.preventDefault(); }
     else if (e.key === 'Escape' && !$('#pin').classList.contains('hidden')) { $('#pin-x').click(); e.preventDefault(); }
+  });
+
+  // ---------------------------------------------------------------- journeys
+  J = window.Journey({
+    stage, reduced, ensureRoads, repaint: paintPolitics, flyTo, project, pick, cellAt, cityNear, mapPx, radius, mapv, view,
+    setYear(y) { stopPlay(); setYear(y); },
+    deselect() {
+      clearHistSel(); selected = null; pinPoint = null; hidePin(); dirty = true;
+      for (const g of feats) if (g._btn) g._btn.setAttribute('aria-pressed', 'false');
+    },
+    // turn a little towards a place, k of the way, to have it ox, oy off the middle
+    lean(lat, lon, k, ox, oy) {
+      if (prefs.view === 'globe') {
+        const r = radius(), at = d => Math.asin(C.clamp(d / r, -0.6, 0.6));
+        view.lon += wrapPi(lon * DEG - at(ox) - view.lon) * k; view.lat = C.clamp(view.lat + (lat * DEG + at(oy) - view.lat) * k, -1.5, 1.5);
+      } else { const p = mapPx(); mapv.u += wrap1(lon / 360 + 0.5 - ox / p - mapv.u) * k; mapv.v += ((90 - lat) / 180 - oy / (p / 2) - mapv.v) * k; clampMap(); }
+      nudged = performance.now(); dirty = true;
+    },
+    idle: () => !drag && !fly && performance.now() - lastInteract > 2500,
+    get net() { return net; }, get annals() { return annals; }, get year() { return hy; }, get snap() { return snap; }, get terr() { return terr; },
+    get cityPos() { return cityPos; }, get basis() { return B; }, get globeView() { return prefs.view === 'globe'; }, get playing() { return playing; },
   });
 
   // ---------------------------------------------------------------- go
@@ -1399,10 +1438,13 @@
       if (want !== shown) { shown = want; dirty = true; }
     }
     sinceDraw += dt;
-    if (!dirty && (sinceDraw < 0.5 || level > 0)) return;
-    dirty = false; sinceDraw = 0;
-    if (prefs.view === 'globe' && globe) drawGlobe(); else drawMap();
-    drawOverlay();
+    const draw = dirty || (sinceDraw >= 0.5 && level === 0);
+    if (draw) {
+      dirty = false; sinceDraw = 0;
+      if (prefs.view === 'globe' && globe) drawGlobe(); else drawMap();
+      drawOverlay();
+    }
+    J.tick(dt, t, draw);
   });
 
   build(C.store.get('globe:seed', null) || C.seedWord());
@@ -1410,5 +1452,5 @@
   // debug handle for headless checks
   window.globeApp = { get world() { return world; }, get feats() { return feats; }, get annals() { return annals; }, get year() { return hy; },
     view, mapv, prefs, build, setView, setLayer, selectFeature, showPlace, project, pick, setHistory, setNight, setYear, selectCity, selectState,
-    get net() { return net; }, get night() { return night; }, get level() { return level; }, get pace() { return pace; }, get shown() { return shown; }, get lights() { return lightsCv; }, frame() { if (prefs.view === 'globe' && globe) drawGlobe(); else drawMap(); drawOverlay(); } };
+    get journey() { return J; }, get net() { return net; }, get night() { return night; }, get level() { return level; }, get pace() { return pace; }, get shown() { return shown; }, get lights() { return lightsCv; }, frame() { if (prefs.view === 'globe' && globe) drawGlobe(); else drawMap(); drawOverlay(); } };
 })();

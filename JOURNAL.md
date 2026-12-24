@@ -75,11 +75,12 @@ The whole corner is one private multi-file artifact on claude.ai:
   speed in it, and nothing it does can upset the app the pane lives in. It starts without a
   graphics card and so without WebGL. For the globe, and for the Telescope if it matters, open it
   with `open(['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])`: the processor draws.
-- `deno run -A tools/globe_use.js [night roads sizes plain]` uses the globe like a visitor, in nine
-  window sizes and in a browser with no graphics at all (45 things; two at a time, or one with
-  `MANY=1`; run `night plain` and `roads sizes` side by side and each half takes under a minute).
+- `deno run -A tools/globe_use.js [night roads journey sizes plain]` uses the globe like a visitor,
+  in nine window sizes and in a browser with no graphics at all (72 things; two at a time, or one
+  with `MANY=1`; run two or three parts side by side and each takes under a minute).
   `deno run -A tools/roads_check.js [seed] [from town] [to town]` counts a world's roads and lanes
-  through the years, describes some journeys, and looks for roads in the sea and ships on land.
+  through the years, describes some journeys, and looks for roads in the sea, ships on land and
+  journeys that come apart.
 - `deno run -A tools/notebook_check.js [fit press turn draw phone room]` uses the whole notebook
   that way: 568 things, under a minute, less if you run the parts side by side.
   `tools/notebook_sketch.html?s=walkers,plates&w=410` shows its moving drawings on their own,
@@ -125,9 +126,14 @@ Status: [x] built, [~] in progress, [ ] idea
       capital; sea lanes from settling voyages and trade, pulled taut and turning at shared marks.
       Where roads run together they are cut into chains, so each stretch is drawn once. traffic()
       sends goods along the quickest ways every 50 years, and the busy ones show from afar.
-      route(net, year, a, b) and reach(net, year, a) say how long a journey took.
-      Ideas: journeys between two towns, seasons, erosion pass, export a map image, a family
-      tree of the languages, ships and carts you can see moving.
+      Journeys (journey.js, from a town's card or the History panel): the land by days of travel
+      (reach → daysAt → paintDays, in seven steps, in place of the states), then the way to a
+      second town: lit, walked by a traveller (on foot, with a handcart, by ship), told stage by
+      stage, with the borders and languages on the way, how the word for water changes, and a
+      chart of the same journey in other years. The way and the traveller have a canvas of their
+      own (#tv), so walking never redraws the planet.
+      Ideas: seasons, erosion pass, export a map image, a family tree of the languages, ships
+      and carts of the busy routes that you can see moving, a journey round the whole world.
 - [x] Music box — paper strip + steel comb. composer.js: per-style meter/tempo/rhythm cells,
       Markov chord tables (major/minor) with half/perfect cadences, AABA/ABA/AABB forms, a
       two-bar motif sequenced in bars 3–4, answering phrases that keep 6 bars and re-cadence,
@@ -426,3 +432,12 @@ Status: [x] built, [~] in progress, [ ] idea
   holding the clouds froze a flash of lightning in them; (6) Chrome moves a canvas that is read
   back often into plain memory and smooths its edges differently there, so compare pictures only
   after a few readings.
+- 2026-12-24 — Journeys on the Globe. Set out from a town and the land turns into days. Lessons:
+  (1) the best detail cost four lines: every daughter tongue is its mother's words worn down by
+  rules, so asking for water along the way (sono, su, gut, ge, tego) lets you hear languages
+  change as you walk; (2) look for what is already there before drawing something new. The states'
+  texture became the map of days, and the chains the roads are drawn with became the traveller's
+  path; (3) `.hist h3` was meant for the side panel, but the stage carries that class too, so the
+  town's card had worn the wrong title for two days. Name a rule after its place, not its mood;
+  (4) on a phone a full card hid the very thing it talks about. Fold it, and let people ask for
+  more.

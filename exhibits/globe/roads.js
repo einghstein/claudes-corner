@@ -389,7 +389,7 @@
         P = P.map(p => { const l = Math.hypot(...p); return p.map(v => v / l); });
       }
       const all = [...edges], ends = e => Math.min(e.a.ended == null ? Infinity : e.a.ended, e.b.ended == null ? Infinity : e.b.ended);
-      out.push({ sea: bySea, since: Math.min(...all.map(e => e.since)), paved: all.reduce((m, e) => (e.paved != null && (m == null || e.paved < m) ? e.paved : m), null), until: Math.max(...all.map(ends)), edges: all, pts: P });
+      out.push({ sea: bySea, ends: [cells[0], cells[cells.length - 1]], since: Math.min(...all.map(e => e.since)), paved: all.reduce((m, e) => (e.paved != null && (m == null || e.paved < m) ? e.paved : m), null), until: Math.max(...all.map(ends)), edges: all, pts: P });
     };
     for (const [k, own] of deg) if (node(k)) for (const s of own) if (!s.used) string(s, k);
     for (const s of steps.values()) if (!s.used) string(s, s.p);
@@ -445,19 +445,137 @@
     const steps = [];
     for (; v !== a.id * 2;) { const i = via[v], e = g.edge[i], u = back(g, via, v); steps.push({ e, days: g.days[i], from: net.A.cities[u >> 1], to: net.A.cities[v >> 1] }); v = u; }
     steps.reverse();
-    const legs = [];
+    const legs = [], stages = [];
     let wait = 0;
     for (const s of steps) {
       if (!s.e) { wait += s.days; continue; }
+      stages.push({ e: s.e, from: s.from, to: s.to, days: s.days, wait });
       const paved = !s.e.sea && s.e.paved != null && s.e.paved <= y, last = legs[legs.length - 1];
       if (last && last.sea === s.e.sea && last.paved === paved && !(s.e.sea && wait > 0)) { last.days += s.days + wait; last.km += s.e.km; last.stops.push(last.to); last.to = s.to; last.edges.push(s.e); }
       else legs.push({ sea: s.e.sea, paved, days: s.days + wait, km: s.e.km, from: s.from, to: s.to, stops: [], edges: [s.e] });
       wait = 0;
     }
-    return { days: d[b.id * 2], km: legs.reduce((s, l) => s + l.km, 0), legs, year: y, from: a, to: b };
+    if (wait && legs.length) legs[legs.length - 1].days += wait;
+    return { days: d[b.id * 2], km: legs.reduce((s, l) => s + l.km, 0), legs, stages, year: y, from: a, to: b };
   }
   // days from one town to every other (Infinity where no one has found a way)
   function reach(net, y, a) { const { d } = spread(graph(net, y), a.id * 2), out = new Float64Array(net.A.cities.length); for (let i = 0; i < out.length; i++) out[i] = d[i * 2]; return out; }
+
+  // The same journey in other years: [[year, days or null], ...] since both towns have stood.
+  function ages(net, a, b, step) {
+    const keep = net._g, out = [], want = new Set([b.id]);
+    for (let y = Math.ceil(Math.max(a.founded, b.founded) / step) * step; y <= AN.END; y += step) {
+      const v = alive(a, y) && alive(b, y) ? spread(graph(net, y), a.id * 2, want).d[b.id * 2] : Infinity;
+      out.push([y, isFinite(v) ? v : null]);
+    }
+    net._g = keep;
+    return out;
+  }
+
+  // The points of a journey in order, for the globe (xyz) and the flat map (uv), with the day on
+  // which the traveller passes each. A run is a stretch of one kind: 0 track, 1 paved road, 2 sea.
+  function line(net, way) {
+    if (!net.byEdge) { net.byEdge = net.edges.map(() => []); for (const c of net.chains) for (const e of c.edges) net.byEdge[e.id].push(c); }
+    const pts = [], day = [], runs = [];
+    let now = 0;
+    for (const s of way.stages) {
+      const kind = s.e.sea ? 2 : s.e.paved != null && s.e.paved <= way.year ? 1 : 0, P = pathOf(net, s), far = [0];
+      for (let i = 1; i < P.length; i++) far.push(far[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]));
+      let run = runs[runs.length - 1];
+      if (!run || run.kind !== kind) { run = { kind, i0: pts.length, i1: 0 }; runs.push(run); }
+      now += s.wait;                                    // the days spent waiting for a ship
+      P.forEach((p, i) => { pts.push(p); day.push(now + s.days * far[i] / (far[far.length - 1] || 1)); });
+      now += s.days; run.i1 = pts.length - 1;
+    }
+    const n = pts.length, xyz = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+    pts.forEach(([x, y, z], i) => { xyz.set([x, y, z], i * 3); uv[i * 2] = Math.atan2(z, x) / C.TAU + 0.5; uv[i * 2 + 1] = 0.5 - Math.asin(C.clamp(y, -1, 1)) / Math.PI; });
+    return { n, xyz, uv, day: Float32Array.from(day), runs, days: way.days };
+  }
+  // one stage of it, strung together from the lines that are drawn on the map
+  function pathOf(net, s) {
+    const list = net.byEdge[s.e.id].slice(), out = [], at = k => { const w = net.A.world; return [w.X[k], w.Y[k], w.Z[k]]; };
+    let k = s.from.k;
+    while (k !== s.to.k) {
+      const i = list.findIndex(c => c.ends[0] !== c.ends[1] && (c.ends[0] === k || c.ends[1] === k));
+      if (i < 0) break;
+      const c = list.splice(i, 1)[0], back = c.ends[0] !== k, P = back ? c.pts.slice().reverse() : c.pts;
+      out.push(...(out.length ? P.slice(1) : P));
+      k = back ? c.ends[0] : c.ends[1];
+    }
+    if (k !== s.to.k) { if (!out.length) out.push(at(s.from.k)); out.push(at(s.to.k)); }
+    return out;
+  }
+
+  // ------------------------------------------------------------------ the world by days
+  // Days from one town to every patch of land: by the known ways to the nearest towns, then on foot.
+  // Where no one has found a way, or it is more than FAR days from any town, it stays Infinity.
+  const FAR = 40, BANDS = [20, 40, 70, 110, 160, 230];
+  const TINTS = ['#feefcf', '#f9d18f', '#f0b056', '#e08d2c', '#c7701a', '#a95719', '#8a451c'];
+  function daysAt(net, days) {
+    const { N, NB, isLand, cost, stepLen } = net.A.G, f = new Float32Array(N).fill(Infinity), base = new Float32Array(N), per = net.CELL / WALK;
+    H.n = 0;
+    for (const ct of net.A.cities) if (days[ct.id] < f[ct.k]) { f[ct.k] = days[ct.id]; base[ct.k] = f[ct.k]; H.push(f[ct.k], ct.k); }
+    while (H.n) {
+      const k = H.pop(), dk = H.key;
+      if (dk > f[k]) continue;
+      for (let d = 0; d < 8; d++) {
+        const n = NB[k * 8 + d];
+        if (!isLand[n]) continue;
+        const nd = dk + stepLen(k, d) * (cost[k] + cost[n]) * 0.5 * per;
+        if (nd >= f[n] || nd - base[k] > FAR) continue;
+        f[n] = nd; base[n] = base[k]; H.push(f[n], n);
+      }
+    }
+    return f;
+  }
+  const bandOf = d => { let i = 0; while (i < BANDS.length && d > BANDS[i]) i++; return i; };
+  // the same as a picture the size of a texture: a tint for each band and a darker line where one ends
+  function paintDays(A, f, w, h, out, opts) {
+    const { W, H: HH, isLand } = A.G, WP = AN.warpGrid(A, w, h), pix = new Int8Array(w * h).fill(-1), pm = (opts && opts.premul) || null;
+    if (!WP.land) { const l = []; for (let t = 0; t < w * h; t++) if (isLand[WP.k0[t]]) l.push(t); WP.land = Int32Array.from(l); }
+    const land = WP.land, WU = WP.u, WV = WP.v, K0 = WP.k0;
+    for (let m = 0; m < land.length; m++) {
+      const t = land[m], u = WU[t], v = WV[t], i0f = Math.floor(u), fx = u - i0f, j0 = v < 0 ? 0 : v >= HH - 1 ? HH - 1 : Math.floor(v), j1 = j0 < HH - 1 ? j0 + 1 : j0;
+      const fy = v - j0 < 0 ? 0 : v - j0 > 1 ? 1 : v - j0, i0 = ((i0f % W) + W) % W, i1 = i0 + 1 === W ? 0 : i0 + 1;
+      const a = f[j0 * W + i0], b = f[j0 * W + i1], c = f[j1 * W + i0], d = f[j1 * W + i1], own = f[K0[t]];
+      let s = 0, n = 0, q;
+      if (a < 1e9) { q = (1 - fx) * (1 - fy); s += a * q; n += q; }
+      if (b < 1e9) { q = fx * (1 - fy); s += b * q; n += q; }
+      if (c < 1e9) { q = (1 - fx) * fy; s += c * q; n += q; }
+      if (d < 1e9) { q = fx * fy; s += d * q; n += q; }
+      if (n > 0.45 || (n > 0 && own < 1e9)) pix[t] = bandOf(s / n); else if (own < 1e9) pix[t] = bandOf(own);
+    }
+    const cols = TINTS.flatMap(C.hexToRgb);
+    out.fill(0); if (pm) pm.fill(0);
+    const put = (i, k, a) => {
+      const c = pix[i] * 3, q = i * 4, r = cols[c] * k, g = cols[c + 1] * k, b = cols[c + 2] * k, m = a / 255;
+      out[q] = r; out[q + 1] = g; out[q + 2] = b; out[q + 3] = a;
+      if (pm) { pm[q] = r * m; pm[q + 1] = g * m; pm[q + 2] = b * m; pm[q + 3] = a; }
+    };
+    for (let m = 0; m < land.length; m++) {
+      const i = land[m], p = pix[i];
+      if (p < 0) continue;
+      const y = (i / w) | 0, x = i - y * w;
+      if (pix[x + 1 === w ? i - x : i + 1] > p || pix[x === 0 ? i + w - 1 : i - 1] > p || (y > 0 && pix[i - w] > p) || (y < h - 1 && pix[i + w] > p)) put(i, 0.5, 235);
+      else put(i, 1, 205);
+    }
+    if (!opts || !opts.spill) return;
+    for (let pass = 0; pass < 2; pass++) for (let n = 0; n < WP.coast.length; n++) {     // a little way out to sea, to be cut back to a finer coast
+      const i = WP.coast[n];
+      if (pix[i] >= 0 || WP.ring[n] !== pass) continue;
+      const y = (i / w) | 0, x = i - y * w;
+      for (const j of [y * w + (x + 1) % w, y * w + (x + w - 1) % w, y > 0 ? i - w : i, y < h - 1 ? i + w : i]) {
+        if (pix[j] < 0 || (pass === 1 && WP.ringAt[j] === 2)) continue;
+        pix[i] = pix[j]; put(i, 1, 205); break;
+      }
+    }
+  }
+
+  // What a traveller meets: towns passed, borders crossed, tongues heard, and how water is called.
+  function sights(A, way) {
+    const towns = [way.from, ...way.stages.map(s => s.to)], held = towns.map(t => AN.ownerAt(A, t, way.year)), speech = towns.map(t => AN.cultureAt(t, way.year));
+    return { towns: towns.length - 2, borders: held.reduce((n, p, i) => n + (i && p !== held[i - 1] ? 1 : 0), 0), tongues: new Set(speech).size, water: [...new Set(speech.map(c => AN.wordFor(c, 'water')))] };
+  }
 
   // How busy each link is in a year: every town trades with its capital, and the great cities with
   // each other. Worked out for every fiftieth year and kept.
@@ -484,5 +602,5 @@
     return T;
   }
 
-  window.Roads = { build, traffic, route, reach, daysOn, WALK, CART, SAIL };
+  window.Roads = { build, traffic, route, reach, ages, line, daysAt, paintDays, sights, bandOf, daysOn, BANDS, TINTS, WALK, CART, SAIL };
 })();

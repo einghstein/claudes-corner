@@ -332,7 +332,7 @@
   uniform sampler2D uTex, uCloud, uPol, uLight;
   uniform mat3 uRot;
   uniform vec2 uRes;
-  uniform float uScale, uCloudOff, uClouds, uWaterLayer, uDetail, uPolAmt, uLit, uMoon, uTime;
+  uniform float uScale, uCloudOff, uClouds, uWaterLayer, uDetail, uPolAmt, uLit, uMoon, uTime, uGlow;
   uniform vec3 uSun, uMag;
   out vec4 o;
   const float PI = 3.14159265;
@@ -370,14 +370,16 @@
       float g = vnoise(w * 140.0) * 0.6 + vnoise(w * 420.0) * 0.4 - 0.5;
       base *= 1.0 + g * uDetail * (water > 0.5 ? 0.12 : 0.3);
     }
+    vec3 pol = vec3(0.0);
     if (uPolAmt > 0.0) {   // states, as tint and borders (premultiplied), kept off the water
       vec4 pc = textureGrad(uPol, uv, dx, dy);
       float k = uPolAmt * (1.0 - water);
-      base = base * (1.0 - pc.a * k) + pc.rgb * k;
+      pol = pc.rgb * k; base = base * (1.0 - pc.a * k) + pol;
     }
     float dusk = smoothstep(0.12, -0.14, diff);
     vec3 col = base * (0.035 + 0.965 * pow(max(diff, 0.0), 0.75));
     col += base * vec3(0.42, 0.62, 1.0) * 0.12 * uMoon * dusk;          // moonlight, so the land can still be made out
+    col += pol * uGlow * dusk;                                          // the days of a journey can be read by night too
     if (uLit > 0.0 && dusk > 0.0) {
       vec3 L = textureGrad(uLight, uv, dx, dy).rgb;
       if (uDetail > 0.0) L *= mix(1.0, 0.55 + 0.9 * vnoise(w * 700.0), uDetail);   // close up a glow breaks into lamps
@@ -438,7 +440,7 @@
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const U = {};
-    for (const n of ['uTex', 'uCloud', 'uPol', 'uLight', 'uRot', 'uRes', 'uScale', 'uCloudOff', 'uClouds', 'uSun', 'uMag', 'uWaterLayer', 'uDetail', 'uPolAmt', 'uLit', 'uMoon', 'uTime']) U[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['uTex', 'uCloud', 'uPol', 'uLight', 'uRot', 'uRes', 'uScale', 'uCloudOff', 'uClouds', 'uSun', 'uMag', 'uWaterLayer', 'uDetail', 'uPolAmt', 'uLit', 'uMoon', 'uTime', 'uGlow']) U[n] = gl.getUniformLocation(prog, n);
     const tex = [gl.createTexture(), gl.createTexture(), gl.createTexture(), gl.createTexture()];
     function upload(i, source) {
       gl.activeTexture(gl.TEXTURE0 + i);
@@ -473,7 +475,7 @@
         gl.uniform1f(U.uClouds, view.clouds);
         gl.uniform1f(U.uWaterLayer, view.waterLayer);
         gl.uniform1f(U.uDetail, view.detail || 0);
-        gl.uniform1f(U.uPolAmt, view.politics || 0);
+        gl.uniform1f(U.uPolAmt, view.politics || 0); gl.uniform1f(U.uGlow, view.glow || 0);
         gl.uniform1f(U.uLit, view.lights || 0);
         gl.uniform1f(U.uMoon, view.night || 0);
         gl.uniform1f(U.uTime, view.time || 0);

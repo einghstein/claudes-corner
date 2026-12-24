@@ -1151,5 +1151,11 @@
     return out;
   }
 
-  window.Annals = { simulate, at, territory, paint, centres, colorOf: defaultColor, hslRgb, applyShifts, knows, kindAt, nameAt, cultureAt, ownerAt, capitalAt, rulerAt, STEP, END };
+  // a people's own word for a plain thing. A daughter tongue has its mother's word, worn down.
+  function wordFor(c, thing) {
+    const w = c.parent ? applyShifts(c.rules, wordFor(c.parent, thing)) : c.lang.lex[thing] || (c.lang.lex[thing] = c.lang.word(1, 2));
+    return w.toLowerCase();
+  }
+
+  window.Annals = { simulate, at, territory, paint, centres, warpGrid, wordFor, colorOf: defaultColor, hslRgb, applyShifts, knows, kindAt, nameAt, cultureAt, ownerAt, capitalAt, rulerAt, STEP, END };
 })();
