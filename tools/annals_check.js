@@ -1,6 +1,6 @@
 // A world's history, headless: deno run -A tools/annals_check.js [seed] [min importance] [--all]
 import { load } from './harness.js';
-await load('js/corner.js', 'exhibits/globe/worldgen.js', 'exhibits/globe/lang.js', 'exhibits/globe/features.js', 'exhibits/globe/annals.js');
+await load('js/corner.js', 'exhibits/globe/worldgen.js', 'exhibits/globe/lang.js', 'exhibits/globe/features.js', 'exhibits/globe/tongues.js', 'exhibits/globe/annals.js');
 const seed = Deno.args[0] || 'test', minImp = +(Deno.args[1] || 2);
 const w = await Worldgen.generate(seed, {}, () => {});
 const lang = Lang.makeLanguage(seed);

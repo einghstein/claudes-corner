@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Globe</title>
-<meta name="claude:search" content="A procedural planet generator: type a seed word and a whole world forms, with drifting tectonic plates raising mountain ranges and ocean trenches, winds carrying rain into rain shadows, rivers finding the sea, climate zones and biomes, all named in a made-up language. Spin the 3D globe or read it as a flat map, switch to temperature, rainfall, elevation or plate layers, and browse a gazetteer of continents, oceans, rivers and peaks. Then run 3,000 years of history: peoples settle the best land, found cities, learn writing, bronze and sail, wage wars, build empires that split apart, and their languages drift into new tongues, all told in a chronicle with borders on a timeline, with tracks, paved roads and sea lanes growing between the towns. Set out from any town to see the whole world coloured by days of travel (an isochrone map), follow a traveller on foot, by cart and by ship to another, and read how long the same journey took in other years. Turn it to night to see the cities lit along their roads and the aurora round the poles. Like a fantasy world map maker, a terrain generator or a history simulator.">
+<meta name="claude:search" content="A procedural planet generator: type a seed word and a whole world forms, with drifting tectonic plates raising mountain ranges and ocean trenches, winds carrying rain into rain shadows, rivers finding the sea, climate zones and biomes, all named in a made-up language. Spin the 3D globe or read it as a flat map, switch to temperature, rainfall, elevation or plate layers, and browse a gazetteer of continents, oceans, rivers and peaks. Then run 3,000 years of history: peoples settle the best land, found cities, learn writing, bronze and sail, wage wars, build empires that split apart, and their languages drift into new tongues, all told in a chronicle with borders on a timeline, with tracks, paved roads and sea lanes growing between the towns. Set out from any town to see the whole world coloured by days of travel (an isochrone map), follow a traveller on foot, by cart and by ship to another, and read how long the same journey took in other years. A family tree of the languages shows where each one split off, the sound changes behind it with real examples, and how words for iron, tea or horse were coined, inherited and borrowed, like an etymology dictionary for a constructed language family; the same words can be written over the map. Turn it to night to see the cities lit along their roads and the aurora round the poles. Like a fantasy world map maker, a terrain generator, a conlang generator or a history simulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -29,6 +29,7 @@
   select { min-width: 9em; }
   .toggles { position: absolute; right: 14px; top: 14px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: calc(100% - 28px); z-index: 2; }
   .toggles button { font-weight: 600; font-size: 14px; padding: 6px 11px; min-height: 36px; background: color-mix(in srgb, var(--panel) 85%, transparent); }
+  #t-word { min-width: 0; min-height: 36px; padding-top: 4px; padding-bottom: 4px; font-size: 14px; background: color-mix(in srgb, var(--panel) 85%, transparent); }
   .toggles button[aria-pressed=true] { background: color-mix(in srgb, var(--ink) 88%, transparent); }
 
   main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; }
@@ -182,18 +183,96 @@
   .chron .now b { color: var(--accent); }
   .chron-empty { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
 
+  /* the family tree of the languages, in place of the planet */
+  .treeing .stage > canvas, .treeing .toggles, .treeing .zoombar, .treeing .readout, .treeing .legend, .treeing .pin, .treeing .nogl { display: none !important; }
+  .treeing aside > :not(#t-sec), .treeing #layer { display: none; }
+  .tree { position: absolute; inset: 0 0 94px; display: flex; flex-direction: column; }
+  .tree-bar { display: flex; gap: 6px 12px; flex-wrap: wrap; padding: 12px 14px 8px; }
+  .tree-bar span { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tree-bar button { min-height: 34px; padding: 4px 9px; font-size: 14px; font-weight: 600; }
+  .tree-bar button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+  .tree-axis { display: block; flex: none; }
+  .tree-axis text { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+  .tree-scroll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
+  .tree-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+  .tree-scroll svg { display: block; }
+  #tree-svg .mark { stroke: var(--line); stroke-width: 1; opacity: .6; }
+  #tree-svg .split { stroke: var(--line); stroke-width: 1; stroke-dasharray: 1 5; }
+  #tree-svg .now { stroke: var(--accent); stroke-width: 1; opacity: .45; }
+  #tree-svg .fork { fill: none; }
+  #tree-svg .thread { fill: none; stroke-width: 1.3; opacity: .75; }
+  #tree-svg .coin { fill: var(--bg); stroke-width: 2.4; }
+  #tree-svg .end { fill: var(--bg); stroke: var(--muted); stroke-width: 1.5; }
+  #tree-svg .b { transition: opacity .16s; }
+  #tree-svg.dim .b { opacity: .24; }
+  #tree-svg.dim .tip.b { opacity: .5; }
+  #tree-svg.dim .b.kin { opacity: .72; }
+  #tree-svg.dim .b.lit { opacity: 1; }
+  #tree-svg text { font-size: var(--fs); fill: var(--ink); font-variant-numeric: tabular-nums; }
+  #tree-svg .nm { font-weight: 650; }
+  #tree-svg .sub { font-size: calc(var(--fs) * .93); fill: var(--muted); }
+  #tree-svg .none .nm, #tree-svg .dead .nm { fill: var(--muted); font-weight: 500; }
+  #tree-svg .hit { fill: transparent; }
+  #tree-svg .sel .hit { fill: var(--panel); stroke: var(--accent); }
+  .tree-tip { position: absolute; z-index: 3; max-width: 260px; padding: 7px 10px; font-size: 13px; line-height: 1.4; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.4); pointer-events: none; }
+  .tongue { position: relative; font-size: 14px; }
+  .tongue h2 { font-size: 26px; font-weight: 800; margin: 0; display: flex; align-items: center; gap: 10px; padding-right: 40px; overflow-wrap: anywhere; }
+  .tongue h2 .sw { width: 16px; height: 16px; border-radius: 4px; flex: none; }
+  .tongue h3 { font-size: 15px; font-weight: 720; margin: 20px 0 6px; }
+  .tongue p { margin: 8px 0 0; line-height: 1.5; }
+  .tongue .small { font-size: 13px; }
+  .tongue h2:focus { outline: none; }
+  .tongue .say { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+  .tongue .say p { margin: 0; }
+  .unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .tongue .x { position: absolute; right: -4px; top: 0; min-height: 34px; min-width: 34px; padding: 0; border-color: transparent; background: transparent; font-size: 19px; }
+  .tongue .acts { margin-top: 12px; }
+  .tongue dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; margin: 12px 0 0; }
+  .tongue dt { color: var(--muted); }
+  .tongue dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .tongue .link { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; text-align: left; }
+  .tongue .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+  .tongue .states { list-style: none; margin: 0; padding: 0; }
+  .tongue .laws { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .tongue .laws li { padding: 10px 12px; background: var(--panel); border-radius: 8px; line-height: 1.45; }
+  .tongue .eg { display: block; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .tongue .here { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
+  .tongue mark { background: none; color: var(--accent); }
+  .tongue table { border-collapse: collapse; width: 100%; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .tongue th { text-align: left; font-weight: 600; color: var(--muted); font-size: 13px; padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); }
+  .tongue td { padding: 4px 10px 4px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+  .tongue .words td:last-child { font-weight: 650; }
+  .tongue .words .now td { background: var(--panel); }
+  .tongue .went td:not(:first-child), .tongue .went th:not(:first-child) { text-align: right; }
+  .tongue .scrollx { overflow-x: auto; }
+  .tongue .loans, .tongue .forms { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+  .tongue .forms { margin-top: 12px; gap: 9px; }
+  .tongue .forms li { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 9px; }
+  .tongue .forms .sw { margin-top: 4px; }
+  .tongue .var { color: var(--muted); }
+  .tongue .path { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+  .tongue .path li { display: grid; grid-template-columns: 7.6em minmax(0, 1fr); align-items: baseline; }
+  .tongue .path i { font-style: normal; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+
   @media (max-width: 1240px) { header h1 small { display: none; } }
-  @media (max-width: 1160px) and (min-width: 701px) { .pin { top: 62px; } .trip { max-height: calc(100% - 170px); } }
+  /* --under: how far down the buttons reach; tight: too long a row for a card beside it (app.js measures both) */
+  @media (min-width: 701px) { .stage.tight .pin { top: calc(var(--under, 50px) + 12px); } .stage.tight .trip { max-height: calc(100% - var(--under, 50px) - 120px); } }
   @media (max-width: 900px) {
     body { height: auto; overflow: auto; }
     main { grid-template-columns: 1fr; }
     .stage { height: min(78vh, 640px); min-height: 360px; }
     aside { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
     header h1 { width: 100%; }
+    /* the tree is as tall as it needs to be, the years stay in reach, and a language opens as a sheet */
+    .treeing .stage { height: auto; min-height: 0; overflow: visible; }
+    .tree { position: relative; inset: auto; }
+    .tree-scroll { overflow: visible; }
+    .treeing .timeline { position: sticky; bottom: 8px; margin: 8px; left: auto; right: auto; background: var(--panel); }
+    .treeing #t-sec.picked { position: fixed; z-index: 5; left: 8px; right: 8px; bottom: 8px; max-height: min(46vh, 480px); overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 18px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 -8px 40px rgba(0,0,0,.6); }
   }
   @media (max-width: 700px) {
     .pin { top: auto; bottom: 66px; left: 8px; right: 8px; max-width: none; }
-    .stage.hist .pin { bottom: 94px; max-height: calc(100% - 150px); overflow-y: auto; }
+    .stage.hist .pin { bottom: 94px; max-height: calc(100% - var(--under, 50px) - 104px); overflow-y: auto; }
     .stage.hist .trip { width: auto; max-height: 46%; padding: 9px 12px 8px; }
     .trip h3 { padding-right: 108px; }
     .trip .more { display: block; position: absolute; right: 44px; top: 7px; min-height: 34px; padding: 4px 11px; font-size: 13px; }
@@ -208,16 +287,23 @@
   }
   @media (max-width: 520px) {
     header { padding: 8px 10px 10px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
-    header h1 { grid-column: 1 / -1; }
-    .seedbox { grid-column: 2 / -1; min-width: 0; }
+    header h1 { grid-column: 1 / 3; }
+    #t-hist { grid-area: 1 / 3; }
+    .seedbox, #layer { grid-column: 2 / -1; min-width: 0; }
+    .treeing .seg { grid-column: 1 / -1; }
     .seedbox input { flex: 1; width: 0; min-width: 0; }
     select { min-width: 0; width: 100%; }
     .seg button { flex: 1; }
     .toggles { gap: 5px; max-width: calc(100% - 16px); }
     .toggles button { padding: 6px 8px; font-size: 13px; }
+    #t-word { width: auto; font-size: 13px; }
     .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tongue .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .tree-bar { padding: 10px 8px 6px; gap: 10px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+    .tree-bar span { flex: none; flex-wrap: nowrap; }
+    .tree-bar button { flex: none; min-height: 40px; }
   }
-  @media (max-width: 360px) { header button { padding-left: 10px; padding-right: 10px; } .toggles { gap: 4px; } .toggles button { padding: 6px; } .stage.hist .pin { max-height: calc(100% - 196px); } }
+  @media (max-width: 360px) { header button { padding-left: 10px; padding-right: 10px; } .toggles { gap: 4px; } .toggles button { padding: 6px; } }
 </style>
 </head>
 <body>
@@ -231,6 +317,7 @@
   <div class="seg" role="group" aria-label="View">
     <button id="v-globe" aria-pressed="true">Globe</button>
     <button id="v-map" aria-pressed="false">Map</button>
+    <button id="v-tree" aria-pressed="false" title="The family tree of the languages">Tree</button>
   </div>
   <select id="layer" aria-label="Map layer">
     <option value="terrain">Terrain</option>
@@ -265,11 +352,19 @@
       <div id="trip-body"></div>
       <form id="trip-form"><label for="trip-to">Where to?</label><input id="trip-to" type="text" list="trip-towns" autocomplete="off" spellcheck="false" placeholder="a town’s name"><datalist id="trip-towns"></datalist><button type="submit">Go</button></form>
     </section>
+    <div class="tree" id="tree" role="region" aria-label="Family tree of the languages" hidden>
+      <div class="tree-bar" id="tree-bar" role="group" aria-label="Show this word in every language"></div>
+      <svg class="tree-axis" id="tree-axis" aria-hidden="true"></svg>
+      <div class="tree-scroll" id="tree-scroll" tabindex="0" role="group" aria-label="The tree. The up and down arrows go from language to language."><svg id="tree-svg"></svg></div>
+      <div class="tree-tip" id="tree-tip" hidden></div>
+    </div>
     <div class="toggles" role="group" aria-label="Show">
       <button id="t-labels" aria-pressed="true">Names</button>
       <button id="t-clouds" aria-pressed="true">Clouds</button>
       <button id="t-night" aria-pressed="false">Night</button>
       <button id="t-roads" aria-pressed="true" hidden>Roads</button>
+      <button id="t-tongues" aria-pressed="false" hidden>Languages</button>
+      <select id="t-word" aria-label="Write on the map" hidden></select>
       <button id="t-grid" aria-pressed="false">Grid</button>
       <button id="t-spin" aria-pressed="true">Spin</button>
     </div>
@@ -291,6 +386,7 @@
     <div class="veil" id="veil"><div class="box"><p id="veil-msg">Cooling the crust</p><div class="bar"><i id="veil-bar"></i></div></div></div>
   </div>
   <aside>
+    <section id="t-sec" hidden><div class="tongue" id="t-panel"></div><p class="unseen" id="t-say" role="status"></p></section>
     <section>
       <h2 class="hidden">Planet</h2>
       <div id="p-name">…</div>
@@ -307,6 +403,7 @@
       <p class="setout" id="h-setout" hidden><button type="button"></button></p>
       <h3>Peoples</h3>
       <ul class="peoples" id="h-peoples"></ul>
+      <p class="setout"><button type="button" id="h-tree">See how their languages grew</button></p>
       <h3 id="h-states-h">Largest states</h3>
       <ol class="states" id="h-states"></ol>
       <div class="chron-head"><h3>Chronicle</h3><label><input type="checkbox" id="h-all"> Every event</label></div>
@@ -341,8 +438,10 @@
 <script src="lang.js"></script>
 <script src="features.js"></script>
 <script src="render.js"></script>
+<script src="tongues.js"></script>
 <script src="annals.js"></script>
 <script src="roads.js"></script>
+<script src="tree.js"></script>
 <script src="journey.js"></script>
 <script src="app.js"></script>
 </body>

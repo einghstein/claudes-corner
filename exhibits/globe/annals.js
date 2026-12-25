@@ -4,7 +4,7 @@
    not on every cell; cities become territory on the grid only when the map asks for a year. */
 (function () {
   'use strict';
-  const C = window.Corner;
+  const C = window.Corner, TG = window.Tongues;
   const STEP = 10, END = 3000, STEPS = END / STEP;
   const DEG = Math.PI / 180;
   const BORDER = 10;              // two cities this close (in travel cost) are neighbours
@@ -179,55 +179,6 @@
     return { W, H, N, NB, isLand, hab, cost, coast, riv, mass, sites, siteAt, stepLen, angle, place, landOf, riverNear, mount, nMass };
   }
 
-  // ------------------------------------------------------------------ sound changes
-  // A daughter tongue takes its parent's words through a few regular changes, so its names
-  // still look related: the parent's Teshmar might become Tesmor in one and Techmal in another.
-  const SHIFTS = {
-    lenition: [[/([aeiou])p(?=[aeiou])/g, '$1f'], [/([aeiou])t(?=[aeiou])/g, '$1th'], [/([aeiou])k(?=[aeiou])/g, '$1h']],
-    voicing: [[/([aeiou])p(?=[aeiou])/g, '$1b'], [/([aeiou])t(?=[aeiou])/g, '$1d'], [/([aeiou])k(?=[aeiou])/g, '$1g']],
-    palatal: [[/k(?=[ie])/g, 'ch'], [/s(?=[ie])/g, 'sh'], [/t(?=i)/g, 'ch']],
-    apocope: [[/^(\w{3,}?[^aeiouy])[aeiou]$/g, '$1']],
-    'a>o': [[/a(?![iu])/g, 'o']],
-    'o>u': [[/o(?!u)/g, 'u']],
-    'e>i': [[/e(?!i)/g, 'i']],
-    'i>e': [[/i/g, 'e']],
-    'u>o': [[/u/g, 'o']],
-    monoph: [[/ai/g, 'e'], [/au/g, 'o'], [/ou/g, 'u'], [/ei/g, 'i'], [/ae/g, 'e']],
-    hloss: [[/^h(?=[aeiou])/g, ''], [/([aeiou])h([aeiou])/g, '$1$2']],
-    's>h': [[/^s(?=[aeiou])/g, 'h']],
-    'r>l': [[/r/g, 'l']],
-    'l>r': [[/l/g, 'r']],
-    fricloss: [[/th/g, 't'], [/dh/g, 'd'], [/kh/g, 'k']],
-    sibil: [[/sh/g, 's'], [/zh/g, 'z'], [/ch/g, 'k']],
-    nfinal: [[/([aeiou])$/g, '$1n']],
-    afinal: [[/([^aeiouy])$/g, '$1a']],
-    prothesis: [[/^s([ptk])/g, 'es$1']],
-    'k>q': [[/k(?=[aou])/g, 'q']],
-    'w>v': [[/w/g, 'v']],
-  };
-  const CLASH = { lenition: 'voicing', voicing: 'lenition', 'r>l': 'l>r', 'l>r': 'r>l', 'o>u': 'u>o', 'u>o': 'o>u', 'e>i': 'i>e', 'i>e': 'e>i',
-    apocope: 'afinal nfinal', afinal: 'apocope nfinal', nfinal: 'apocope afinal' };
-  function pickShifts(rnd) {
-    const keys = rnd.shuffle(Object.keys(SHIFTS)), out = [];
-    const n = rnd.int(2, 4);
-    for (const k of keys) {
-      if (out.length >= n) break;
-      if (out.some(o => (CLASH[o] || '').split(' ').includes(k))) continue;
-      out.push(k);
-    }
-    return out;
-  }
-  function applyShifts(rules, str) {
-    return str.split(/([ -])/).map((part, i) => {
-      if (i % 2 || !part) return part;
-      let w = part.toLowerCase();
-      for (const r of rules) for (const [re, rep] of SHIFTS[r]) w = w.replace(re, rep);
-      w = w.replace(/(.)\1\1+/g, '$1$1').replace(/^(.)\1/, '$1');
-      if (w.length < 2 || !/[aeiouy]/.test(w)) return part;
-      return cap(w);
-    }).join('');
-  }
-
   // ------------------------------------------------------------------ the simulation
   // first peoples get well-separated colours that stand out from forest and desert alike
   const ROOT_HUES = [18, 208, 334, 46, 266, 0, 186, 292];
@@ -251,6 +202,7 @@
     const citiesOf = p => living.filter(ct => ct.ended == null && ct.polity === p);
 
     // ---- peoples and their tongues
+    const rootOf = TG.rootOf;
     function newCulture(si, parent) {
       const c = { id: cultures.length, parent, home: si, born: year, tech: parent ? parent.tech : 0, techs: new Set(parent ? parent.techs : []), learned: Object.assign({}, parent ? parent.learned : {}),
         rules: null, lang: null, contacts: new Set(parent ? parent.contacts : []), count: parent ? 99 : 0, gods: null, wroteAt: parent ? parent.wroteAt : null };
@@ -261,22 +213,14 @@
         const roots = cultures.filter(o => !o.parent).length;          // peoples before this one
         c.hue = roots < ROOT_HUES.length ? ROOT_HUES[roots] : (roots * 137.508 + 25) % 360;
       } else {
-        // pick sound changes that visibly touch the parent's words, its own name above all
-        const sample = [parent.autonym, parent.title, ...cities.filter(ct => ct.culture === parent).slice(-8).map(ct => ct.name)];
-        for (let t = 0; t < 8; t++) {
-          c.rules = pickShifts(rnd);
-          const changed = sample.filter(w => applyShifts(c.rules, w) !== w).length;
-          if (applyShifts(c.rules, parent.autonym) !== parent.autonym && changed >= sample.length * 0.6) break;
-        }
-        const taken = new Set(cultures.map(o => o.autonym));
-        for (const extra of ['afinal', 'nfinal', 'a>o', 'e>i', 'u>o', 'i>e', 'lenition', 'palatal', 'r>l', 'w>v']) {
-          if (!taken.has(applyShifts(c.rules, parent.autonym))) break;
-          if (!c.rules.includes(extra)) c.rules.push(extra);
-        }
-        c.autonym = applyShifts(c.rules, parent.autonym);
-        c.title = applyShifts(c.rules, parent.title).toLowerCase();
+        // the laws come from dice of their own, so that a new law never reshuffles the wars
+        const heard = cultures.filter(o => o.rules && rootOf(o) === rootOf(parent)).flatMap(o => o.rules), towns = cities.filter(ct => ct.culture === parent).slice(-12).map(ct => ct.name);
+        const taken = new Set(cultures.map(o => o.autonym)), law = TG.choose(C.rng(`tongue:${seed}/${c.id}`), { name: parent.autonym, taken, heard, words: [parent.autonym, ...towns, ...TG.OLD.map(w => TG.inherit(parent, w))] });
+        c.rules = law.laws; c.autonym = law.name;
+        if (!law.own) { c.after = cityAt[si] >= 0 ? cities[cityAt[si]] : null; if (c.after) c.autonym = TG.apply(c.rules, c.after.name); while (taken.has(c.autonym)) c.autonym += 'a'; }     // some names no law can touch
+        c.title = TG.apply(c.rules, parent.title);
         c.hue = (parent.hue + rnd.sign() * rnd.float(12, 26) + 360) % 360;
-        if (parent.gods) c.gods = parent.gods.map(g => ({ name: applyShifts(c.rules, g.name), of: g.of }));
+        if (parent.gods) c.gods = parent.gods.map(g => ({ name: TG.apply(c.rules, g.name), of: g.of }));
       }
       cultures.push(c);
       return c;
@@ -284,9 +228,9 @@
     function cName(c, kind) {
       if (!c.parent) return c.lang.name(kind);
       const p = cName(c.parent, kind);
-      return { name: applyShifts(c.rules, p.name), gloss: p.gloss };
+      return { name: TG.apply(c.rules, p.name), gloss: p.gloss };
     }
-    function cWord(c, a, b) { return c.parent ? applyShifts(c.rules, cWord(c.parent, a, b)) : cap(c.lang.word(a, b)); }
+    function cWord(c, a, b) { return c.parent ? TG.apply(c.rules, cWord(c.parent, a, b)) : cap(c.lang.word(a, b)); }
     function gods(c) {
       if (!c.gods) c.gods = rnd.shuffle(DOMAINS.slice()).slice(0, 3).map(of => ({ name: cWord(c, 2, 2), of }));
       return c.gods;
@@ -711,7 +655,6 @@
         ev('work', p.kind === 'empire' ? 2 : 1, Object.assign({ p }, w));
       }
     }
-    const rootOf = c => (c.parent ? rootOf(c.parent) : c);
     function drift() {
       if (year % 100) return;
       for (const p of polities) {
@@ -774,6 +717,8 @@
     year = END;
 
     const A = { seed, END, STEP, STEPS, G, world, sites, cultures, polities, cities, events, planet: opts.planet || null };
+    TG.settle(A);
+    for (const c of cultures) if (c.ended != null && c.lastTown) { let i = events.length; while (i && events[i - 1].year > c.ended) i--; events.splice(i, 0, { year: c.ended, type: 'hush', imp: 2, tongue: c, city: c.lastTown }); }
     write(A, C.rng('annals-text:' + seed));
     return A;
   }
@@ -946,9 +891,15 @@
           break;
         }
         case 'drift': {
-          const was = e.home ? nameAt(e.home, y)[1] : null, now = was ? applyShifts(e.to.rules, was) : null;
+          const was = e.home ? nameAt(e.home, y)[1] : null, now = was ? TG.apply(e.to.rules, was) : null;
           s = `In ${pol(e.p)}, far from the old home of ${people(e.from)}, their speech has drifted into a tongue of its own: ${e.to.autonym}.`;
           if (was && now !== was) s += ` Where their forebears said ${was}, they say ${now}.`;
+          break;
+        }
+        case 'hush': {
+          const c = e.tongue, now = c.heir && c.heir !== c ? c.heir.autonym : null;
+          s = now ? pick([`In ${city(e.city)}, the last town to speak ${c.autonym}, the children grow up speaking ${now}. A tongue falls silent.`, `The last people who speak ${c.autonym} die in ${city(e.city)}, where everyone else speaks ${now} by now.`])
+            : `With ${city(e.city)} the last town to speak ${c.autonym} is gone, and the tongue with it.`;
           break;
         }
         case 'abandon': s = `${city(e.city)} is abandoned.`; break;
@@ -1124,6 +1075,26 @@
     return (A._warp = { w, u: U, v: V, k0: K0, coast: Int32Array.from(coast), ring: Uint8Array.from(ring), ringAt });
   }
 
+  // the separate pieces of land that each owner holds, the largest first, with a spot to write on
+  function pieces(A, owner) {
+    const { N, NB, W } = A.G, { X, Y, Z, AREA, LAT } = A.world, seen = new Uint8Array(N), stack = new Int32Array(N), out = [];
+    for (let k0 = 0; k0 < N; k0++) {
+      const id = owner[k0];
+      if (id < 0 || seen[k0]) continue;
+      const cells = [];
+      let sp = 0, x = 0, y = 0, z = 0, area = 0, best = k0, bd = -2;
+      stack[sp++] = k0; seen[k0] = 1;
+      while (sp) {
+        const k = stack[--sp], a = AREA[(k / W) | 0];
+        cells.push(k); x += X[k] * a; y += Y[k] * a; z += Z[k] * a; area += a;
+        for (let d = 0; d < 8; d++) { const n = NB[k * 8 + d]; if (!seen[n] && owner[n] === id) { seen[n] = 1; stack[sp++] = n; } }
+      }
+      for (const k of cells) { const d = X[k] * x + Y[k] * y + Z[k] * z; if (d > bd) { bd = d; best = k; } }
+      out.push({ id, cells: cells.length, area, lat: LAT[(best / W) | 0] / DEG, lon: ((best % W) + 0.5) / W * 360 - 180 });
+    }
+    return out.sort((a, b) => b.area - a.area);
+  }
+
   // where each state's land lies, and how much of it: for placing its name on the map
   function centres(A, terr) {
     const { X, Y, Z, W, AREA } = A.world, own = terr.owner, acc = new Map();
@@ -1151,11 +1122,5 @@
     return out;
   }
 
-  // a people's own word for a plain thing. A daughter tongue has its mother's word, worn down.
-  function wordFor(c, thing) {
-    const w = c.parent ? applyShifts(c.rules, wordFor(c.parent, thing)) : c.lang.lex[thing] || (c.lang.lex[thing] = c.lang.word(1, 2));
-    return w.toLowerCase();
-  }
-
-  window.Annals = { simulate, at, territory, paint, centres, warpGrid, wordFor, colorOf: defaultColor, hslRgb, applyShifts, knows, kindAt, nameAt, cultureAt, ownerAt, capitalAt, rulerAt, STEP, END };
+  window.Annals = { simulate, at, territory, paint, centres, pieces, warpGrid, colorOf: defaultColor, hslRgb, knows, kindAt, nameAt, cultureAt, ownerAt, capitalAt, rulerAt, STEP, END };
 })();

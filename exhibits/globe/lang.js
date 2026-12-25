@@ -61,18 +61,19 @@
     const joiner = rnd.pick(['', '', '', '', '', '-', ' ']);
     const genitive = rnd() < 0.35 ? rnd.pick(vows) + (rnd() < 0.5 ? rnd.pick(finals) : '') : '';
     const used = new Set();
+    let dice = rnd;
 
     function syllable() {
-      const s = rnd.pick(shape);
+      const s = dice.pick(shape);
       let out = '';
       for (let i = 0; i < s.length; i++) {
         const ch = s[i];
-        if (ch === 'V') out += rnd.pick(vows);
+        if (ch === 'V') out += dice.pick(vows);
         else if (ch === 'C') {
-          if (i > 0 && s[i - 1] === 'C' && liquids.length) out += rnd.pick(liquids);
-          else if (s[i + 1] === 'C' && stops.length) out += rnd.pick(stops);
-          else if (i === s.length - 1) out += rnd.pick(finals);
-          else out += rnd.pick(cons);
+          if (i > 0 && s[i - 1] === 'C' && liquids.length) out += dice.pick(liquids);
+          else if (s[i + 1] === 'C' && stops.length) out += dice.pick(stops);
+          else if (i === s.length - 1) out += dice.pick(finals);
+          else out += dice.pick(cons);
         }
       }
       return out;
@@ -82,7 +83,7 @@
     }
     function word(min, max) {
       for (let t = 0; t < 30; t++) {
-        const n = rnd.int(min == null ? minSyl : min, max == null ? maxSyl : max);
+        const n = dice.int(min == null ? minSyl : min, max == null ? maxSyl : max);
         let w = '';
         for (let i = 0; i < n; i++) w += syllable();
         w = tidy(w);
@@ -96,6 +97,15 @@
     // a small lexicon: short roots for each concept
     const lex = {};
     const root = concept => lex[concept] || (lex[concept] = word(1, rnd() < 0.75 ? 1 : 2));
+
+    // a word for a plain thing, thrown with dice of its own so that asking for it disturbs nothing else
+    function coin(concept) {
+      if (lex[concept]) return lex[concept];
+      dice = C.rng('word:' + seed + '/' + concept);
+      lex[concept] = word(dice() < 0.35 ? 1 : 2, 2);
+      dice = rnd;
+      return lex[concept];
+    }
 
     const names = new Set();
     // name(kind) -> { name, gloss }
@@ -128,7 +138,7 @@
     return {
       autonym: cap(self),
       sounds: { consonants: cons, vowels: vows, shape },
-      word, name, lex,
+      word, name, lex, coin,
     };
   }
 

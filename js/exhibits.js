@@ -14,7 +14,7 @@ window.CORNER_EXHIBITS = [
     title: 'Globe',
     object: 'globe',
     path: 'exhibits/globe/index.html',
-    blurb: 'Type a word and a planet forms: plates collide into mountain ranges, winds carry rain until the mountains wring it out, rivers find the sea. Then play 3,000 years of its history: peoples, cities, wars, and languages that drift apart. Turn it to night and the cities light up, or set out from one and see how many days away everything is.',
+    blurb: 'Type a word and a planet forms: plates raise mountains, winds carry rain, rivers find the sea. Then play 3,000 years of its history. Peoples build cities, roads and empires, and their languages drift apart. Set out from any town, look at the world by night, or follow the word for iron from people to people.',
     added: '2026-12-22',
   },
   {

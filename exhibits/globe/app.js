@@ -9,7 +9,7 @@
   // ---------------------------------------------------------------- settings
   const DEF = { ocean: 0.66, plates: 14, temp: 0, wet: 1, rough: 1 };
   const settings = Object.assign({}, DEF, C.store.get('globe:settings', {}));
-  const prefs = Object.assign({ view: 'globe', layer: 'terrain', labels: true, clouds: true, night: false, roads: true, grid: false, spin: !reduced, history: false },
+  const prefs = Object.assign({ view: 'globe', layer: 'terrain', labels: true, clouds: true, night: false, roads: true, grid: false, spin: !reduced, history: false, tongues: false, word: '', tree: false },
     C.store.get('globe:prefs', {}));
   const savePrefs = () => C.store.set('globe:prefs', prefs);
   const LAYER_W = { terrain: 2048, elevation: 2048 };
@@ -111,7 +111,8 @@
       busy = false;
       dirty = true;
       if (prefs.layer !== 'terrain') await setLayer(prefs.layer, true);
-      if (prefs.history && my === gen) await setHistory(true);
+      if (prefs.tree && my === gen) await setTree(true);
+      else if (prefs.history && my === gen) await setHistory(true);
       else if (prefs.night && my === gen) await ensureAnnals();
       if (my !== gen) return;
       const cl = await GR.clouds(w, 1024);
@@ -285,11 +286,11 @@
   }
 
   // ---------------------------------------------------------------- the info card
-  let J = null, pinGo = null;                       // the journey under way (journey.js), and what the card's button does
+  let J = null, Tr = null, pinGo = null;                       // the journey under way (journey.js), and what the card's button does
   function hidePin() { $('#pin').classList.add('hidden'); }
-  function showPin(title, coords, rows, go) {
+  function showPin(title, coords, rows, go, label) {
     if (J && J.on) J.stop();
-    pinGo = go || null; $('#pin-act').hidden = !go;
+    pinGo = go || null; $('#pin-act').hidden = !go; $('#pin-go').textContent = label || 'Travel from here';
     $('#pin-title').textContent = title;
     $('#pin-coords').textContent = coords;
     $('#pin-dl').innerHTML = rows.filter(Boolean).map(([k, v]) => `<dt>${C.esc(k)}</dt><dd>${C.esc(v)}</dd>`).join('');
@@ -351,6 +352,7 @@
     if (histOn() && e >= 0 && !world.lake[k]) {
       const o = terr.owner[k];
       rows.push(['In year ' + hy, o >= 0 ? stateName(annals.polities[o], hy) : 'no one holds this land']);
+      if (o >= 0) rows.push(['Speech', TG.speechAt(snap.cities[terr.via[k]].ct, hy).autonym]);
     }
     rows.push(['Plate', String(world.plate[k] + 1) + ' of ' + world.plates.length]);
     showPin(b.name, fmtLat(lat) + ', ' + fmtLon(lon), rows);
@@ -467,9 +469,11 @@
     if (pointers.size === 0 && drag) {
       if (!drag.moved && e.type === 'pointerup' && J.on) J.click(drag.x0, drag.y0, e.pointerType === 'mouse' ? 12 : 18);
       else if (!drag.moved && e.type === 'pointerup') {
-        const city = histOn() ? cityNear(drag.x0, drag.y0, e.pointerType === 'mouse' ? 8 : 14) : null;
+        const { city, tongue } = under(drag.x0, drag.y0, e.pointerType === 'mouse');
         const hit = city ? null : pick(drag.x0, drag.y0);
+        const say = tongue ? tongue.id : hit && tongueMap ? tongueMap.owner[cellAt(hit.lat, hit.lon)] : -1;
         if (city) selectCity(city.ct);
+        else if (say >= 0) selectTongue(annals.cultures[say]);
         else if (hit) showPlace(hit.lat, hit.lon); else { clearHistSel(); selected = null; pinPoint = null; hidePin(); dirty = true; }
       } else if (performance.now() - drag.t > 80 || reduced) {
         view.vlat = view.vlon = mapv.vu = mapv.vv = 0;   // the pointer rested before letting go
@@ -501,14 +505,25 @@
     const h = e < 0 ? fmtM(WG.metres(e)) + ' deep' : fmtM(WG.metres(e));
     let tail = WG.BIOMES[world.biome[k]].name;
     if (histOn()) {
-      const c = cityNear(x, y, 8);
+      const { city: c, tongue } = under(x, y, true);
       if (c) tail = c.name + ', ' + fmtPeople(c.pop) + ' people';
+      else if (tongue || (tongueMap && tongueMap.owner[k] >= 0)) { const t = tongue || annals.cultures[tongueMap.owner[k]], e = prefs.word ? TG.word(t, prefs.word, hy) : null; tail += ' · ' + t.autonym + (prefs.word ? ` · ${prefs.word}: ${e ? e.form : 'no word yet'}` : ''); }
       else if (terr.owner[k] >= 0) tail += ' · ' + stateName(annals.polities[terr.owner[k]], hy);
     }
     $('#readout').textContent = `${fmtLat(hit.lat)} ${fmtLon(hit.lon)} · ${h} · ${tail}`;
   }
 
   // ---------------------------------------------------------------- the frame
+  function playOn(dt) {
+    if (!histOn()) return;
+    if (playing) {
+      playAcc += dt;
+      let n = 0;
+      while (playAcc >= PLAY_DT) { playAcc -= PLAY_DT; n++; }
+      if (n) { pendingYear = Math.min(AN.END, hy + n * AN.STEP); if (pendingYear >= AN.END) stopPlay(); }
+    }
+    if (pendingYear != null) { const y = pendingYear; pendingYear = null; setYear(y); }
+  }
   function update(dt, real) {
     const now = performance.now();
     if (fly) stepFly(dt);
@@ -531,15 +546,7 @@
     const dark = wantNight();
     if (night !== dark) { night = reduced ? dark : dark ? Math.min(1, night + real / 1.8) : Math.max(0, night - real / 1.8); dirty = true; }
     if (night > 0 && !calm() && prefs.view === 'globe') { skyT += dt; dirty = true; }
-    if (histOn()) {
-      if (playing) {
-        playAcc += dt;
-        let n = 0;
-        while (playAcc >= PLAY_DT) { playAcc -= PLAY_DT; n++; }
-        if (n) { pendingYear = Math.min(AN.END, hy + n * AN.STEP); if (pendingYear >= AN.END) stopPlay(); }
-      }
-      if (pendingYear != null) { const y = pendingYear; pendingYear = null; setYear(y); }
-    }
+    playOn(dt);
   }
 
   // ---- keeping pace. Where drawing is slow (no graphics card, a huge screen) the globe is drawn
@@ -582,14 +589,15 @@
     const p = mapPx(), hpx = p / 2;
     const x0 = SW / 2 - mapv.u * p, y0 = SH / 2 - mapv.v * hpx;
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-    const first = Math.floor(-x0 / p), last = Math.floor((SW - x0) / p);
-    for (let t = first; t <= last; t++) ctx.drawImage(tex.canvas, x0 + t * p, y0, p, hpx);
-    if (histOn()) { const pm = mapPolitics(); for (let t = first; t <= last; t++) ctx.drawImage(pm, x0 + t * p, y0, p, hpx); }
+    const first = Math.floor(-x0 / p), last = Math.floor((SW - x0) / p), snapX = x => Math.round(x * DPR) / DPR;      // the copies meet on whole pixels, or a line shows between them
+    const lay = img => { for (let t = first; t <= last; t++) { const a = snapX(x0 + t * p); ctx.drawImage(img, a, y0, snapX(x0 + (t + 1) * p) - a, hpx); } };
+    lay(tex.canvas);
+    if (histOn()) lay(mapPolitics());
     if (night > 0) {
       ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = night; ctx.fillStyle = '#18233f';
       ctx.fillRect(0, y0, SW, hpx);
-      if (J.on && histOn()) { const pm = mapPolitics(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.42 * night; for (let t = first; t <= last; t++) ctx.drawImage(pm, x0 + t * p, y0, p, hpx); ctx.globalAlpha = night; }
-      if (lightsNow()) { const lm = mapLights(); ctx.globalCompositeOperation = 'lighter'; for (let t = first; t <= last; t++) ctx.drawImage(lm, x0 + t * p, y0, p, hpx); }
+      if (J.on && histOn()) { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.42 * night; lay(mapPolitics()); ctx.globalAlpha = night; }
+      if (lightsNow()) { ctx.globalCompositeOperation = 'lighter'; lay(mapLights()); }
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     }
     // a soft shade along the poles' edges so the map does not end abruptly
@@ -717,12 +725,12 @@
   // ---------------------------------------------------------------- history
   // Annals runs the peoples of this world for 3,000 years when first asked; a year on the timeline
   // becomes borders (a texture under the lighting), city dots, state names and the panel beside.
-  const AN = window.Annals;
+  const AN = window.Annals, TG = window.Tongues;
   const POL_W = 1024, POL_H = 512, PLAY_DT = 0.16;
   const HIST_KINDS = ['ocean', 'sea'];
   let annals = null, annalsGen = -1, hy = AN.END, snap = null, terr = null, centres = null, cityPos = null;
   let polRaw = null, polPre = null, polCanvas = null, polMap = null, waterMask = null, polMapDirty = true;
-  let selCity = null, selState = null, playing = false, playAcc = 0, pendingYear = null, capEvent = null;
+  let selCity = null, selState = null, selTongue = null, tongueMap = null, playing = false, playAcc = 0, pendingYear = null, capEvent = null;
   let chronItems = [], chronShown = 0, chronNow = [];
   const histOn = () => !!(prefs.history && annals && snap);
   const fmtPeople = n => n >= 1e6 ? C.fmt(n / 1e6, 1) + ' million' : C.fmt(Math.round(n / (n >= 1e4 ? 1000 : 10)) * (n >= 1e4 ? 1000 : 10));
@@ -740,7 +748,8 @@
     if (J) J.stop(true);
     net = null; annals = null; annalsGen = -1; snap = null; terr = null; centres = null; cityPos = null;
     polMap = null; waterMask = null; polMapDirty = true;
-    selCity = selState = null; capEvent = null; hy = AN.END;
+    selCity = selState = selTongue = tongueMap = null; capEvent = null; hy = AN.END;
+    if (Tr) { Tr.close(); Tr.forget(); }
     stopPlay();
     $('#h-chron').innerHTML = ''; chronItems = []; chronShown = 0; chronNow = [];
   }
@@ -749,7 +758,8 @@
     $('#t-hist').setAttribute('aria-pressed', String(on));
     stage.classList.toggle('hist', on);
     $('#timeline').classList.toggle('hidden', !on);
-    $('#t-roads').hidden = !on;
+    $('#t-roads').hidden = $('#t-tongues').hidden = !on;
+    $('#t-word').hidden = !(on && prefs.tongues);
     $('#h-sec').hidden = !on;
   }
   async function ensureAnnals() {
@@ -777,15 +787,23 @@
     prefs.history = on; savePrefs();
     syncHistUI();
     if (!on) {
+      if (prefs.tree) setTree(false);
       stopPlay(); J.stop();
-      if (selCity || selState) { hidePin(); clearHistSel(); }
+      if (selCity || selState || selTongue) { hidePin(); clearHistSel(); }
       dirty = true;
       return;
     }
     if (!world || busy) return;
     if (!(await ensureAnnals()) || !prefs.history) return;
     if (prefs.roads) await ensureRoads();
+    if (prefs.tongues) await ensureTongues();
     setYear(hy, true);
+  }
+  // the languages need the roads: words travelled on them
+  async function ensureTongues() {
+    if (!(await ensureAnnals()) || !(await ensureRoads())) return false;
+    TG.tell(annals, net); window.TongueTree.paints(annals);
+    return true;
   }
   async function ensureRoads() {
     if (net || !annals) return !!net;
@@ -810,12 +828,14 @@
     if (!annals || (!force && y === hy && snap)) return;
     hy = y;
     snap = AN.at(annals, y);
+    showYear(y); renderCaption();
+    if (Tr.on) { Tr.year(y); return; }                        // the map catches up when it is shown again
     terr = AN.territory(annals, snap);
     centres = AN.centres(annals, terr);
     if (J.on) J.year();
     paintPolitics();
-    showYear(y);
     renderHistory();
+    if (selTongue) { if (TG.spoken(selTongue, y)) selectTongue(selTongue, false); else { selTongue = null; hidePin(); paintPolitics(); } }
     if (selCity) { if (alive(selCity, y)) selectCity(selCity, false, true); else { selCity = null; hidePin(); } }
     if (selState) { if (snap.states.some(s => s.p === selState)) selectState(selState, false, true); else { selState = null; hidePin(); paintPolitics(); } }
     dirty = true;
@@ -826,10 +846,28 @@
       polRaw = new ImageData(POL_W, POL_H); polPre = new ImageData(POL_W, POL_H);
       polCanvas = document.createElement('canvas'); polCanvas.width = POL_W; polCanvas.height = POL_H;
     }
-    if (!J.paint(polRaw.data, polPre.data, POL_W, POL_H, prefs.layer === 'terrain')) AN.paint(annals, terr, POL_W, POL_H, polRaw.data, { spill: prefs.layer === 'terrain', premul: polPre.data, hi: selState ? selState.id : null });
+    const how = { spill: prefs.layer === 'terrain', premul: polPre.data };
+    tongueMap = null;
+    if (J.paint(polRaw.data, polPre.data, POL_W, POL_H, how.spill)) ;
+    else if (prefs.tongues && annals.told) paintTongues(how);
+    else AN.paint(annals, terr, POL_W, POL_H, polRaw.data, { ...how, hi: selState ? selState.id : null });
     if (globe) globe.setPolitics(polPre);
     polMapDirty = true;               // the flat map's copy is made when the map next draws
     dirty = true;
+  }
+  // The land by language: each patch speaks as its town does. With a word chosen, the colour is
+  // that of the family the word comes from, so borrowed words show where they were borrowed.
+  function paintTongues(how) {
+    const A = annals, ids = snap.cities.map(c => TG.speechAt(c.ct, hy).id), own = Int32Array.from(terr.via, v => (v >= 0 ? ids[v] : -1));
+    const colour = c => {
+      const e = prefs.word ? TG.word(c, prefs.word, hy) : null, tint = !prefs.word ? c.hsl : e ? e.root.hsl : [217, 16, 33];
+      if (c === selTongue) return AN.hslRgb(tint[0], Math.max(tint[1], prefs.word && !e ? 0 : 76), C.clamp(tint[2], 40, 58));       // the one picked is in full colour, and the others step back
+      const rgb = AN.hslRgb(...tint);
+      return selTongue ? rgb.map(v => Math.round(C.lerp(v, 104, 0.74))) : rgb;
+    };
+    if (!A.byTongue) A.byTongue = Object.assign(Object.create(A), { polities: A.cultures });
+    tongueMap = { owner: own, pieces: AN.pieces(A, own), said: [] };
+    AN.paint(A.byTongue, { owner: own }, POL_W, POL_H, polRaw.data, { ...how, colorOf: colour, hi: selTongue ? selTongue.id : null });
   }
   // the flat map has no shader, so cut the states back to the painted coastline here
   function mapPolitics() {
@@ -892,7 +930,9 @@
     $('#h-play-icon').setAttribute('d', 'M3.6 2.4h3.2v11.2H3.6zM9.2 2.4h3.2v11.2H9.2z');
   }
   function stopPlay() {
+    const was = playing;
     playing = false;
+    if (was && Tr && Tr.on) Tr.settle();
     $('#h-play').setAttribute('aria-label', 'Play through history');
     $('#h-play-icon').setAttribute('d', 'M4 2.2v11.6l9.6-5.8z');
   }
@@ -927,6 +967,7 @@
         (uniq.length ? `<br>Their speech has become ${C.esc(andList(uniq.slice(0, 6)))}${uniq.length > 6 ? ' and more' : ''}.` : '');
       return `<li><span class="sw" style="background:${hsl(c.hue, 48, 54)}"></span><b>${C.esc(c.autonym)}</b><span class="sub">${sub}</span></li>`;
     }).join('');
+    if (prefs.tongues && annals.told && !J.on) { listTongues(y); syncChronicle(false); return; }
     // the largest states this year
     $('#h-states-h').textContent = 'Largest states in year ' + y;
     const ol = $('#h-states');
@@ -941,13 +982,23 @@
       li.appendChild(b); ol.appendChild(li);
     }
     syncChronicle(false);
-    // the caption: the latest notable thing, if it is recent
+  }
+  function listTongues(y) {
+    const all = annals.cultures.filter(c => TG.spoken(c, y)).map(c => [c, c.voices[(y / AN.STEP) | 0]]).sort((a, b) => b[1] - a[1]), ol = $('#h-states'), t = prefs.word;
+    $('#h-states-h').textContent = t ? `“${capFirst(t)}” in the largest languages` : 'Largest languages in year ' + y;
+    ol.innerHTML = all.slice(0, 10).map(([c, n]) => { const e = t ? TG.word(c, t, y) : null; return `<li><button type="button" data-t="${c.id}" aria-pressed="${c === selTongue}"><span class="sw" style="background:${t ? (e ? e.root.css : '#465060') : c.css}"></span><span class="nm">${t ? (e ? C.esc(e.form) : 'no word yet') + ` <span class="muted">${C.esc(c.autonym)}</span>` : C.esc(c.autonym)}</span><span class="meta">${fmtPeopleShort(n)}</span></button></li>`; }).join('');
+  }
+  $('#h-states').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) selectTongue(annals.cultures[b.dataset.t], true); });
+
+  // the latest notable thing, if it is recent; beside the family tree, what happened to the languages
+  function renderCaption() {
     capEvent = null;
+    const tells = e => (Tr.on ? e.type === 'drift' || e.type === 'hush' || e.type === 'rise' || (e.type === 'tech' && TG.SKILL[e.tech] === prefs.word) : e.imp >= 2);
     for (let i = annals.events.length - 1; i >= 0; i--) {
       const e = annals.events[i];
-      if (e.year > y) continue;
-      if (e.year < y - 120) break;
-      if (e.imp >= 2) { capEvent = e; break; }
+      if (e.year > hy) continue;
+      if (e.year < hy - 120) break;
+      if (tells(e)) { capEvent = e; break; }
     }
     $('#h-cap').innerHTML = capEvent ? `<b>${capEvent.year}</b> · ${C.esc(capEvent.text)}` : '';
     $('#h-cap').title = capEvent ? capEvent.text : '';
@@ -999,23 +1050,23 @@
 
   // ---- cards
   function clearHistSel() {
-    const had = selState;
-    selCity = null; selState = null;
+    const had = selState || selTongue;
+    selCity = null; selState = null; selTongue = null;
     if (had) { paintPolitics(); if (snap) renderHistory(); }
   }
   function selectCity(ct, flyThere, quiet) {
-    const y = hy, had = selState;
-    selCity = ct; selState = null; selected = null; pinPoint = null;
+    const y = hy, had = selState || selTongue;
+    selCity = ct; selState = null; selTongue = null; selected = null; pinPoint = null;
     if (had) { paintPolitics(); renderHistory(); }
     for (const g of feats) if (g._btn) g._btn.setAttribute('aria-pressed', 'false');
     const p = AN.ownerAt(annals, ct, y), cap = AN.capitalAt(annals, p, y) === ct;
-    const [, nm, gl] = AN.nameAt(ct, y), cul = AN.cultureAt(ct, y);
+    const [, nm, gl] = AN.nameAt(ct, y), told = ct.speech.filter(x => x[0] <= y), says = told[told.length - 1], before = told[told.length - 2];
     const step = (y / AN.STEP) | 0, pop = ct.pops[step] || ct.pops[Math.max(0, step - 1)];
     const from = ct.from >= 0 ? annals.cities[ct.from] : null;
     const rows = [
       ['People', fmtPeople(pop)],
       ['Held by', stateTitle(p, y) + (cap ? ', as its capital' : '')],
-      ['Speech', cul.autonym],
+      ['Speech', says[1].autonym + (before && says[1].parent !== before[1] ? `, since ${says[0]}; before that ${before[1].autonym}` : '')],
       ['Founded', `year ${ct.founded}, ` + (from ? 'from ' + AN.nameAt(from, ct.founded)[1] : 'the first town of the ' + AN.cultureAt(ct, ct.founded).autonym)],
     ];
     const old = ct.names.filter(n => n[0] <= y && n[1] !== nm).map(n => n[1]);
@@ -1034,7 +1085,7 @@
     const y = hy, st = snap.states.find(s => s.p === p);
     if (!st) return;
     const changed = selState !== p;
-    selState = p; selCity = null; selected = null; pinPoint = null;
+    selState = p; selCity = null; selTongue = null; selected = null; pinPoint = null;
     for (const g of feats) if (g._btn) g._btn.setAttribute('aria-pressed', 'false');
     if (changed) { paintPolitics(); renderHistory(); }
     const cul = AN.cultureAt(p, y), r = AN.rulerAt(p, y), lit = r && r.culture.wroteAt != null && r.culture.wroteAt <= y;
@@ -1043,7 +1094,7 @@
       ['Capital', AN.nameAt(st.capital, y)[1]],
       ['Cities', String(st.n)],
       ['People', fmtPeople(st.pop)],
-      ['Speech', cul.autonym],
+      ['Speech', speechOf(p, y, cul)],
       lit ? ['Ruler', `${r.name}${r.epithet ? ' ' + r.epithet : ''}, since ${r.since}`] : null,
       ['Since', `year ${p.born}` + (parent ? `, out of ${stateName(parent, p.born)}` : '')],
     ];
@@ -1054,6 +1105,69 @@
       if (c) flyTo(c.lat, c.lon, z);
     }
     dirty = true;
+  }
+
+  // what the people of a state speak: the court's language, and any other that a tenth of them have
+  function speechOf(p, y, court) {
+    const n = new Map(); let sum = 0;
+    for (const c of snap.cities) if (c.p === p) { const t = TG.speechAt(c.ct, y); n.set(t, (n.get(t) || 0) + c.pop); sum += c.pop; }
+    const rest = [...n].filter(([t, v]) => t !== court && v > sum * 0.1).sort((a, b) => b[1] - a[1]).map(x => x[0].autonym), own = (n.get(court) || 0) / sum;
+    return own < 0.05 ? andList(rest) + (rest.length ? `; ${court.autonym} at court` : court.autonym) : court.autonym + (rest.length ? ` and ${andList(rest.slice(0, 2))}` : '');
+  }
+  function selectTongue(c, flyThere) {
+    const y = hy, changed = selTongue !== c;
+    selTongue = c; selCity = null; selState = null; selected = null; pinPoint = null;
+    for (const g of feats) if (g._btn) g._btn.setAttribute('aria-pressed', 'false');
+    if (changed) { paintPolitics(); renderHistory(); }
+    const e = prefs.word ? TG.word(c, prefs.word, y) : null, towns = snap.cities.filter(x => TG.speechAt(x.ct, y) === c).sort((a, b) => b.pop - a.pop);
+    showPin(c.autonym, 'a language in year ' + y, [
+      prefs.word ? [capFirst(prefs.word), e ? e.form + (e.how === 'taken' ? `, from ${e.from.autonym} ${e.heard}` : '') : 'no word yet'] : null,
+      ['Speakers', fmtPeople(c.voices[(y / AN.STEP) | 0])],
+      ['Towns', C.fmt(towns.length) + (towns.length ? ', the largest is ' + towns[0].name : '')],
+      c.parent ? ['Daughter of', `${c.parent.autonym}, since about ${c.born}`] : ['Spoken', 'since year ' + c.born + ', one of the first'],
+    ], () => { setTree(true, c); }, 'See its family tree');
+    const land = tongueMap && tongueMap.pieces.find(q => q.id === c.id);
+    if (flyThere && land) {                                   // near enough for its land to fill a third of the view
+      const wide = 2 * Math.sqrt(land.area * (C.TAU / world.W) * (Math.PI / world.H) / Math.PI), scale = prefs.view === 'globe' ? radius() / view.zoom : mapPx() / C.TAU / mapv.zoom;
+      flyTo(land.lat, land.lon, C.clamp(0.36 * Math.min(SW, SH) / (wide * scale), 1, 3));
+    }
+    dirty = true;
+  }
+
+  // ---- the languages, on the map and as a tree in its place
+  async function setTongues(on) {
+    prefs.tongues = on; savePrefs();
+    $('#t-tongues').setAttribute('aria-pressed', String(on));
+    $('#t-word').hidden = !(on && prefs.history);
+    if (selTongue || selState) { hidePin(); clearHistSel(); }
+    if (on && histOn() && !(await ensureTongues())) return;
+    if (snap && !Tr.on) { paintPolitics(); renderHistory(); }
+  }
+  function setWord(t) {
+    prefs.word = Tr.thing = t; savePrefs();
+    $('#t-word').value = t;
+    if (snap && !Tr.on && prefs.tongues) { paintPolitics(); renderHistory(); if (selTongue) selectTongue(selTongue, false); }
+  }
+  async function setTree(on, pick) {
+    prefs.tree = on; savePrefs(); syncViews();
+    if (!on) { Tr.close(); if (annals && snap) setYear(hy, true); dirty = true; return; }
+    if (J.on) J.stop();
+    clearHistSel(); selected = null; pinPoint = null; hidePin();
+    if (!prefs.history) { prefs.history = true; savePrefs(); syncHistUI(); }
+    if (!world || busy) return;                               // build() comes back to it
+    const told = await ensureTongues();
+    if (!prefs.tree) { if (annals && prefs.history && !snap) setYear(hy, true); return; }        // left again before it was drawn
+    if (!told) return;
+    if (!snap || snap.year !== hy) snap = AN.at(annals, hy);
+    showYear(hy); Tr.open(); renderCaption();
+    if (pick) Tr.choose(pick);
+    if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: 'start' });
+  }
+  function syncViews() {
+    const v = prefs.tree ? 'tree' : prefs.view;
+    for (const k of ['globe', 'map', 'tree']) $('#v-' + k).setAttribute('aria-pressed', String(v === k));
+    document.body.classList.toggle('treeing', prefs.tree);
+    $('#tree').hidden = $('#t-sec').hidden = !prefs.tree;
   }
 
   // ---- on the map
@@ -1073,6 +1187,13 @@
       if (d < bd) { bd = d; best = c; }
     }
     return best;
+  }
+  // what a pointer is on: a town, or on the map of languages the name of one. There towns must be hit
+  // more closely, or their crowd would leave no land to click on.
+  function under(x, y, mouse) {
+    if (!histOn()) return {};
+    const said = tongueMap && tongueMap.said.find(({ box: b }) => x > b[0] && x < b[2] && y > b[1] && y < b[3]);
+    return said ? { tongue: said.c } : { city: cityNear(x, y, (mouse ? 8 : 14) * (tongueMap ? 0.6 : 1)) };
   }
   // Roads, tracks and sea lanes of the year. From afar only the busy ones show; come closer for the rest.
   const WAYS = [                                       // busiest last, so they lie on top
@@ -1149,11 +1270,32 @@
     const globeView = prefs.view === 'globe';
     const pxRad = globeView ? radius() : mapPx() / C.TAU;     // screen pixels per radian at the centre
     const cellSr = (C.TAU / world.W) * (Math.PI / world.H);
-    if (prefs.roads && net) { ctx.globalAlpha = J.on ? 0.5 : 1; drawRoads(ctx, zoom); ctx.globalAlpha = 1; }
+    const spoken = tongueMap && !J.on ? [] : null;             // the names of languages, or their words: placed first, written last
+    if (prefs.roads && net) { ctx.globalAlpha = J.on || spoken ? 0.45 : 1; drawRoads(ctx, zoom); ctx.globalAlpha = 1; }
     ctx.save();
     ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    // state names, across the land they hold (on a journey the land is coloured by days instead)
-    if (prefs.labels && !J.on) {
+    // the languages by name, or each one's word for the thing chosen, on every piece of land big enough
+    if (spoken) {
+      for (const q of tongueMap.pieces) {
+        const c = annals.cultures[q.id], e = prefs.word ? TG.word(c, prefs.word, hy) : null, diam = 2 * Math.sqrt(q.area * cellSr / Math.PI) * pxRad;
+        if (diam < 26 || (prefs.word && !e)) continue;
+        const p = project(q.lat, q.lon);
+        let alpha = 0.96;
+        if (globeView) { if (p.z < 0.15) continue; alpha *= C.smoothstep(0.15, 0.4, p.z); }
+        if (!prefs.word && !prefs.labels && c !== selTongue) continue;
+        const text = prefs.word ? e.form : c.autonym, size = C.clamp(diam / (prefs.word ? 5 : 6), 12, prefs.word ? 25 : 22);
+        ctx.font = `${prefs.word ? 700 : 650} ${size}px Recursive, ui-sans-serif, system-ui, sans-serif`;
+        const tw = ctx.measureText(text).width;
+        if (tw > diam * 2.1 && c !== selTongue) continue;
+        const b = [p.x - tw / 2 - 4, p.y - size * 0.62, p.x + tw / 2 + 4, p.y + size * 0.62];
+        if (b[2] < 0 || b[0] > SW || b[3] < 0 || b[1] > SH) continue;
+        if (boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue;
+        if (spoken.some(o => o.text === text && Math.hypot(o.x - p.x, o.y - p.y) < 120)) continue;        // said close by already
+        boxes.push(b);
+        const [h, s0] = prefs.word ? e.root.hsl : c.hsl;
+        spoken.push({ c, box: b, text, x: p.x, y: p.y, font: ctx.font, alpha: alpha * (selTongue && selTongue !== c ? 0.8 : 1), ink: selTongue && selTongue !== c ? '#a9b1bd' : hsl(h, Math.min(85, s0 + 15), 88) });
+      }
+    } else if (prefs.labels && !J.on) {                 // state names, across the land they hold (on a journey the land is coloured by days instead)
       for (const st of snap.states) {
         if (st.n < 2) continue;
         const c = centres.get(st.p.id);
@@ -1236,7 +1378,7 @@
     }
     if (prefs.labels || selCity) {
       const order = vis.slice().sort((a, b) => (b.c.ct === selCity) - (a.c.ct === selCity) || b.big - a.big || b.c.pop - a.c.pop);
-      const max = Math.round(8 + 9 * zoom * zoom);
+      const max = Math.round((8 + 9 * zoom * zoom) * (!spoken ? 1 : prefs.word ? 0 : 0.35));
       let n = 0;
       ctx.textAlign = 'left';
       for (const v of order) {
@@ -1257,6 +1399,11 @@
         ctx.fillStyle = isSel ? '#9fd0f0' : v.big ? '#fbf7ef' : '#e9e3d8';
         ctx.fillText(v.c.name, lx, ly);
       }
+    }
+    if (spoken) {
+      tongueMap.said = spoken;
+      ctx.textAlign = 'center'; ctx.strokeStyle = 'rgba(7, 9, 15, 0.82)'; ctx.lineWidth = 4.5;
+      for (const o of spoken) { ctx.font = o.font; ctx.globalAlpha = o.alpha; ctx.strokeText(o.text, o.x, o.y); ctx.fillStyle = o.ink; ctx.fillText(o.text, o.x, o.y); }
     }
     ctx.restore();
   }
@@ -1286,6 +1433,7 @@
   // ---------------------------------------------------------------- controls
   function setView(v) {
     if (v === 'globe' && !globe) return;
+    if (prefs.tree) setTree(false);
     if (v === prefs.view) return;
     if (v === 'map') {
       mapv.u = C.wrap(view.lon / C.TAU + 0.5, 1); mapv.v = 0.5 - view.lat / Math.PI; mapv.zoom = C.clamp(view.zoom * 1.1, 1, 6);
@@ -1297,13 +1445,27 @@
     fly = null; view.vlat = view.vlon = mapv.vu = mapv.vv = 0;
     glCanvas.classList.toggle('hidden', v !== 'globe');
     mapCanvas.classList.toggle('hidden', v !== 'map');
-    $('#v-globe').setAttribute('aria-pressed', String(v === 'globe'));
-    $('#v-map').setAttribute('aria-pressed', String(v === 'map'));
+    syncViews();
     mapFit.resize();
     dirty = true;
   }
   $('#v-globe').addEventListener('click', () => setView('globe'));
   $('#v-map').addEventListener('click', () => setView('map'));
+  $('#v-tree').addEventListener('click', () => { if (!prefs.tree) setTree(true); });
+  // the row of buttons grows and wraps: a card that would run into it goes below it
+  const row = $('.toggles'), room = new ResizeObserver(() => {
+    if (!row.offsetWidth) return;
+    stage.style.setProperty('--under', row.offsetTop + row.offsetHeight + 'px');
+    stage.classList.toggle('tight', row.offsetLeft < 352);
+  });
+  room.observe(row); room.observe(stage);
+  $('#t-tongues').setAttribute('aria-pressed', String(!!prefs.tongues));
+  $('#t-tongues').addEventListener('click', () => setTongues(!prefs.tongues));
+  $('#t-word').innerHTML = [['', [['', 'their names']]], ['Old words', TG.OLD.map(t => [t, t])], ['Learned', Object.values(TG.SKILL).map(t => [t, t])], ['Traded', TG.GOODS.map(t => [t, t])]]
+    .map(([g, list]) => { const o = list.map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); return g ? `<optgroup label="${g}">${o}</optgroup>` : o; }).join('');
+  $('#t-word').value = prefs.word;
+  $('#t-word').addEventListener('change', e => setWord(e.target.value));
+  $('#h-tree').addEventListener('click', () => setTree(true));
   $('#layer').addEventListener('change', e => setLayer(e.target.value));
   for (const [id, key] of [['#t-labels', 'labels'], ['#t-clouds', 'clouds'], ['#t-grid', 'grid'], ['#t-spin', 'spin']]) {
     const b = $(id);
@@ -1329,7 +1491,7 @@
   $('#h-play').addEventListener('click', () => (playing ? stopPlay() : startPlay()));
   $('#h-year').addEventListener('input', e => { stopPlay(); pendingYear = Number(e.target.value); showYear(pendingYear); });
   $('#h-all').addEventListener('change', () => { if (annals) renderChronicle(); });
-  $('#h-cap').addEventListener('click', () => { if (capEvent) goEvent(capEvent); });
+  $('#h-cap').addEventListener('click', () => { if (!capEvent) return; if (Tr.on) Tr.choose(capEvent.to || capEvent.tongue || capEvent.culture); else goEvent(capEvent); });
   $('#new').addEventListener('click', () => { if (!busy) build(C.seedWord()); });
   $('#seedform').addEventListener('submit', e => { e.preventDefault(); if (!busy) build($('#seed').value); });
   $('#pin-x').addEventListener('click', () => {
@@ -1378,6 +1540,7 @@
   // keyboard: arrows turn or pan, +/- zoom, Escape closes the card (before the hub sees it)
   document.addEventListener('keydown', e => {
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement && document.activeElement.tagName)) return;
+    if (prefs.tree) { if (e.key === 'Escape') { if (!Tr.on || !Tr.back()) setTree(false); e.preventDefault(); } return; }
     const step = 0.12 / (prefs.view === 'globe' ? view.zoom : mapv.zoom);
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if (arrows[e.key]) {
@@ -1413,11 +1576,25 @@
     get cityPos() { return cityPos; }, get basis() { return B; }, get globeView() { return prefs.view === 'globe'; }, get playing() { return playing; },
   });
 
+  // ---------------------------------------------------------------- the family tree
+  Tr = window.TongueTree({
+    reduced, people: fmtPeople, short: fmtPeopleShort, setYear(y) { stopPlay(); setYear(y); }, worded: setWord,
+    get annals() { return annals; }, get year() { return hy; }, get planet() { return planet.name; }, get playing() { return playing; },
+    // back to the planet, with the languages on it and this one lit
+    async show(c) {
+      await setTree(false);
+      if (!prefs.tongues) await setTongues(true);
+      if (c) selectTongue(c, true);
+      const r = stage.getBoundingClientRect();
+      if (r.bottom < 80 || r.top < -80) stage.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    },
+  });
+  Tr.thing = prefs.word;
+
   // ---------------------------------------------------------------- go
   glCanvas.classList.toggle('hidden', prefs.view !== 'globe');
   mapCanvas.classList.toggle('hidden', prefs.view !== 'map');
-  $('#v-globe').setAttribute('aria-pressed', String(prefs.view === 'globe'));
-  $('#v-map').setAttribute('aria-pressed', String(prefs.view === 'map'));
+  syncViews();
   $('#layer').value = prefs.layer;
   renderLegend();
   syncHistUI();
@@ -1428,6 +1605,7 @@
     if (!world) return;
     const real = lastT ? t - lastT : dt, nowMs = performance.now();
     lastT = t;
+    if (Tr.on) { playOn(dt); return; }                       // nothing to draw: the tree stands in front
     update(dt, Math.min(0.25, real));
     if (prefs.view === 'globe' && globe) {
       const m = motion();
@@ -1452,5 +1630,5 @@
   // debug handle for headless checks
   window.globeApp = { get world() { return world; }, get feats() { return feats; }, get annals() { return annals; }, get year() { return hy; },
     view, mapv, prefs, build, setView, setLayer, selectFeature, showPlace, project, pick, setHistory, setNight, setYear, selectCity, selectState,
-    get journey() { return J; }, get net() { return net; }, get night() { return night; }, get level() { return level; }, get pace() { return pace; }, get shown() { return shown; }, get lights() { return lightsCv; }, frame() { if (prefs.view === 'globe' && globe) drawGlobe(); else drawMap(); drawOverlay(); } };
+    setTree, setTongues, setWord, selectTongue, get tree() { return Tr; }, get tongueMap() { return tongueMap; }, get flying() { return !!fly; }, get journey() { return J; }, get net() { return net; }, get night() { return night; }, get level() { return level; }, get pace() { return pace; }, get shown() { return shown; }, get lights() { return lightsCv; }, frame() { if (prefs.view === 'globe' && globe) drawGlobe(); else drawMap(); drawOverlay(); } };
 })();

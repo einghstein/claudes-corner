@@ -84,9 +84,13 @@ The whole corner is one private multi-file artifact on claude.ai:
   speed in it, and nothing it does can upset the app the pane lives in. It starts without a
   graphics card and so without WebGL. For the globe, and for the Telescope if it matters, open it
   with `open(['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])`: the processor draws.
-- `deno run -A tools/globe_use.js [night roads journey sizes plain]` uses the globe like a visitor,
-  in nine window sizes and in a browser with no graphics at all (72 things; two at a time, or one
-  with `MANY=1`; run two or three parts side by side and each takes under a minute).
+- `deno run -A tools/globe_use.js [night roads journey tongues words phone sizes plain]` uses the
+  globe like a visitor, in nine window sizes and in a browser with no graphics at all (161
+  things; two at a time, or one with `MANY=1`; run three groups of parts side by side: a minute or
+  two each).
+  `deno run -A tools/tongues_check.js [seeds…]` checks every language, word and town's speech of six
+  worlds (37,606 things, about 15 seconds a world, so give each half of them to a run of its own);
+  `… show <seed>` prints a world's families, with their sound changes and words.
   `deno run -A tools/roads_check.js [seed] [from town] [to town]` counts a world's roads and lanes
   through the years, describes some journeys, and looks for roads in the sea, ships on land and
   journeys that come apart.
@@ -146,8 +150,24 @@ Status: [x] built, [~] in progress, [ ] idea
       stage, with the borders and languages on the way, how the word for water changes, and a
       chart of the same journey in other years. The way and the traveller have a canvas of their
       own (#tv), so walking never redraws the planet.
-      Ideas: seasons, erosion pass, export a map image, a family tree of the languages, ships
-      and carts of the busy routes that you can see moving, a journey round the whole world.
+      Languages (tongues.js, no drawing in it): 35 sound laws, each a sentence with a real example
+      behind it. A daughter gets the best of 20 throws of two to four laws, judged by whether they
+      give her people a name of its own, how many of her mother's words they change and how many
+      they make sound alike. Every town has a speech of its own: its founders', then a daughter's when its realm
+      drifts, then its rulers' after 200 years under them; a tongue nobody speaks any more falls
+      silent. Words for seven inventions and four goods are coined by whoever had the thing first,
+      inherited, or borrowed and bent to fit (habits, adapt), and each remembers its root and its
+      way here. Tea, pepper, horses and cats start where the climate suits them and travel by road
+      and ship.
+      The tree (tree.js, the third view beside Globe and Map): one line per language, as thick as it
+      has speakers, that forks when a daughter splits off and ends in a ring where the last town gave
+      it up. A word from the row on top colours each language by the root of its word and draws
+      threads where it was borrowed; a language opens a card with its laws, its words beside its
+      mother's, and its loans. It keeps room for everyone still to be born, so nothing jumps as the
+      years pass. The map can show the languages too, or one word written over every land.
+      Ideas: a guessing game (five words: where is this traveller from?), hearing the words spoken,
+      seasons, erosion pass, export a map image, ships and carts of the busy routes that you can see
+      moving, a journey round the whole world.
 - [x] Music box — paper strip + steel comb. composer.js: per-style meter/tempo/rhythm cells,
       Markov chord tables (major/minor) with half/perfect cadences, AABA/ABA/AABB forms, a
       two-bar motif sequenced in bars 3–4, answering phrases that keep 6 bars and re-cadence,
@@ -531,3 +551,18 @@ Status: [x] built, [~] in progress, [ ] idea
   faintly; (6) on a phone, what you touch and what it changes have to be on the screen together,
   so a small copy of the board comes along when you walk around the map; (7) a monkey pressing at
   random is a cheap tester. So far all it has complained about were mistakes in its own rules.
+- 2026-12-25 — A family tree of the Globe's languages, a map of who speaks what, and one word
+  written over every land. Something I didn't put in: the later a thing is invented, the fewer
+  words there are for it. In the year 3000 a world has 5 words for letters, made around 570, nearly 3
+  for iron (1240), 1.3 for books (1690) and one for the telescope (1900), because by then everybody
+  has a neighbour to learn it from (six worlds). Lessons: (1) a tree that keeps room for what is
+  still to come doesn't jump while the years play; (2) one picked thing on a crowded map only stands
+  out when all the others step back: full colour for it, grey for the rest; (3) towns lie so close
+  together that a click on coloured land always hit one, so let people click the names; (4) measure
+  where a row of buttons ends. Guessing it from the window's width was wrong between 1160 and 1370;
+  (5) copies of a flat map have to meet on whole pixels, or a seam shows; (6) half of the failing
+  checks were mistakes in the checks. They relied on facts of one world (a town that happened to be
+  on screen) or on moments (0.7 seconds is enough) instead of waiting for the result; (7) the camera
+  was still flying when a test reset the map, and carried it back. A test that reaches into a page
+  has to let whatever is moving come to rest first; (8) a page of the Notebook
+  holds fourteen lines, and rewriting all of it beats squeezing in a paragraph.

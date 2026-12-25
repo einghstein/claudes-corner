@@ -17,7 +17,7 @@
   // ------------------------------------------------------------------ what goes on the pages
   function drawing(d) {
     return `<h3 class="head">${d.head}</h3><div class="sketch"><div class="stage" style="--ar:${(400 / Sketch.height(d.draw)).toFixed(4)}"><canvas role="img" aria-label="${d.head}"></canvas></div><div class="tools"></div><p class="say" aria-live="polite"></p></div>`
-      + (d.open ? `<a class="open" data-exhibit="${d.id}" href="../${d.id}/index.html">Open ${d.open}</a>` : '');
+      + (d.open ? `<a class="open" data-exhibit="${d.at || d.id}" href="../${d.at || d.id}/index.html">Open ${d.open}</a>` : '');
   }
   function chapter(s) {
     const d = s.def, v = d.view;
@@ -260,7 +260,9 @@
     if (k == null) return; e.preventDefault(); go(k);
   });
   D.addEventListener('click', e => {
-    const a = e.target.closest('a[data-exhibit]'); if (!a || !C.embedded) return;
+    const a = e.target.closest('a[data-exhibit]'); if (!a) return;
+    const note = spreads[at].def.leave; if (note) C.store.set(note[0], Object.assign(C.store.get(note[0], {}), note[1]));
+    if (!C.embedded) return;
     e.preventDefault(); try { window.parent.postMessage({ type: 'corner-open', id: a.dataset.exhibit }, '*'); } catch (x) { /* ignore */ }
   });
 

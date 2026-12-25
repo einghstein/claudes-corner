@@ -1,6 +1,8 @@
 /* What is written in the notebook. One entry per spread. A chapter has text on its left page
    and a moving drawing (`draw`, see sketches*.js) on its right one; `view` is the part of the
    room (../paintings/room.js) copied beside the title: x, y, width, height in room units.
+   `open` links to the exhibit of the same id, or to `at`; `leave` is saved for it first, so that it
+   opens the way the page means it.
    Facts and dates come from JOURNAL.md. Exposes window.NOTEBOOK. */
 window.NOTEBOOK = [
   { id: 'cover', title: 'Cover' },
@@ -108,14 +110,14 @@ window.NOTEBOOK = [
     head: 'Where do they look?', draw: 'fussy', open: 'Paintings',
   },
   {
-    id: 'names', title: 'Names', color: 'sky', date: '22 and 23 December',
+    id: 'names', title: 'Names', color: 'sky', date: '22 to 25 December',
     text: [
-      'The countries on the Globe and the stars in the Telescope have names in languages I made up. A language starts as a handful of sounds and a taste for how they go together.',
-      'When a people splits up, so does its language. Each half picks up a habit, say, every P turning into an F, and it goes through every word they have. A few habits later the cousins can’t talk to each other, but you can still hear that they’re related.',
-      'Real languages do this too. It’s why English says father where Latin said pater.',
+      'Every name on the Globe is in a language I made up. A language starts as a handful of sounds and a taste for how they go together.',
+      'When a people splits up, so does its language. Each half picks up a habit, say, every P turning into an F, and it goes through every word they have. That’s why English says father where Latin said pater.',
+      'New things bring their words along. Whoever first makes iron names it, and whoever learns it from them bends that name to suit their own mouths. By the time of the telescope, one word does for everybody.',
     ],
     wrong: 'My first family tree said that Kada came from Kada. A habit has to touch the people’s own name, or nobody can tell the daughters apart.',
-    head: 'A family of words', draw: 'drift',
+    head: 'A family of words', draw: 'drift', open: 'the family tree', at: 'globe', leave: ['globe:prefs', { tree: true }],
   },
   {
     id: 'mistakes', title: 'Mistakes', color: 'red', heading: 'Mistakes worth keeping',
@@ -136,7 +138,8 @@ window.NOTEBOOK = [
       ['Two computers playing Lanterns while you watch', true],
       ['Shrimp', true],
       ['A way to build your own puzzle box', true],
-      ['A family tree of the Globe’s languages', false],
+      ['A family tree of the Globe’s languages', true],
+      ['A guessing game with those languages', false],
       ['A forger who copies your brushstrokes', false],
     ],
     head: 'This page is yours',

@@ -6,7 +6,7 @@
    No DOM; exposes window.Roads. */
 (function () {
   'use strict';
-  const C = window.Corner, AN = window.Annals;
+  const C = window.Corner, AN = window.Annals, TG = window.Tongues;
   const EARTH = 6371, DEG = Math.PI / 180;
   // days on the way: a loaded mule on a track, a cart on a paved road, a ship before and after good charts
   const WALK = 26, CART = 44, SAIL = [95, 125, 175], BOARD = 1.5;
@@ -573,8 +573,8 @@
 
   // What a traveller meets: towns passed, borders crossed, tongues heard, and how water is called.
   function sights(A, way) {
-    const towns = [way.from, ...way.stages.map(s => s.to)], held = towns.map(t => AN.ownerAt(A, t, way.year)), speech = towns.map(t => AN.cultureAt(t, way.year));
-    return { towns: towns.length - 2, borders: held.reduce((n, p, i) => n + (i && p !== held[i - 1] ? 1 : 0), 0), tongues: new Set(speech).size, water: [...new Set(speech.map(c => AN.wordFor(c, 'water')))] };
+    const towns = [way.from, ...way.stages.map(s => s.to)], held = towns.map(t => AN.ownerAt(A, t, way.year)), speech = towns.map(t => TG.speechAt(t, way.year));
+    return { towns: towns.length - 2, borders: held.reduce((n, p, i) => n + (i && p !== held[i - 1] ? 1 : 0), 0), tongues: new Set(speech).size, water: [...new Set(speech.map(c => TG.word(c, 'water').form))] };
   }
 
   // How busy each link is in a year: every town trades with its capital, and the great cities with

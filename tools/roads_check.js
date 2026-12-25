@@ -1,6 +1,6 @@
 // A world's roads and sea lanes, headless: deno run -A tools/roads_check.js [seed] [from town] [to town]
 import { load } from './harness.js';
-await load('js/corner.js', 'exhibits/globe/worldgen.js', 'exhibits/globe/lang.js', 'exhibits/globe/features.js', 'exhibits/globe/annals.js', 'exhibits/globe/roads.js');
+await load('js/corner.js', 'exhibits/globe/worldgen.js', 'exhibits/globe/lang.js', 'exhibits/globe/features.js', 'exhibits/globe/tongues.js', 'exhibits/globe/annals.js', 'exhibits/globe/roads.js');
 const seed = Deno.args[0] || 'test';
 const w = await Worldgen.generate(seed, {}, () => {}), lang = Lang.makeLanguage(seed); lang.name('world');
 const A = Annals.simulate(w, Features.find(w, lang), lang, seed, {});
