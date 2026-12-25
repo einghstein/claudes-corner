@@ -325,6 +325,14 @@
     this.floorPath.closePath();
     this.wallPath = new Path2D();
     this.wallPath.rect(v.X(0, T.Dz), v.Y(T.H, T.Dz), v.X(T.W, T.Dz) - v.X(0, T.Dz), v.Y(T.layout.s1 + 3, T.Dz) - v.Y(T.H, T.Dz));
+    const s = this.shine = this.shine || { cv: document.createElement('canvas') };
+    s.bottom = v.ch; for (let i = 0; i <= 24; i++) s.bottom = Math.max(i ? s.bottom : 0, v.Y(floorY(T, T.W * i / 24, 0), 0));
+    s.cv.width = Math.max(1, Math.round(T.W * v.px * dpr / 2)); s.cv.height = Math.max(1, Math.round((s.bottom - v.Y(T.H, T.Dz)) * dpr / 2)); s.g = s.cv.getContext('2d'); s.t = -9; s.light = -1;
+    // a faint reflection of the room on the glass
+    this.glass = this.glass || document.createElement('canvas'); this.glass.width = this.bg.width; this.glass.height = this.bg.height;
+    const gg = this.glass.getContext('2d'), gr = gg.createLinearGradient(v.ox, 0, v.ox + T.W * v.px, v.ch); gg.setTransform(dpr, 0, 0, dpr, 0, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,0.035)'); gr.addColorStop(0.35, 'rgba(255,255,255,0)'); gr.addColorStop(0.62, 'rgba(255,255,255,0)'); gr.addColorStop(0.7, 'rgba(255,255,255,0.03)'); gr.addColorStop(0.78, 'rgba(255,255,255,0)');
+    gg.fillStyle = gr; gg.fillRect(v.ox, v.Y(v.top, 0), T.W * v.px, v.Y(0, 0) - v.Y(v.top, 0));
   };
 
   function plantColours(p, spot, T, B) {
@@ -607,31 +615,7 @@
   Scene.prototype.draw = function (ctx, T, t, light, items) {
     const v = this.v, B = this.B, w = B.water;
     ctx.drawImage(this.bg, 0, 0, v.cw, v.ch);
-    // caustics on the sand and the back wall
-    if (light > 0.02) {
-      if (!this.cpat) this.cpat = ctx.createPattern(this.caustic, 'repeat');
-      const pat = this.cpat, scale = v.px * 0.16;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.clip(this.floorPath);
-      for (let k = 0; k < 2; k++) {
-        const m = new DOMMatrix().translateSelf(v.cw * 0.5, v.Y(T.layout.s1, T.Dz)).scaleSelf(scale * (k ? 1.3 : 1), scale * 0.36 * (k ? 1.3 : 1))
-          .translateSelf(t * (k ? -2.1 : 2.6), t * (k ? 1.4 : -0.9));
-        pat.setTransform(m);
-        ctx.globalAlpha = 0.11 * light;
-        ctx.fillStyle = pat;
-        ctx.fillRect(0, v.Y(T.layout.s1 + 4, T.Dz), v.cw, v.ch);
-      }
-      ctx.restore();
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.clip(this.wallPath);
-      const m = new DOMMatrix().translateSelf(0, v.Y(T.H, T.Dz)).scaleSelf(scale * 1.6, scale * 1.6).translateSelf(t * 1.6, t * 0.5);
-      pat.setTransform(m);
-      ctx.globalAlpha = 0.035 * light; ctx.fillStyle = pat;
-      ctx.fillRect(0, 0, v.cw, v.ch);
-      ctx.restore();
-    }
+    if (light > 0.02) this.drawCaustics(ctx, T, t, light);
     this.drawSurface(ctx, T, t, light);
     // far specks, then everything with a depth, back to front, then near specks
     this.drawMotes(ctx, T, t, true);
@@ -644,6 +628,21 @@
     this.drawMotes(ctx, T, t, false);
     // light from above
     if (light > 0.02) this.drawRays(ctx, T, t, light);
+  };
+  // Light dancing on the sand and the back wall: three big see-through layers, the slowest thing in the tank for a computer without a graphics
+  // card. They are soft and slow, so they are made at half the size, some fifteen times a second, and laid over the picture in one go.
+  Scene.prototype.drawCaustics = function (ctx, T, t, light) {
+    const v = this.v, s = this.shine, g = s.g, x0 = v.X(0, 0), y0 = v.Y(T.H, T.Dz), w = v.X(T.W, 0) - x0, h = s.bottom - y0;
+    if (Math.abs(t - s.t) > 0.06 || Math.abs(light - s.light) > 0.02) {
+      s.t = t; s.light = light;
+      const kx = s.cv.width / w, ky = s.cv.height / h, scale = v.px * 0.16, pat = this.cpat = this.cpat || g.createPattern(this.caustic, 'repeat');
+      const lay = (path, alpha, m) => { g.save(); g.clip(path); pat.setTransform(m); g.globalAlpha = alpha; g.fillStyle = pat; g.fillRect(x0, y0, w, h); g.restore(); };
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, s.cv.width, s.cv.height);
+      g.setTransform(kx, 0, 0, ky, -x0 * kx, -y0 * ky); g.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 2; k++) lay(this.floorPath, 0.11 * light, new DOMMatrix().translateSelf(v.cw * 0.5, v.Y(T.layout.s1, T.Dz)).scaleSelf(scale * (k ? 1.3 : 1), scale * 0.36 * (k ? 1.3 : 1)).translateSelf(t * (k ? -2.1 : 2.6), t * (k ? 1.4 : -0.9)));
+      lay(this.wallPath, 0.035 * light, new DOMMatrix().translateSelf(0, y0).scaleSelf(scale * 1.6, scale * 1.6).translateSelf(t * 1.6, t * 0.5));
+    }
+    ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(s.cv, x0, y0, w, h); ctx.globalCompositeOperation = 'source-over';
   };
   // after the fish: night, and things on the glass
   Scene.prototype.drawOver = function (ctx, T, t, light) {
@@ -675,10 +674,7 @@
         ctx.beginPath(); ctx.arc(rp.x, rp.y, 6 + a * 120, 0, TAU); ctx.stroke();
       }
     }
-    // a faint reflection of the room on the glass
-    const gr = ctx.createLinearGradient(v.ox, 0, v.ox + T.W * v.px, v.ch);
-    gr.addColorStop(0, 'rgba(255,255,255,0.035)'); gr.addColorStop(0.35, 'rgba(255,255,255,0)'); gr.addColorStop(0.62, 'rgba(255,255,255,0)'); gr.addColorStop(0.7, 'rgba(255,255,255,0.03)'); gr.addColorStop(0.78, 'rgba(255,255,255,0)');
-    ctx.fillStyle = gr; ctx.fillRect(v.ox, v.Y(v.top, 0), T.W * v.px, v.Y(0, 0) - v.Y(v.top, 0));
+    ctx.drawImage(this.glass, 0, 0, v.cw, v.ch);
   };
 
   Scene.prototype.drawSurface = function (ctx, T, t, light) {
@@ -894,9 +890,10 @@
               const phi = st.rot + k * 2.4 + j * TAU / g.whorl, side = Math.cos(phi);
               if (Math.abs(side) < 0.15) continue;
               const ll = g.leaf * young * Math.abs(side) * 0.9 + g.leaf * 0.1, a = ang + Math.sign(side) * (0.9 + 0.25 * young);
-              const ex = qx + Math.sin(a) * ll * 0.5, ey = qy + Math.cos(a) * ll * 0.5;
-              ctx.moveTo(ex + Math.sin(a) * ll * 0.5, ey + Math.cos(a) * ll * 0.5);
-              ctx.ellipse(ex, ey, ll * 0.5, ll * 0.5 * g.lw, Math.PI / 2 - a, 0, TAU);
+              const ux = Math.sin(a) * ll, uy = Math.cos(a) * ll, w = g.lw * 0.667;     // two curves from the stem to the tip: a leaf's shape, and quicker than an ellipse
+              ctx.moveTo(qx, qy);
+              ctx.bezierCurveTo(qx + ux * 0.2 - uy * w, qy + uy * 0.2 + ux * w, qx + ux * 0.75 - uy * w, qy + uy * 0.75 + ux * w, qx + ux, qy + uy);
+              ctx.bezierCurveTo(qx + ux * 0.75 + uy * w, qy + uy * 0.75 - ux * w, qx + ux * 0.2 + uy * w, qy + uy * 0.2 - ux * w, qx, qy);
             }
           }
           ctx.fill();
@@ -916,13 +913,16 @@
         ctx.beginPath(); ctx.moveTo(px, py); ctx.quadraticCurveTo(mx, my, tipx, tipy); ctx.stroke();
       }
     } else if (g.kind === 'carpet') {
-      ctx.strokeStyle = col.at(3); ctx.lineWidth = 0.12; ctx.lineCap = 'round';
+      ctx.fillStyle = col.at(3);
       ctx.beginPath();
       for (const tf of g.parts) {
         const sw = sway(t, sp.x + tf.dx, tf.ph, T) * 0.15;
-        for (const [ox, lean, h] of tf.blades) { ctx.moveTo(tf.dx + ox, 0); ctx.quadraticCurveTo(tf.dx + ox + lean * h * 0.3, h * 0.6, tf.dx + ox + (lean + sw) * h * 0.6, h); }
+        for (const [ox, lean, h] of tf.blades) {
+          const x = tf.dx + ox, mx = x + lean * h * 0.3, tx = x + (lean + sw) * h * 0.6;
+          ctx.moveTo(x - 0.08, 0); ctx.quadraticCurveTo(mx - 0.09, h * 0.6, tx, h); ctx.quadraticCurveTo(mx + 0.09, h * 0.6, x + 0.08, 0);
+        }
       }
-      ctx.stroke();
+      ctx.fill();
     }
     ctx.restore();
   };

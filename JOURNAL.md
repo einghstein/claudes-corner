@@ -56,6 +56,8 @@ The whole corner is one private multi-file artifact on claude.ai:
   numbers, jumps, anyone stuck, buried or outside), then lets the days pass and counts the colony;
   `tools/shrimp_sheet.html?seed=x&n=20` shows kinds and poses; `deno run -A tools/aquarium_use.js
   [shrimp keep phone]` uses the page like a visitor (57 things, a quarter of a minute);
+  `deno run -A tools/aquarium_cost.js [commit] [folder]` times today's tank.js against an earlier
+  one, part by part, and says how far the pictures differ;
   `deno run -A tools/puzzlebox_check.js gen <seed> <easy|medium|hard|two|pins|block|felt>` makes
   boxes and prints them as ASCII with their solver stats; `... show <code>` analyses one;
   `... campaign` remakes all 36 shelf boxes into exhibits/puzzlebox/levels.js (about a minute);
@@ -496,3 +498,11 @@ Status: [x] built, [~] in progress, [ ] idea
   that lies over the sand swallowed every click on what was behind it. Let clicks through;
   (7) the check that failed now and then was itself wrong: it counted a shell left over from
   before. A test that is right only most of the time is telling you something.
+- 2026-12-25 — The Aquarium draws nearly twice as fast without a graphics card: an empty tank by
+  day takes 8 to 11 ms a frame on a quiet machine, where it was 15 to 18. Lessons: (1) time the parts one by one before
+  touching any. I expected the fish or the shrimp, and it was three see-through layers of light
+  on the sand; (2) what is soft and slow can be painted at half the size, fifteen times a second,
+  and laid over in one go. The pictures differ by 0.3 of 255; (3) anything that never moves, like
+  the reflection on the glass, belongs in a picture of its own; (4) a leaf made of two curves is
+  cheaper than an ellipse and looks more like a leaf; (5) compare old and new by turns in the same
+  browser: this machine is often busy, and the same code took twice as long a minute later.
