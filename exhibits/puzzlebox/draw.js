@@ -63,8 +63,20 @@
   }
 
   // ------------------------------------------------------------------ the still parts
-  // Frame, floor, felt, holes, walls and pillars, drawn once per box and size.
+  // Frame, floor, felt, holes, walls and pillars, drawn once per box and size. The empty box is kept, because
+  // on the workbench everything else in it changes all the time.
+  let empty = null, emptyKey = '';
   function staticLayer(L, G, dpr, seed) {
+    const key = [L.w, L.h, G.W, G.H, G.cs, G.by, dpr, seed].join();
+    if (key !== emptyKey) { empty = emptyBox(L, G, dpr, seed); emptyKey = key; }
+    const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+    cv.width = empty.width; cv.height = empty.height;
+    ctx.drawImage(empty, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fittings(ctx, L, G, seed);
+    return cv;
+  }
+  function emptyBox(L, G, dpr, seed) {
     const cv = document.createElement('canvas');
     cv.width = Math.max(1, Math.round(G.W * dpr)); cv.height = Math.max(1, Math.round(G.H * dpr));
     const ctx = cv.getContext('2d');
@@ -138,11 +150,16 @@
     for (let x = 1; x < L.w; x++) { ctx.moveTo(bx + x * cs + 0.5, by); ctx.lineTo(bx + x * cs + 0.5, by + bh); }
     for (let y = 1; y < L.h; y++) { ctx.moveTo(bx, by + y * cs + 0.5); ctx.lineTo(bx + bw, by + y * cs + 0.5); }
     ctx.stroke();
+    return cv;
+  }
 
+  // what is fixed to the floor; every piece has its own grain, so changing one leaves the others as they are
+  function fittings(ctx, L, G, seed) {
+    const { cs, bx, by, bw, bh } = G;
     // felt
     for (let c = 0; c < L.n; c++) {
       if (!L.felt[c]) continue;
-      const x = bx + (c % L.w) * cs, y = by + ((c / L.w) | 0) * cs, i = cs * 0.05;
+      const x = bx + (c % L.w) * cs, y = by + ((c / L.w) | 0) * cs, i = cs * 0.05, r = C.rng('felt:' + seed + c);
       ctx.save();
       rrect(ctx, x + i, y + i, cs - 2 * i, cs - 2 * i, cs * 0.1);
       ctx.fillStyle = '#2f6a46'; ctx.fill();
@@ -181,7 +198,7 @@
     const posts = [];
     for (let c = 0; c < L.n; c++) if (L.solid[c]) {
       const x = bx + (c % L.w) * cs, y = by + ((c / L.w) | 0) * cs, i = cs * 0.07;
-      posts.push([x + i, y + i, cs - 2 * i, cs - 2 * i]);
+      posts.push([x + i, y + i, cs - 2 * i, cs - 2 * i, c]);
     }
     ctx.save();
     ctx.shadowColor = 'rgba(40, 18, 4, 0.5)'; ctx.shadowBlur = cs * 0.12; ctx.shadowOffsetX = cs * 0.06; ctx.shadowOffsetY = cs * 0.1;
@@ -197,6 +214,7 @@
       ctx.fillStyle = g2; ctx.fill();
     }
     for (const s of posts) {
+      const r = C.rng('post:' + seed + s[4]);
       ctx.save();
       rrect(ctx, s[0], s[1], s[2], s[3], cs * 0.08);
       ctx.fillStyle = 'rgb(62, 38, 22)'; ctx.fill();
@@ -210,7 +228,25 @@
       ctx.fillStyle = g3; ctx.fillRect(s[0], s[1], s[2], s[3]);
       ctx.restore();
     }
-    return cv;
+  }
+
+  // a wall that isn't there yet, or one that is about to go: axis E is the right side of square c, S its lower side
+  function wallMark(ctx, G, axis, c, fill, stroke) {
+    const tw = Math.max(3, G.cs * 0.15), x = G.bx + (c % G.w) * G.cs, y = G.by + ((c / G.w) | 0) * G.cs;
+    if (axis === 'E') rrect(ctx, x + G.cs - tw / 2, y - tw / 2, tw, G.cs + tw, tw * 0.35); else rrect(ctx, x - tw / 2, y + G.cs - tw / 2, G.cs + tw, tw, tw * 0.35);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(2, G.cs * 0.045); ctx.stroke(); }
+  }
+  // one square of a box with one thing in it, to put on a button or under a finger; s is the size of the square
+  function thing(ctx, kind, k, x, y, s, M) {
+    if (kind === 'marble') marble(ctx, x, y, s * 0.36, k, M || STILL, {});
+    else if (kind === 'hole') holeHollow(ctx, x, y, s * 0.92, k);
+    else if (kind === 'pin') pin(ctx, x, y + s * 0.05, s, k, 1);
+    else if (kind === 'block') block(ctx, x, y, s, 'tool');
+    else {
+      const G = { cs: s, bx: x - s / 2, by: y - s / 2, bw: s, bh: 0, w: 1, h: 1 }, off = [0];
+      fittings(ctx, { w: 1, h: 1, n: 1, felt: kind === 'felt' ? [1] : off, solid: kind === 'pillar' ? [1] : off, wallE: off, wallS: off, holeCell: [], holeCol: [] }, G, 'tool');
+    }
   }
 
   // a hollow in the floor with an enamel ring; each colour has its own mark on the ring
@@ -277,6 +313,7 @@
     M.set(N);
     return M;
   }
+  const STILL = newMatrix(C.rng('still'));
   const tx = (M, p) => [M[0] * p[0] + M[1] * p[1] + M[2] * p[2], M[3] * p[0] + M[4] * p[1] + M[5] * p[2], M[6] * p[0] + M[7] * p[1] + M[8] * p[2]];
 
   // what is inside each kind of marble, in its own coordinates
@@ -471,5 +508,5 @@
     ctx.restore();
   }
 
-  window.BoxDraw = { GLASS, layout, cellX, cellY, staticLayer, marble, block, pin, chevron, newMatrix, roll, rrect };
+  window.BoxDraw = { GLASS, layout, cellX, cellY, staticLayer, wallMark, thing, marble, block, pin, chevron, newMatrix, roll, rrect };
 })();

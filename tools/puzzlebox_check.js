@@ -1,9 +1,9 @@
 // Puzzle box generator checks.
 //   deno run -A tools/puzzlebox_check.js gen <seed> <easy|medium|hard|recipe-json> [count]
-//   deno run -A tools/puzzlebox_check.js show <code>
+//   deno run -A tools/puzzlebox_check.js show <code>      (as in levels.js, or a code from the workbench)
 //   deno run -A tools/puzzlebox_check.js campaign [from] [to]   (writes exhibits/puzzlebox/levels.js)
 import { load } from './harness.js';
-await load('js/corner.js', 'exhibits/puzzlebox/box.js', 'exhibits/puzzlebox/campaign.js');
+await load('js/corner.js', 'exhibits/puzzlebox/box.js', 'exhibits/puzzlebox/code.js', 'exhibits/puzzlebox/campaign.js');
 const B = window.Box;
 
 const COL = 'rsap'; // ruby, sapphire, amber, pearl
@@ -56,10 +56,13 @@ if (mode === 'gen') {
     console.log(g.code);
   }
 } else if (mode === 'show') {
-  const s = B.decode(args[0]);
+  const sent = args[0].startsWith('pb') ? window.BoxCode.unpack(args[0]) : null;
+  if (sent && sent.error) { console.log(sent.error); Deno.exit(1); }
+  const s = sent ? sent.spec : B.decode(args[0]);
+  if (sent) console.log(sent.gift);
   const a = B.analyse(B.build(s), 200000);
   console.log(ascii(s));
-  console.log(stats(a));
+  console.log(a.len < 0 ? `can't be opened; ${a.states} positions` : a.capped ? `len ${a.len}, more than ${a.states} positions` : stats(a));
 } else if (mode === 'campaign') {
   const from = +(args[0] || 1), to = +(args[1] || window.PuzzleCampaign.BOXES.length);
   const out = [];

@@ -185,8 +185,9 @@
 
   // ------------------------------------------------------------------ search
   // One shared workspace, grown as needed, so the generator doesn't churn memory.
-  const WS = { cap: 0, np: 0 };
-  function workspace(cap, np) {
+  // (The workbench has one of its own, which keeps the positions for as long as someone looks at them.)
+  const newSpace = () => ({ cap: 0, np: 0 }), OURS = newSpace();
+  function workspace(WS, cap, np) {
     if (WS.cap >= cap && WS.np >= np) return WS;
     cap = Math.max(cap, WS.cap); np = Math.max(np, WS.np);
     WS.cap = cap; WS.np = np;
@@ -198,11 +199,13 @@
   }
 
   // Breadth-first search over every state reachable from (startP, startFill).
-  // Returns { count, goal, len, capped, path } and leaves the states in WS.
-  function explore(L, o) {
+  // Returns { count, goal, len, capped, path } and leaves the states in o.ws, or in the shared workspace.
+  // exploring() does the same in pieces: it stops to breathe after every o.every states.
+  function explore(L, o) { return run(exploring(L, o)); }
+  function* exploring(L, o) {
     o = o || {};
-    const max = o.max || 40000, np = L.np;
-    const ws = workspace(Math.min(max + 8, 1 << 20) , Math.max(1, np));
+    const max = o.max || 40000, np = L.np, every = o.every || Infinity;
+    const ws = workspace(o.ws || OURS, Math.min(max + 8, 1 << 20) , Math.max(1, np));
     const { P, F, PAR, PD, DEP, FL, E } = ws;
     const stride = ws.np;
     const seen = new Map();
@@ -220,7 +223,9 @@
     add(p0, o.startFill || 0, !!o.startDead, -1, -1, 0);
     if (FL[0] === 2) goal = 0;
     const cur = new Int16Array(np);
+    let rest = every;
     for (let s = 0; s < count && !(o.stopAtGoal && goal >= 0); s++) {
+      if (--rest <= 0) { rest = every; yield count; }
       if (o.graph) for (let d = 0; d < 4; d++) E[s * 4 + d] = -1;
       if (FL[s]) continue;
       if (count + 4 > max) { capped = true; break; }
@@ -275,12 +280,17 @@
     return u;
   }
 
-  // Everything the generator wants to know about a box.
-  function analyse(L, max) {
-    const ex = explore(L, { graph: true, max: max || 30000 });
+  // Everything the generator wants to know about a box. With o.map also a map of its positions:
+  // for each one how many tilts it is from the start (far), how many are left to go (left, -1 for never),
+  // what it is (kind: 1 jammed, 2 open), where each tilt leads (to), and the shortest way through (way).
+  function analyse(L, max, o) { return run(analysing(L, max, o)); }
+  function* analysing(L, max, o) {
+    o = o || {};
+    const ws = o.ws || OURS, ex = yield* exploring(L, { graph: true, max: max || 30000, ws, every: o.every });
     const a = { len: ex.len, states: ex.count, capped: ex.capped, path: ex.path };
+    if (o.map && !ex.capped && ex.len < 0) a.map = chart(ws, ex, null);
     if (ex.len < 0 || ex.capped) return a;
-    const ws = WS, n = ex.count, E = ws.E, IN = ws.IN, REV = ws.REV, G = ws.G, Q = ws.Q;
+    const n = ex.count, E = ws.E, IN = ws.IN, REV = ws.REV, G = ws.G, Q = ws.Q;
     // reverse edges, then distances to the nearest way out
     IN.fill(0, 0, n + 1);
     for (let s = 0; s < n; s++) for (let d = 0; d < 4; d++) { const t = E[s * 4 + d]; if (t >= 0) IN[t + 1]++; }
@@ -298,6 +308,7 @@
     for (let s = 0; s < n; s++) { if (G[s] < 0) trapped++; if (ws.FL[s] === 1) dead++; }
     a.trap = trapped / n;
     a.dead = dead / n;
+    if (o.map) a.map = chart(ws, ex, G);
     // tempting wrong turns along the way: moves from a state on the solution into a dead end
     let s = 0, danger = 0, forks = 0;
     for (const d of ex.path) {
@@ -324,6 +335,12 @@
     a.idle = (a.feltN - a.feltUsed.size) + (sp.pins.length - a.pinUsed.size);
     a.blockIdle = L.nB && !a.byBlock ? 1 : 0;
     return a;
+  }
+
+  function chart(ws, ex, G) {
+    const n = ex.count, m = { n, far: ws.DEP.slice(0, n), left: G ? G.slice(0, n) : new Int32Array(n).fill(-1), kind: ws.FL.slice(0, n), to: ws.E.slice(0, n * 4), way: [0] };
+    for (const d of ex.path) m.way.push(m.to[m.way[m.way.length - 1] * 4 + d]);
+    return m;
   }
 
   // ------------------------------------------------------------------ the generator
@@ -499,6 +516,6 @@
   window.Box = {
     DIRS, DX, DY, MARBLE, HOLE, PIN,
     blankSpec, cloneSpec, encode, decode, build, tilt, canon, keyOf, isGoal, pinUp,
-    explore, solve, replay, analyse, score, generator, run, recipeFor, randomSpec, mutate,
+    newSpace, explore, solve, replay, analyse, analysing, score, generator, run, recipeFor, randomSpec, mutate,
   };
 })();

@@ -62,7 +62,7 @@ window.CORNER_EXHIBITS = [
     title: 'Puzzle box',
     object: 'puzzlebox',
     path: 'exhibits/puzzlebox/index.html',
-    blurb: 'Tilt a wooden box and every marble rolls at once; drop each into the hole of its own colour, never the wrong one. 36 boxes on six shelves, each laid out by a generator and checked by a solver that knows the fewest tilts, with a small find hidden inside. Or make a box from a word.',
+    blurb: 'Tilt a wooden box and every marble rolls at once; drop each into the hole of its own colour, never the wrong one. 36 boxes on six shelves, a box from any word, and a workbench to lay out your own, with a solver that says at once how it opens. Hide something inside and send it to someone as a code.',
     added: '2026-12-23',
   },
   {

@@ -84,7 +84,7 @@ window.NOTEBOOK = [
     id: 'puzzlebox', title: 'Puzzle box', color: 'brown', date: '23 December', view: [1274, 206, 176, 116],
     text: [
       'Tilt the box and everything rolls until something stops it. The computer lays out the boxes. It moves a wall, solves the whole thing again, and keeps the change if the box got better, over and over.',
-      'Solving is easy for it, because the pieces can only come to rest in so many ways. It can draw every one of them, with a line for each tilt. After that, the answer is just the shortest way across the map.',
+      'Solving is easy for it, because the pieces can only come to rest in so many ways. It can draw every one of them, with a line for each tilt. After that, the answer is just the shortest way across the map. Lay out a box of your own on the workbench and you can watch its map grow.',
     ],
     wrong: 'I asked for long solutions and got long, aimless boxes. A good one needs traps, and any wall that isn’t doing something has to go.',
     head: 'The whole box on a map', draw: 'map', open: 'the Puzzle box',
@@ -135,7 +135,7 @@ window.NOTEBOOK = [
       ['Roads between its cities', true],
       ['Two computers playing Lanterns while you watch', true],
       ['Shrimp', true],
-      ['A way to build your own puzzle box', false],
+      ['A way to build your own puzzle box', true],
       ['A family tree of the Globe’s languages', false],
       ['A forger who copies your brushstrokes', false],
     ],

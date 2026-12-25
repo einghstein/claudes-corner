@@ -1,8 +1,8 @@
 /* Puzzle box: the game. Tilting and rolling, undo and hints, the shelves of boxes,
-   boxes made from words, and the things found inside. */
+   boxes made from words, boxes of your own and from other people, and the things found inside. */
 (function () {
   'use strict';
-  const C = window.Corner, B = window.Box, D = window.BoxDraw, S = window.BoxSound, T = window.Trinkets;
+  const C = window.Corner, B = window.Box, D = window.BoxDraw, S = window.BoxSound, T = window.Trinkets, K = window.BoxCode, Bench = window.Bench;
   const LEVELS = window.PUZZLE_LEVELS, CAMP = window.PuzzleCampaign;
   const $ = s => document.querySelector(s);
   const DIR_WORDS = ['up', 'right', 'down', 'left'];
@@ -10,6 +10,8 @@
   const ACC = 64;    // how fast things roll: cells per second squared
   const SINK = 0.2;  // seconds for a marble to settle into a hole
   const RADIUS = 0.36; // marble radius in cells
+  const FOLLOW = 400000; // how many positions the solver follows before it gives up
+  const MANY = 100;  // boxes of your own
 
   const stage = $('#stage'), tiltEl = $('#tilt'), cv = $('#board');
 
@@ -21,6 +23,7 @@
   let anim = null, queue = [], mats = [], pinVis = [], hover = -1, hint = null, dirty = true;
   let fit = null, G = null, still = null, W = 1, H = 1, dpr = 1;
   let making = null;
+  let show = null, shown = false; // show: { path, wait } while the box opens itself; shown: nobody else has touched it
 
   const KEY = 'puzzlebox';
   const saved = C.store.get(KEY, null) || {};
@@ -33,12 +36,18 @@
     moves: Array.isArray(saved.moves) ? saved.moves : [],
     sound: saved.sound !== false,
     seen: !!saved.seen,
+    // boxes laid out here or sent by someone: { id, name, code, par, sent }
+    boxes: (Array.isArray(saved.boxes) ? saved.boxes : []).filter(b => b && /^own:\d+$/.test(b.id) && typeof b.name === 'string' && typeof b.code === 'string' && b.par > 0),
+    draft: saved.draft && typeof saved.draft.box === 'string' ? saved.draft : null, // what is on the workbench
+    back: saved.back && typeof saved.back.id === 'string' ? saved.back : null,      // the box that was open before
   };
   function save() {
-    prog.moves = moves.slice();
+    if (!Bench.active) prog.moves = moves.slice();
     C.store.set(KEY, prog);
   }
 
+  const quoted = (w, most) => '“' + (most && w.length > most ? w.slice(0, most - 1) + '…' : w) + '”';
+  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const last = () => hist[hist.length - 1];
   const isWon = () => B.isGoal(cur.L, last().p, last().dead);
 
@@ -55,16 +64,22 @@
     if (m) {
       const w = prog.words.find(x => x.id === id);
       if (!w) return null;
-      return { word: w.word, level: w.level, code: w.code, par: w.par, title: '“' + w.word + '”', chip: '“' + (w.word.length > 14 ? w.word.slice(0, 13) + '…' : w.word) + '”' };
+      return { word: w.word, level: w.level, code: w.code, par: w.par, title: quoted(w.word), chip: quoted(w.word, 14) };
     }
-    return null;
+    if (id === 'bench') {
+      const b = Bench.box();
+      return b && { trial: true, code: b.box, par: b.par, gift: b, title: quoted(b.name || 'a new box'), chip: quoted(b.name || 'a new box', 14) };
+    }
+    const b = prog.boxes.find(x => x.id === id), got = b && K.unpack(b.code);
+    if (!got || got.error) return null;
+    return { own: !b.sent, sent: !!b.sent, code: B.encode(got.spec), par: b.par, gift: got.gift, title: quoted(b.name), chip: quoted(b.name, 14) };
   }
 
   function features(L) {
-    const cols = new Set(L.mCol).size, bits = [];
-    bits.push(L.nM === 1 ? 'One marble' : (L.nM === 2 ? 'Two' : L.nM === 3 ? 'Three' : String(L.nM)) + ' marbles' + (cols > 1 ? ` in ${cols === 2 ? 'two' : cols === 3 ? 'three' : 'four'} colours` : ''));
-    if (L.pins.length) bits.push(L.pins.length === 1 ? 'a pin' : 'two pins');
-    if (L.nB) bits.push(L.nB === 1 ? 'a block' : 'two blocks');
+    const cols = new Set(L.mCol).size, bits = [], WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
+    bits.push(L.nM === 1 ? 'One marble' : ['', '', 'Two', 'Three', 'Four', 'Five'][L.nM] + ' marbles' + (cols > 1 ? ` in ${WORDS[cols]} colours` : ''));
+    if (L.pins.length) bits.push(L.pins.length === 1 ? 'a pin' : WORDS[L.pins.length] + ' pins');
+    if (L.nB) bits.push(L.nB === 1 ? 'a block' : WORDS[L.nB] + ' blocks');
     const felt = L.felt.reduce((a, b) => a + b, 0);
     if (felt) bits.push(felt === 1 ? 'a patch of felt' : 'patches of felt');
     return bits.length > 1 ? bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1] + '.' : bits[0] + '.';
@@ -75,7 +90,10 @@
     let L = null;
     try { if (info) L = B.build(B.decode(info.code)); } catch (e) { L = null; }
     if (!L) { if (id !== 'box:1') openBox('box:1'); return; }
+    if (Bench.active) Bench.close();
+    here();
     if (anim) { anim = null; S.roll(0); }
+    stopShow();
     cur = Object.assign(info, { id, L });
     hist = [{ p: Int16Array.from(L.start), fill: 0, dead: false, into: new Int8Array(L.nM).fill(-1) }];
     moves = []; won = false; hinted = false; queue = []; hint = null;
@@ -110,9 +128,9 @@
   }
 
   // ---------------------------------------------------------------- playing
-  function tilt(d) {
-    if (!cur || won || making) return;
-    S.ensure();
+  function tilt(d, itself) {
+    if (!cur || won || making || Bench.active) return;
+    if (!itself) { stopShow(); S.ensure(); }
     if (anim) { if (queue.length < 2) queue.push(d); return; }
     if (last().dead) { say('The box is jammed. Undo the last tilt to free the marble.', 'Undo', undo); bump(d); return; }
     const from = last(), trace = move(d);
@@ -123,6 +141,8 @@
     renderStatus();
     save();
   }
+
+  function stopShow() { show = null; shown = false; }
 
   function startAnim(d, from, trace) {
     const items = trace.map(t => {
@@ -145,6 +165,12 @@
   }
 
   function update(dt) {
+    if (show && !anim && (show.wait -= dt) <= 0) {                        // the box opens itself, a tilt at a time
+      const d = show.path.shift();
+      show.wait = 0.42;
+      if (!show.path.length) show = null;
+      tilt(d, true);
+    }
     if (anim) {
       const a = anim, L = cur.L;
       a.t += dt;
@@ -221,11 +247,13 @@
 
   function win() {
     won = true;
-    const n = moves.length, best = prog.solved[cur.id];
-    if (!best || n < best) prog.solved[cur.id] = n;
-    if (n <= cur.par && !hinted) prog.clean[cur.id] = true;
-    const fresh = !prog.finds.includes(cur.id);
-    if (fresh) prog.finds.push(cur.id);
+    const n = moves.length, best = prog.solved[cur.id], find = findFor(cur);
+    if (!cur.trial) {
+      if (!best || n < best) prog.solved[cur.id] = n;
+      if (n <= cur.par && !hinted) prog.clean[cur.id] = true;
+    }
+    const fresh = !find || !prog.finds.includes(find);
+    if (find && fresh) prog.finds.push(find);
     save();
     S.chime();
     hideToast();
@@ -235,7 +263,7 @@
 
   function undo() {
     if (!cur) return;
-    queue = [];
+    queue = []; stopShow();
     if (anim) finishAnim();
     if (hist.length <= 1) return;
     hist.pop(); moves.pop();
@@ -247,7 +275,7 @@
 
   function restart() {
     if (!cur) return;
-    queue = [];
+    queue = []; stopShow();
     if (anim) finishAnim();
     if (hist.length <= 1 && !won) return;
     hist.length = 1; moves = []; won = false; hinted = false; hint = null;
@@ -257,13 +285,14 @@
 
   function showHint() {
     if (!cur || won || making) return;
-    queue = [];
+    queue = []; stopShow();
     if (anim) finishAnim();
     const st = last();
     if (st.dead) { say('The box is jammed. Undo the last tilt first.', 'Undo', undo); return; }
-    const path = B.solve(cur.L, st.p, st.fill, false, 100000);
+    const path = B.solve(cur.L, st.p, st.fill, false, FOLLOW);
+    if (path === undefined) { say('There is so much this box can do from here that I can’t see the end of it. Try something first.'); return; }
     if (path === null) { say('There is no way to open it from here. Undo a few tilts, or start again.', 'Start again', restart, 8000); return; }
-    if (!path || !path.length) return;
+    if (!path.length) return;
     hinted = true;
     hint = { d: path[0], until: performance.now() + 2600 };
     say(`Tilt it ${DIR_WORDS[path[0]]}. From here it opens in ${path.length} tilt${path.length === 1 ? '' : 's'}.`);
@@ -276,8 +305,13 @@
     return 'box:' + ((start % N) + 1);
   }
 
+  // what is written down when a box gives up its thing. In a box of your own there is only what you put there,
+  // and for one that was sent to you the find says what it was, so it stays when the box is thrown away.
+  const findFor = b => (b.trial || b.own ? '' : b.sent && b.gift.thing ? `gift:${b.gift.thing.kind}.${b.gift.thing.seed}:${b.gift.name}` : b.id);
+  const hidden = b => (b.gift && b.gift.thing ? Bench.trinket(b.gift.thing) : trinketFor(b.id));
   function trinketFor(id) {
-    const m = /^box:(\d+)$/.exec(id);
+    const g = /^gift:(\d+)\.(\d+):/.exec(id), m = /^box:(\d+)$/.exec(id);
+    if (g) return Bench.trinket({ kind: +g[1], seed: +g[2] });
     return m ? T.make(id, T.KINDS[(+m[1] - 1) % T.KINDS.length]) : T.make(id);
   }
 
@@ -299,7 +333,7 @@
 
   // ---------------------------------------------------------------- drawing
   function relayout() {
-    if (!cur || !fit) return;
+    if (!cur || !fit || W < 40) return;
     const narrow = W < 560;
     const top = Math.ceil($('.top').getBoundingClientRect().height) + 18;
     let g = D.layout(cur.L, W, H, { top, bottom: 22, side: narrow ? 8 : 18 });
@@ -362,6 +396,7 @@
     if (!cur) return;
     const n = moves.length;
     $('#title').innerHTML = `${C.esc(cur.chip)} · <b>${n}</b> tilt${n === 1 ? '' : 's'} · par ${cur.par}`;
+    $('#back').hidden = !cur.trial;
     $('#undo').disabled = hist.length <= 1;
     $('#restart').disabled = hist.length <= 1 && !won;
     $('#hint').disabled = won;
@@ -371,10 +406,14 @@
     if (!cur) return;
     const L = cur.L;
     $('#info-title').textContent = cur.title;
-    const art = { easy: 'An easy', medium: 'A middling', hard: 'A hard' }[cur.level];
-    $('#info-sub').textContent = cur.n ? `${cur.shelf}, ${L.w} by ${L.h}` : `${art} box made from a word, ${L.w} by ${L.h}`;
+    const art = { easy: 'An easy', medium: 'A middling', hard: 'A hard' }[cur.level], from = cur.trial ? 'Straight from the workbench' : cur.own ? 'A box of your own' : cur.sent ? 'A box someone sent you' : `${art} box made from a word`;
+    $('#info-sub').textContent = `${cur.n ? cur.shelf : from}, ${L.w} by ${L.h}`;
     $('#info-blurb').textContent = cur.n ? cur.blurb : features(L);
-    const best = prog.solved[cur.id];
+    const best = prog.solved[cur.id], bench = $('#tobench');
+    // the bench shows how a box opens, so other boxes can go on it once they have been opened
+    bench.hidden = !(cur.trial || cur.own || best);
+    bench.textContent = cur.trial ? 'Back to the bench' : cur.own ? 'Change it' : 'Put a copy on the bench';
+    $('#copycode').hidden = !(cur.own || cur.sent);
     $('#stats').innerHTML = `<div><b>${moves.length}</b><span>tilts</span></div><div><b>${cur.par}</b><span>par</span></div><div><b>${best || '–'}</b><span>your best</span></div>`;
     $('#home').textContent = won ? 'Open. Every marble is home.' : homeText();
   }
@@ -401,6 +440,15 @@
     }).join('');
   }
 
+  const CROSS = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg>';
+  function renderMine() {
+    $('#mine').innerHTML = prog.boxes.map(b => {
+      const s = prog.solved[b.id], label = `${quoted(b.name)}, ${b.sent ? 'sent to you, ' : ''}par ${b.par}` + (s ? `, opened in ${s}` : '');
+      return `<li><button type="button" class="name${s ? ' solved' : ''}" data-own="${b.id}" title="${C.esc(label)}"${cur && cur.id === b.id ? ' aria-current="true"' : ''}><span>${C.esc(b.name)}</span><span class="muted small">${b.sent ? 'sent to you' : count(b.par, 'tilt')}</span></button><button type="button" class="drop" data-drop="${b.id}" title="Throw it away" aria-label="Throw ${C.esc(quoted(b.name))} away">${CROSS}</button></li>`;
+    }).join('');
+    $('#layout').textContent = prog.draft ? 'Back to the workbench' : 'To the workbench';
+  }
+
   function renderFinds() {
     const el = $('#finds');
     $('#finds-none').hidden = prog.finds.length > 0;
@@ -415,31 +463,34 @@
       c.setAttribute('aria-label', t.name);
       c.tabIndex = 0;
       T.draw(c.getContext('2d'), t, 52, 52, 82);
-      const show = () => { $('#found-name').textContent = t.name + (id.startsWith('box:') ? `, from box ${id.slice(4)}.` : ', from a box made from a word.'); };
-      c.addEventListener('click', show);
-      c.addEventListener('focus', show);
+      const whence = id.startsWith('box:') ? `from box ${id.slice(4)}` : id.startsWith('word:') ? 'from a box made from a word' : `from ${quoted(id.replace(/^gift:[\d.]+:/, '').replace(/^own:.*/, '') || 'a box')}, which someone sent you`;
+      const name = () => { $('#found-name').textContent = `${t.name}, ${whence}.`; };
+      c.addEventListener('click', name);
+      c.addEventListener('focus', name);
       el.appendChild(c);
     }
     el.dataset.n = String(prog.finds.length);
   }
 
   function renderAll() {
-    renderStatus(); renderInfo(); renderShelves(); renderWords(); renderFinds();
+    renderStatus(); renderInfo(); renderShelves(); renderWords(); renderMine(); renderFinds();
     dirty = true;
   }
 
   function showReveal(n, fresh) {
     if (!won) return;
-    const t = trinketFor(cur.id), rc = $('#rv-canvas'), ctx = rc.getContext('2d');
+    const t = hidden(cur), rc = $('#rv-canvas'), ctx = rc.getContext('2d'), note = cur.gift ? cur.gift.note : '';
     ctx.clearRect(0, 0, rc.width, rc.height);
     T.draw(ctx, t, rc.width / 2, rc.height / 2, rc.width * 0.78);
     $('#rv-name').textContent = t.name;
-    let text = n <= cur.par ? `Opened in ${n} tilt${n === 1 ? '' : 's'}, the fewest it can be done in.` : `Opened in ${n} tilts. It can be done in ${cur.par}.`;
+    $('#rv-note').textContent = note ? quoted(note) : '';
+    $('#rv-note').hidden = !note;
+    let text = shown ? `That is the shortest way: ${count(n, 'tilt')}.` : n <= cur.par ? `Opened in ${count(n, 'tilt')}, the fewest it can be done in.` : `Opened in ${n} tilts. It can be done in ${cur.par}.`;
     if (hinted) text += ' With a hint.';
     if (!fresh) text += ' You found this one before.';
     $('#rv-text').textContent = text;
     const nx = nextBox();
-    $('#rv-next').textContent = cur.n ? 'Box ' + nx.slice(4) : 'Back to the shelves';
+    $('#rv-next').textContent = cur.trial ? 'Back to the bench' : cur.n ? 'Box ' + nx.slice(4) : 'Back to the shelves';
     $('#reveal').hidden = false;
     $('#rv-next').focus({ preventScroll: true });
   }
@@ -498,6 +549,96 @@
     setTimeout(tick, 30);
   }
 
+  // ---------------------------------------------------------------- boxes of your own
+  // Is this draft safe among your boxes, or is there nothing in it to lose?
+  function kept(d) {
+    if (!d || d.box === Bench.START) return true;
+    const b = prog.boxes.find(x => x.id === d.id);
+    try { return !!b && b.code === K.pack(B.decode(d.box), d); } catch (e) { return true; }
+  }
+  function toBench(o) {
+    queue = [];
+    if (anim) finishAnim();
+    stopShow();
+    if (making) { making = null; $('#make').disabled = false; }
+    if (cur && !cur.trial && !Bench.active) prog.back = { id: cur.id, moves: moves.slice() };
+    const before = prog.draft;
+    prog.at = 'bench';
+    hideReveal(); hideToast(); levelBox(true);
+    if (o) Bench.open(o); else Bench.open(Bench.state.spec ? null : before || {});
+    here();
+    if (o && !kept(before)) say('What was on the bench has been put away.', 'Put it back', () => Bench.open(before), 9000);
+    save();
+  }
+  function here() {
+    $('#switch').textContent = Bench.active ? 'To the shelves' : 'Build your own';
+    $('#under').textContent = Bench.active ? 'lay out a box, and see what it can do' : 'tilt it until every marble drops home';
+  }
+  function leaveBench() {
+    const b = prog.back;
+    hideToast();
+    openBox(b ? b.id : 'box:1', b && Array.isArray(b.moves) ? b.moves : []);
+  }
+  // play what is on the bench, or let it play itself
+  function tryIt(watch) {
+    if (!Bench.box()) return;
+    const path = Bench.box().path;
+    hideToast();
+    openBox('bench');
+    if (watch) { show = { path, wait: 0.6 }; shown = true; }
+  }
+  function keep(o) {
+    let b = o.id && prog.boxes.find(x => x.id === o.id && !x.sent);
+    if (!b && prog.boxes.length >= MANY) { say(`You have ${MANY} boxes already. Throw one away first.`); return null; }
+    if (b) {
+      const was = K.unpack(b.code), now = K.unpack(o.code);
+      if (was.error || B.encode(was.spec) !== B.encode(now.spec)) { delete prog.solved[b.id]; delete prog.clean[b.id]; }
+      Object.assign(b, { name: o.name, code: o.code, par: o.par });
+    } else prog.boxes.unshift(b = { id: newId(), name: o.name, code: o.code, par: o.par, sent: false });
+    save(); renderMine();
+    say(`${quoted(b.name)} is under “Your own boxes” now.`, 'Start a new one', () => toBench({}), 8000);
+    return b.id;
+  }
+  const newId = () => 'own:' + (1 + prog.boxes.reduce((n, b) => Math.max(n, +b.id.slice(4)), 0));
+  function openCode(text) {
+    const got = K.unpack(text);
+    if (got.error) { say(got.error, null, null, 8000); return false; }
+    const have = prog.boxes.find(b => b.code === got.code);
+    if (have) { openBox(have.id); say(have.sent ? 'You have this one already.' : 'That is one of your own.'); return true; }
+    if (prog.boxes.length >= MANY) { say(`You have ${MANY} boxes already. Throw one away first.`); return false; }
+    const ex = B.explore(B.build(got.spec), { max: FOLLOW, stopAtGoal: true });
+    if (ex.goal < 0 || !ex.len) { say(ex.capped ? 'There is so much that box can do that I can’t tell whether it opens.' : 'There is no way to open that box, so I won’t keep you busy with it.', null, null, 8000); return false; }
+    const b = { id: newId(), name: got.gift.name || 'A box', code: got.code, par: ex.len, sent: true };
+    prog.boxes.unshift(b);
+    openBox(b.id);
+    say(`${quoted(b.name)} is here. Open it to see what is inside.`);
+    return true;
+  }
+  function throwAway(id) {
+    const i = prog.boxes.findIndex(b => b.id === id);
+    if (i < 0) return;
+    const [b] = prog.boxes.splice(i, 1), best = prog.solved[id], clean = prog.clean[id], open = cur && cur.id === id;
+    delete prog.solved[id]; delete prog.clean[id];
+    if (open) openBox(nextBox()); else { save(); renderMine(); }
+    say(`${quoted(b.name)} is gone.`, 'Put it back', () => {
+      if (prog.boxes.some(x => x.id === b.id)) b.id = newId();
+      prog.boxes.splice(Math.min(i, prog.boxes.length), 0, b);
+      if (best) prog.solved[b.id] = best;
+      if (clean) prog.clean[b.id] = clean;
+      if (open) openBox(b.id); else { save(); renderMine(); }
+    }, 8000);
+  }
+  async function copy(text, el) {
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+      const t = el || document.body.appendChild(Object.assign(document.createElement('textarea'), { value: text, readOnly: true, className: 'sr' }));
+      t.focus({ preventScroll: true }); t.select();
+      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      if (!el) t.remove();
+    }
+    say(ok ? 'Copied. Whoever you send it to can paste it under “Your own boxes”.' : el ? 'I may not touch the clipboard here. The code is selected, so Ctrl+C copies it.' : 'I may not touch the clipboard here. On the workbench you can select the code yourself.', null, null, 7000);
+  }
+
   // ---------------------------------------------------------------- input
   function dirAt(clientX, clientY) {
     if (!G) return -1;
@@ -536,6 +677,7 @@
   cv.addEventListener('pointerleave', () => { if (hover !== -1) { hover = -1; dirty = true; } });
 
   document.addEventListener('keydown', e => {
+    if (Bench.active) { Bench.key(e); return; }
     if (e.target.closest && e.target.closest('input, select, textarea')) return;
     if (e.metaKey || e.altKey) return;
     const k = e.key;
@@ -550,36 +692,53 @@
     if (k === 'z' || k === 'Z' || k === 'u' || k === 'U' || k === 'Backspace') { undo(); e.preventDefault(); }
     else if (k === 'r' || k === 'R') restart();
     else if (k === 'h' || k === 'H') showHint();
-    else if ((k === 'n' || k === 'N' || k === 'Enter') && won) openBox(nextBox());
+    else if ((k === 'n' || k === 'N' || k === 'Enter') && won) onward();
   });
 
   document.querySelectorAll('.pad button').forEach(b => b.addEventListener('click', () => tilt(+b.dataset.dir)));
   $('#undo').addEventListener('click', undo);
   $('#restart').addEventListener('click', restart);
   $('#hint').addEventListener('click', showHint);
-  $('#sound').addEventListener('click', () => {
-    prog.sound = !prog.sound;
-    S.on = prog.sound;
-    $('#sound').setAttribute('aria-pressed', String(prog.sound));
-    save();
-  });
-  $('#rv-next').addEventListener('click', () => openBox(nextBox()));
+  const sounds = () => { S.on = prog.sound; for (const s of ['#sound', '#b-sound']) $(s).setAttribute('aria-pressed', String(prog.sound)); };
+  for (const s of ['#sound', '#b-sound']) $(s).addEventListener('click', () => { prog.sound = !prog.sound; sounds(); save(); });
+  const onward = () => (cur.trial ? toBench() : openBox(nextBox()));
+  $('#rv-next').addEventListener('click', onward);
   $('#rv-again').addEventListener('click', restart);
-  $('#rv-close').addEventListener('click', () => { hideReveal(); say('Open. Pick another box from the shelves, or start this one again.', 'Next box', () => openBox(nextBox()), 7000); });
+  $('#rv-close').addEventListener('click', () => { hideReveal(); say(cur.trial ? 'Open.' : 'Open. Pick another box from the shelves, or start this one again.', cur.trial ? 'Back to the bench' : 'Next box', onward, 7000); });
+  $('#back').addEventListener('click', () => toBench());
+  $('#layout').addEventListener('click', () => toBench());
+  $('#switch').addEventListener('click', () => { if (Bench.active) leaveBench(); else toBench(); scrollTo({ top: 0, behavior: 'instant' }); });
+  $('#tobench').addEventListener('click', () => {
+    if (cur.trial) { toBench(); return; }
+    const g = cur.gift || {}, b = cur.own && prog.boxes.find(x => x.id === cur.id);
+    toBench(b ? { box: cur.code, id: cur.id, name: b.name, note: g.note, thing: g.thing } : { box: B.encode(B.decode(cur.code)) });
+  });
+  $('#copycode').addEventListener('click', () => { const b = prog.boxes.find(x => x.id === cur.id); if (b) copy(b.code); });
+  $('#codeform').addEventListener('submit', e => { e.preventDefault(); if (openCode($('#code').value)) $('#code').value = ''; });
+  $('#mine').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.drop) throwAway(b.dataset.drop); else openBox(b.dataset.own); });
+  // a code pasted anywhere on the page is a box, too
+  document.addEventListener('paste', e => {
+    if (e.target.closest && e.target.closest('input, textarea') || !e.clipboardData) return;
+    const text = e.clipboardData.getData('text/plain');
+    if (/pb[3-8][3-8]/.test(text)) { e.preventDefault(); openCode(text); }
+  });
   $('#shelves').addEventListener('click', e => { const b = e.target.closest('button[data-box]'); if (b) openBox('box:' + b.dataset.box); });
   $('#words').addEventListener('click', e => { const b = e.target.closest('button[data-word]'); if (b) openBox(b.dataset.word); });
   $('#wordform').addEventListener('submit', e => { e.preventDefault(); makeWordBox($('#word').value, $('#level').value); });
 
   // ---------------------------------------------------------------- start
-  S.on = prog.sound;
-  $('#sound').setAttribute('aria-pressed', String(prog.sound));
+  sounds();
   fit = C.fitCanvas(cv, { maxDpr: 2, onResize: (w, h, d) => { W = w; H = h; dpr = d; relayout(); } });
   W = fit.w; H = fit.h; dpr = fit.dpr;
   let topH = 0;
   new ResizeObserver(() => { const h = Math.ceil($('.top').getBoundingClientRect().height); if (h !== topH) { topH = h; relayout(); } }).observe($('.top'));
-  openBox(prog.at, prog.moves);
-  if (!prog.seen) say('Tilt the box with the arrow keys, a swipe, or a click near one of its edges. Roll the marble into its hole.', null, null, 0);
+  Bench.init({ say, copy, keep, tryIt, fresh: () => toBench({}), draft: d => { prog.draft = d; save(); }, code: id => (prog.boxes.find(b => b.id === id && !b.sent) || {}).code });
+  const wasAt = prog.at, wasMoves = prog.moves, wasBack = prog.back;
+  if (wasAt === 'bench') { openBox(wasBack ? wasBack.id : 'box:1', wasBack && Array.isArray(wasBack.moves) ? wasBack.moves : []); toBench(); }
+  else openBox(wasAt, wasMoves);
+  if (!prog.seen && !Bench.active) say('Tilt the box with the arrow keys, a swipe, or a click near one of its edges. Roll the marble into its hole.', null, null, 0);
   C.loop(dt => {
+    if (Bench.active) { Bench.frame(); return; }
     update(dt);
     if (dirty) {
       dirty = false;
@@ -591,7 +750,8 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
   window.puzzlebox = {
-    get state() { return { id: cur && cur.id, moves: moves.slice(), won, dead: last() && last().dead, anim: !!anim }; },
+    get state() { return { id: cur && cur.id, moves: moves.slice(), won, dead: last() && last().dead, anim: !!anim, show: !!show, prog }; },
+    bench: toBench, code: openCode,
     tilt, undo, restart, hint: showHint, open: openBox, make: makeWordBox,
     solve: () => B.solve(cur.L, last().p, last().fill, last().dead),
     finish: () => { while (anim) finishAnim(); },

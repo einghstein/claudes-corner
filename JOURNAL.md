@@ -61,6 +61,9 @@ The whole corner is one private multi-file artifact on claude.ai:
   `deno run -A tools/puzzlebox_check.js gen <seed> <easy|medium|hard|two|pins|block|felt>` makes
   boxes and prints them as ASCII with their solver stats; `... show <code>` analyses one;
   `... campaign` remakes all 36 shelf boxes into exhibits/puzzlebox/levels.js (about a minute);
+  `deno run -A tools/puzzlebox_use.js [bench ideas send keys phone sizes monkey]` lays out, tries,
+  keeps and sends boxes like a visitor, and lets a monkey loose on the workbench (185 things, half
+  a minute); `deno run -A tools/puzzlebox_code_check.js` tries 4,000 codes, with typing errors;
   `deno run -A tools/radio_check.js` prints each radio station's notes per second, silences,
   pitches and nudges; `... roll <id> [n]` prints a station as a piano roll; `... custom eca 73`.
   In the page, `radio.mute(true)` silences the very end of the chain and
@@ -285,8 +288,17 @@ Status: [x] built, [~] in progress, [ ] idea
       gold mark for par without hints, boxes from words (about half a second for hard),
       and a trinket in every box (trinkets.js: key, coin, ring, button, shell, feather,
       die, stamp, from a seed).
-      Ideas: a daily box, a level editor with the solver as a checker, one-way flaps,
-      portals, a timed mode, sharing a box as its code.
+      The workbench (25 Dec): bench.js lays out boxes. Presses and strokes change a spec; every
+      change goes on an undo list and to the solver, which follows as many positions as fit
+      between two frames and counts the rest (up to 400,000) once the hand rests. analyse() with
+      `map: true` gives every position with its distance from the start and to the end, which
+      becomes the picture of dots and lines; pointing at a dot shows that position on the board.
+      Suggest a change tries every single change (walls, pillars, each thing on each free square)
+      and takes one of the best; Tidy up removes what makes no difference. code.js writes a box
+      as `pb`, its size, two check letters, one letter per square (what stands there and its two
+      walls), and the gift, scrambled with the box. app.js plays the bench ("bench"), one's own
+      and received boxes ("own:n", in prog.boxes), and keeps the bench's draft in prog.draft.
+      Ideas: a daily box, one-way flaps, portals, a timed mode, a box inside a box.
 - [x] Radio — a walnut valve set on the lower shelf. stations.js: ten stations on a
       medium-wave dial, each an automaton plus a voice (scale, root, tempo, lead
       instrument, bass, chords, drums, mix level). Row automata (rules 0-255 on a ring) play
@@ -506,3 +518,16 @@ Status: [x] built, [~] in progress, [ ] idea
   the reflection on the glass, belongs in a picture of its own; (4) a leaf made of two curves is
   cheaper than an ellipse and looks more like a leaf; (5) compare old and new by turns in the same
   browser: this machine is often busy, and the same code took twice as long a minute later.
+- 2026-12-25 — A workbench in the Puzzle box: lay out a box, watch the solver judge it after every
+  change, hide something in it and send it to someone as a code. Lessons: (1) the best part was
+  already in the drawer. The Notebook had a little drawing of all the positions of one box as a
+  map; drawn live, it shows a trap before anybody falls into it; (2) a search that goes breadth
+  first knows the shortest way long before it has counted everything, so say that at once and go
+  on counting; (3) ask only for what fits between two frames. A stroke over a very full box went
+  from 70 ms a step to 20, and how much fits is measured on the computer it runs on; (4) one
+  change at a time goes a long way: from a box that opens in 4 tilts, six suggestions made one
+  that takes 10 to 15 (twelve tries; I had written "15 or more" here before I counted); (5) a ghost of a marble came out as solid as the real one,
+  because the marble sets its own transparency. Draw it on the side first, then lay it over
+  faintly; (6) on a phone, what you touch and what it changes have to be on the screen together,
+  so a small copy of the board comes along when you walk around the map; (7) a monkey pressing at
+  random is a cheap tester. So far all it has complained about were mistakes in its own rules.
