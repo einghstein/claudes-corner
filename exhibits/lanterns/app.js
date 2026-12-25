@@ -1,15 +1,11 @@
 /* Lanterns — the page: the night garden, the pieces, previews of what a move would do, and
-   turns with the search, which runs in short slices so the page never freezes. */
+   turns with the other side (players.js). watch.js takes over when two of them play. */
 (function () {
   'use strict';
-  const C = window.Corner, $ = C.$, L = window.Lanterns, AI = window.LanternAI;
+  const C = window.Corner, $ = C.$, L = window.Lanterns, P = window.LanternPlayers;
   const reduced = C.reducedMotion();
   const SIZE = 7, SUPPLY = 12, N = SIZE * SIZE;
-  const LEVELS = {
-    gentle: { iters: 350, sample: true, name: 'Gentle' },
-    thoughtful: { iters: 3500, name: 'Thoughtful' },
-    fierce: { ms: 2600, name: 'Fierce' },
-  };
+  const LEVELS = P.ALL;
   const RGB = { you: [255, 155, 99], them: [143, 208, 255] };
   const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
   const mixc = (a, b, t) => [0, 1, 2].map(k => Math.round(a[k] + (b[k] - a[k]) * t));
@@ -17,17 +13,21 @@
   const words = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] || String(n);
 
   // ---------------------------------------------------------------- state
-  const prefs = Object.assign({ level: 'thoughtful', side: 1, thoughts: false }, C.store.get('lanterns:prefs', {}));
+  const prefs = Object.assign({ level: 'thoughtful', side: 1, thoughts: false, watch: false, pair: ['thoughtful', 'moth'], pace: 'steady', see: true }, C.store.get('lanterns:prefs', {}));
   if (!LEVELS[prefs.level]) prefs.level = 'thoughtful';
+  if (!Array.isArray(prefs.pair) || prefs.pair.length !== 2 || !prefs.pair.every(id => LEVELS[id])) prefs.pair = ['thoughtful', 'moth'];
+  if (!['slow', 'steady', 'quick'].includes(prefs.pace)) prefs.pace = 'steady';
   const record = C.store.get('lanterns:record', {}) || {};
-  let game = null;              // { seed, human, stones, moves, movers, s, counted }
+  let watch = null;             // watch.js, once it's there
+  let game = null;              // { seed, human, stones, moves, movers, s, counted, free }; free: doesn't go on the record
   let kind = 0;                 // the kind of lantern you're about to hang
-  let token = 0, thinking = null, hint = null, hinting = false;
+  let thinking = null, hint = null, hinting = false, advising = null;
   let hover = -1, armed = -1, cursor = 24, focused = false, preview = null;
   let fades = [], lastCell = -1, event = null;
   const savePrefs = () => C.store.set('lanterns:prefs', prefs);
   const colorOf = p => (p === game.human ? RGB.you : RGB.them);
 
+  const clean = seed => String(seed || '').trim().slice(0, 40) || C.seedWord();
   function build(seed, human, moves) {
     const stones = L.garden(C.rng('lanterns:' + seed), SIZE, SIZE);
     const s = L.create({ W: SIZE, H: SIZE, supply: SUPPLY, stones, shared: true, tie: 'first' });
@@ -37,17 +37,22 @@
       movers.push(s.toMove);
       L.play(s, m);
     }
-    return { seed, human, stones, moves: moves.slice(0, movers.length), movers, s, counted: false };
+    return { seed, human, stones, moves: moves.slice(0, movers.length), movers, s, counted: false, free: false };
   }
   function save() {
-    C.store.set('lanterns:game', { seed: game.seed, human: game.human, moves: game.moves, counted: game.counted });
+    C.store.set('lanterns:game', { seed: game.seed, human: game.human, moves: game.moves, counted: game.counted, free: game.free });
   }
-  function start(seed, human, moves, counted) {
-    token++; thinking = null; hint = null; hinting = false;
+  function quiet() {
+    if (thinking) thinking.stop();
+    if (advising) advising.stop();
+    thinking = advising = hint = null; hinting = false;
     fades = []; preview = null; armed = -1; event = null;
-    seed = String(seed || '').trim().slice(0, 40) || C.seedWord();
+  }
+  function start(seed, human, moves, counted, free) {
+    quiet();
+    seed = clean(seed);
     game = build(seed, human, moves || []);
-    game.counted = !!counted && game.s.over;
+    game.counted = !!counted && game.s.over; game.free = !!free;
     lastCell = game.moves.length ? game.moves[game.moves.length - 1] >> 1 : -1;
     $('#seed').value = seed;
     $('#side').value = String(human);
@@ -64,7 +69,8 @@
     else if (hover >= 0) setHover(hover);
   }
 
-  function play(m) {
+  // hang a lantern on the board, with what goes out fading away
+  function hang(m) {
     const s = game.s, mover = s.toMove;
     const waves = L.play(s, m, true);
     game.moves.push(m); game.movers.push(mover);
@@ -77,77 +83,45 @@
       }
     });
     event = { mover, kind: m & 1, out, passed: s.passed };
+  }
+  function play(m) {
+    hang(m);
     hint = null; armed = -1; preview = null;
     save();
     next();
   }
 
   // ---------------------------------------------------------------- the other side thinks
-  // a message channel runs the next slice right away, without the 4 ms floor of nested timeouts
-  const soon = (() => {
-    const q = [], ch = new MessageChannel();
-    ch.port1.onmessage = () => { const f = q.shift(); if (f) f(); };
-    return f => { q.push(f); ch.port2.postMessage(0); };
-  })();
-  function runSearch(forHuman, done) {
-    const my = ++token;
-    const lvl = forHuman ? { iters: 2500 } : LEVELS[prefs.level];
-    const S = AI.createSearch(game.s);
-    const t0 = performance.now();
-    const th = { S, t0, counts: new Float32Array(N), iters: 0, best: -1, rate: 0.5, forHuman };
-    const slice = () => {
-      if (my !== token) return;
-      S.runFor(14);
-      th.counts.fill(0);
-      const st = S.stats();
-      for (const x of st) th.counts[x.move >> 1] += x.n;
-      th.best = st.length ? st[0].move : -1;
-      th.rate = st.length ? st[0].rate : 0.5;
-      th.iters = S.iterations;
-      const el = performance.now() - t0;
-      if (lvl.iters ? S.iterations < lvl.iters : el < lvl.ms) { soon(slice); refreshThinking(th); return; }
-      setTimeout(() => { if (my === token) done(choose(st, lvl), th); }, Math.max(0, (forHuman ? 300 : 750) - el));
-    };
-    setTimeout(slice, 40);
-    return th;
-  }
-  function choose(st, lvl) {
-    if (!st.length) return -1;
-    if (!lvl.sample) return st[0].move;
-    // the gentle player picks among what it looked at, favouring what it liked
-    let tot = 0;
-    for (const x of st) tot += x.n * x.n;
-    let r = Math.random() * tot;
-    for (const x of st) { r -= x.n * x.n; if (r <= 0) return x.move; }
-    return st[0].move;
-  }
   function think() {
-    thinking = runSearch(false, m => { thinking = null; if (m >= 0) play(m); else refresh(); });
+    const last = game.movers.lastIndexOf(game.human);
+    thinking = P.think(LEVELS[prefs.level], game.s, last < 0 ? -1 : game.moves[last], {
+      least: 750, step: refreshThinking,
+      done(m) { thinking = null; if (m >= 0) play(m); else refresh(); },
+    });
     refresh();
   }
   function askHint() {
     if (thinking || hinting || game.s.over || game.s.toMove !== game.human) return;
     hinting = true; hint = null;
     refresh();
-    runSearch(true, (m, th) => {
-      hinting = false;
+    advising = P.think({ iters: 2500 }, game.s, -1, { least: 300, done(m, th) {
+      hinting = false; advising = null;
       hint = { move: m, rate: th.rate };
       setKind(m & 1);
-      setHover(hover);
       refresh();
-    });
+    } });
   }
 
   function takeBack() {
     const i = game.movers.lastIndexOf(game.human);
     if (i < 0) return;
-    start(game.seed, game.human, game.moves.slice(0, i));
+    start(game.seed, game.human, game.moves.slice(0, i), false, game.free);
   }
 
   function finish() {
     const s = game.s, c = L.count(s), w = L.winner(s);
     const you = c[game.human], them = c[3 - game.human], won = w === game.human;
-    if (!game.counted) {
+    if (!game.counted && !game.free) {
       const r = record[prefs.level] || (record[prefs.level] = [0, 0]);
       r[won ? 0 : 1]++;
       C.store.set('lanterns:record', record);
@@ -170,12 +144,12 @@
     el.innerHTML = h;
   }
   function refreshThinking(th) {
-    if (th.forHuman) return;
-    const st = $('#status');
-    const pct = Math.round(th.rate * 100);
-    st.innerHTML = `They're thinking… <span class="muted">${C.fmt(th.iters)} games played out in its head so far. It rates its chances at ${pct}%.</span>`;
+    const who = LEVELS[prefs.level];
+    $('#status').innerHTML = `${who.name} ${who.busy} <span class="muted">${th.iters ? `${C.fmt(th.iters)} games played out in its head so far. It rates its chances at ${Math.round(th.rate * 100)}%.` : '&nbsp;'}</span>`;
   }
+  const say = text => { const el = $('#say'); if (el.textContent !== text) el.textContent = text; };
   function refresh() {
+    if (watching()) { watch.refresh(); return; }
     const s = game.s, h = game.human, q = 3 - h, c = L.count(s);
     $('#sc-you').innerHTML = `${c[h]} <small>burning</small>`;
     $('#sc-them').innerHTML = `${c[q]} <small>burning</small>`;
@@ -184,21 +158,24 @@
     $('#who-you').classList.toggle('turn', !s.over && s.toMove === h);
     $('#who-them').classList.toggle('turn', !s.over && s.toMove === q);
     $('#who-you .name').textContent = h === 1 ? 'You, first' : 'You, second';
-    $('#who-them .name').textContent = h === 1 ? 'The other side, second' : 'The other side, first';
+    $('#who-them .name').textContent = `${LEVELS[prefs.level].name}, ${h === 1 ? 'second' : 'first'}`;
+    $('#about-2').textContent = LEVELS[prefs.level].about;
     const st = $('#status');
     if (s.over) {
       const w = L.winner(s);
       st.innerHTML = `${w === h ? 'You win' : 'They win'}, ${c[h]} to ${c[q]}. <span class="muted">${describe()}</span>`;
+      say(st.textContent);
     } else if (thinking) refreshThinking(thinking);
     else if (hinting) st.innerHTML = `Your turn. <span class="muted">Looking for a good move for you…</span>`;
     else {
       const d = describe();
       const h1 = hint ? ` The hint: a ${KIND[hint.move & 1]} lantern on the ringed square.` : '';
       st.innerHTML = `Your turn. <span class="muted">${d || 'Hover over a square to see what a lantern there would do.'}${h1}</span>`;
+      say(`${d}${h1} Your turn.`);
     }
     $('#undo').disabled = game.movers.indexOf(h) < 0;
     $('#hint').disabled = !!(thinking || hinting || s.over || s.toMove !== h);
-    const rec = Object.keys(LEVELS).filter(k => record[k]).map(k => `${LEVELS[k].name} ${record[k][0]}–${record[k][1]}`);
+    const rec = P.order.filter(k => record[k]).map(k => `${LEVELS[k].name} ${record[k][0]}–${record[k][1]}`);
     $('#record').textContent = rec.length ? `Your record (won–lost): ${rec.join(' · ')}` : '';
   }
   function describe() {
@@ -217,7 +194,7 @@
   // ---------------------------------------------------------------- previews
   function computePreview(i) {
     const s = game.s, p = game.human;
-    if (i < 0 || s.over || s.toMove !== p || thinking || s.cell[i] !== 0) return null;
+    if (i < 0 || watching() || s.over || s.toMove !== p || thinking || s.cell[i] !== 0) return null;
     const legal = L.canPlace(s, p, i);
     const out = { them: [], you: [] };
     if (legal) {
@@ -230,6 +207,7 @@
     hover = i;
     preview = computePreview(i);
     const tip = $('#tip');
+    if (watching()) { const p = i < 0 ? 0 : game.s.cell[i]; tip.textContent = p === 3 ? 'A stone. Light stops here.' : p ? `One of ${watch.name(p)}’s.` : ''; return; }
     if (!game || game.s.over) { tip.textContent = ''; return; }
     if (i < 0 || game.s.toMove !== game.human || thinking) { tip.textContent = ''; return; }
     const s = game.s;
@@ -251,7 +229,7 @@
   }
   function tryPlace(i) {
     const s = game.s;
-    if (i < 0 || s.over || thinking || hinting || s.toMove !== game.human) return;
+    if (i < 0 || watching() || s.over || thinking || hinting || s.toMove !== game.human) return;
     if (s.cell[i] !== 0) return;
     if (!L.canPlace(s, game.human, i)) { setHover(i); return; }
     play(i * 2 + kind);
@@ -394,18 +372,19 @@
     const t = performance.now(), s = game.s, cs = G.cs;
     ctx.drawImage(ground, 0, 0, W, H);
     light();
-    // what the other side is weighing
-    const th = thinking && prefs.thoughts ? thinking : null;
-    if (th && th.iters) {
+    // what the player whose turn it is is weighing
+    const th = watching() ? prefs.see && watch.thinking : prefs.thoughts && thinking;
+    if (th && th.best >= 0) {
+      const col = colorOf(th.by);
       let max = 1;
       for (let i = 0; i < N; i++) if (th.counts[i] > max) max = th.counts[i];
       for (let i = 0; i < N; i++) {
         const v = Math.pow(th.counts[i] / max, 2);      // squared, so its favourites stand out
         if (v < 0.004) continue;
-        ctx.fillStyle = rgba(RGB.them, 0.1 + 0.45 * v);
+        ctx.fillStyle = rgba(col, 0.1 + 0.45 * v);
         ctx.beginPath(); ctx.arc(X(i), Y(i), cs * (0.04 + 0.3 * Math.sqrt(v)), 0, C.TAU); ctx.fill();
       }
-      if (th.best >= 0) ring(th.best >> 1, RGB.them, 0.9, 0.38, true);
+      ring(th.best >> 1, col, 0.9, 0.38, true);
     }
     // preview beams under the pieces
     if (preview && preview.legal) {
@@ -481,6 +460,7 @@
   cv.addEventListener('focus', () => { focused = cv.matches(':focus-visible'); if (focused) setHover(cursor); });
   cv.addEventListener('blur', () => { focused = false; setHover(-1); });
   cv.addEventListener('keydown', e => {
+    if (watching()) return;
     const k = e.key;
     let dx = 0, dy = 0;
     if (k === 'ArrowLeft') dx = -1; else if (k === 'ArrowRight') dx = 1; else if (k === 'ArrowUp') dy = -1; else if (k === 'ArrowDown') dy = 1;
@@ -492,7 +472,7 @@
     } else if (k === 'Enter' || k === ' ') { e.preventDefault(); tryPlace(cursor); }
   });
   document.addEventListener('keydown', e => {
-    if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName)) return;
+    if (watching() || /INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName)) return;
     if (e.key === '1' || e.key === 's') setKind(0);
     else if (e.key === '2' || e.key === 'd') setKind(1);
     else if (e.key === 'x') setKind(1 - kind);
@@ -502,17 +482,72 @@
   $('#k1').addEventListener('click', () => setKind(1));
   $('#undo').addEventListener('click', takeBack);
   $('#hint').addEventListener('click', askHint);
-  $('#thoughts').checked = prefs.thoughts;
-  $('#thoughts').addEventListener('change', e => { prefs.thoughts = e.target.checked; savePrefs(); });
+  $('#thoughts').addEventListener('change', e => { prefs[watching() ? 'see' : 'thoughts'] = e.target.checked; savePrefs(); });
+  $('#level').innerHTML = P.order.map(id => `<option value="${id}">${LEVELS[id].name}</option>`).join('');
   $('#level').value = prefs.level;
   $('#level').addEventListener('change', e => { prefs.level = e.target.value; savePrefs(); refresh(); });
-  $('#side').addEventListener('change', e => { prefs.side = Number(e.target.value); savePrefs(); start(game.seed, prefs.side); });
-  $('#newgarden').addEventListener('click', () => start(C.seedWord(), prefs.side));
-  $('#seedform').addEventListener('submit', e => { e.preventDefault(); start($('#seed').value, prefs.side); });
+  $('#pace').value = prefs.pace;
+  $('#pace').addEventListener('change', e => { prefs.pace = e.target.value; savePrefs(); });
+  $('#side').addEventListener('change', e => {
+    if (e.target.value === 'watch') { look(); return; }
+    const was = watching(), side = Number(e.target.value);
+    prefs.side = side; mode(false);
+    const left = C.store.get('lanterns:game', null);       // the game you left to go and watch
+    if (was && left && left.human === side && Array.isArray(left.moves) && left.moves.length && !left.counted) start(left.seed, side, left.moves, false, left.free);
+    else start(game.seed, side);
+  });
+  $('#newgarden').addEventListener('click', () => { const seed = C.seedWord(); if (watching()) watch.open(seed, prefs.pair); else start(seed, prefs.side); });
+  $('#seedform').addEventListener('submit', e => { e.preventDefault(); if (watching()) watch.open(clean($('#seed').value), prefs.pair); else start($('#seed').value, prefs.side); });
+
+  // ---------------------------------------------------------------- playing or watching
+  function look() {
+    const left = C.store.get('lanterns:watch', null), seed = game.seed;
+    mode(true);
+    if (left && left.seed === seed && String(left.who) === String(prefs.pair)) watch.open(seed, prefs.pair, left); else watch.open(seed, prefs.pair);
+  }
+  $('#w-learn').addEventListener('click', () => { look(); $('#wrap').scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' }); });
+  function watching() { return !!(watch && watch.on); }
+  function mode(w) {
+    prefs.watch = w; savePrefs();
+    if (!w && watch.on) watch.close();
+    quiet(); hover = -1;
+    for (const el of document.querySelectorAll('[data-mode]')) el.hidden = (el.dataset.mode === 'watch') !== w;
+    $('.side').toggleAttribute('data-watch', w);
+    $('#side').value = w ? 'watch' : String(prefs.side);
+    $('#thoughts').checked = w ? prefs.see : prefs.thoughts;
+    $('#thoughts-of').textContent = w ? 'Show their thinking' : 'Show its thinking';
+    $('#tip').textContent = '';
+  }
+  watch = window.LanternWatch({
+    prefs, hand, hang, say,
+    get game() { return game; }, get event() { return event; },
+    // the garden as it stood after these moves, with nothing moving
+    show(seed, moves) {
+      quiet();
+      const same = game && game.seed === seed;
+      const t = moves.length ? build(seed, 1, moves.slice(0, -1)) : null;
+      game = build(seed, 1, moves);
+      if (!same) { ground = null; $('#seed').value = seed; }
+      lastCell = game.moves.length ? game.moves[game.moves.length - 1] >> 1 : -1;
+      if (t && game.moves.length) {                          // what the last of them did, for the words
+        const m = moves[moves.length - 1], out = { 1: 0, 2: 0 }, mover = t.s.toMove;
+        for (const w of L.play(t.s, m, true)) out[w.who] += w.cells.length;
+        event = { mover, kind: m & 1, out, passed: t.s.passed };
+      }
+      return game;
+    },
+    again(seed, who) { prefs.pair = who; savePrefs(); watch.open(seed, who); },
+    // you sit down yourself, in the middle of it
+    take(seed, side, moves, foe) { prefs.side = side; prefs.level = foe; $('#level').value = foe; mode(false); start(seed, side, moves, false, true); },
+  });
 
   C.loop(draw);
-  const saved = C.store.get('lanterns:game', null);
-  if (saved && saved.seed && (saved.human === 1 || saved.human === 2) && Array.isArray(saved.moves)) start(saved.seed, saved.human, saved.moves, saved.counted);
+  const saved = C.store.get('lanterns:game', null), seen = C.store.get('lanterns:watch', null);
+  mode(!!prefs.watch);
+  if (prefs.watch) {
+    if (seen && seen.seed && Array.isArray(seen.who) && seen.who.length === 2 && seen.who.every(id => LEVELS[id])) { prefs.pair = seen.who; watch.open(seen.seed, seen.who, seen); }
+    else watch.open(C.seedWord(), prefs.pair);
+  } else if (saved && saved.seed && (saved.human === 1 || saved.human === 2) && Array.isArray(saved.moves)) start(saved.seed, saved.human, saved.moves, saved.counted, saved.free);
   else start(C.seedWord(), prefs.side);
-  window.lanterns = { get game() { return game; }, play, start, setKind, get thinking() { return thinking; } };
+  window.lanterns = { get game() { return game; }, play, start, setKind, watch, get thinking() { return thinking; } };
 })();

@@ -53,6 +53,15 @@
     };
   }
 
+  // the same, into a state that's already there: the search does this for every game it imagines
+  function copy(t, s) {
+    t.cell.set(s.cell); t.kind.set(s.kind); t.lit[1].set(s.lit[1]); t.lit[2].set(s.lit[2]);
+    t.supply[1] = s.supply[1]; t.supply[2] = s.supply[2];
+    t.toMove = s.toMove; t.ply = s.ply; t.over = s.over; t.passed = s.passed;
+    return t;
+  }
+
+  // all the light, from scratch
   function relight(s) {
     const { cell, kind, N } = s, l1 = s.lit[1], l2 = s.lit[2], st = s.rays.start, rc = s.rays.cells;
     l1.fill(0); l2.fill(0);
@@ -68,6 +77,38 @@
         }
       }
     }
+  }
+
+  // add n to the light of p along one ray, up to and including the first thing in its way
+  function shine(s, lit, i, d, n) {
+    const st = s.rays.start, rc = s.rays.cells, cell = s.cell, e = st[i * 8 + d + 1];
+    for (let r = st[i * 8 + d]; r < e; r++) { const j = rc[r]; lit[j] += n; if (cell[j] !== 0) return; }
+  }
+  // Whatever stands at i begins (n = -1) or stops (n = 1) to block the light that comes through:
+  // look each way for the first thing there; if it's a lantern shining this way, its light
+  // on the far side of i changes. DIRS holds opposite directions as (0,1) (2,3) (4,7) (5,6).
+  const BACK = [1, 0, 3, 2, 7, 6, 5, 4];
+  function through(s, i, n) {
+    const st = s.rays.start, rc = s.rays.cells, cell = s.cell, kind = s.kind;
+    for (let d = 0; d < 8; d++) {
+      for (let r = st[i * 8 + d], e = st[i * 8 + d + 1]; r < e; r++) {
+        const j = rc[r], p = cell[j];
+        if (p === 0) continue;
+        if (p !== 3 && kind[j] === d >> 2) shine(s, s.lit[p], i, BACK[d], n);
+        break;
+      }
+    }
+  }
+  function hang(s, i, p, k) {
+    through(s, i, -1);
+    s.cell[i] = p; s.kind[i] = k;
+    for (let d = k * 4; d < k * 4 + 4; d++) shine(s, s.lit[p], i, d, 1);
+  }
+  function putOut(s, i) {
+    const p = s.cell[i], k = s.kind[i];
+    for (let d = k * 4; d < k * 4 + 4; d++) shine(s, s.lit[p], i, d, -1);
+    s.cell[i] = 0;
+    through(s, i, 1);
   }
 
   // which cells light falls on from a single lantern at i (for drawing beams and previews)
@@ -100,30 +141,30 @@
     return n;
   }
 
+  // every lantern of `who` in too much of `by`'s light goes out at once, which may let light
+  // through to more of them, so again until none is left
+  const dying = new Int16Array(400);
+  function darken(s, who, by, waves) {
+    const lit = s.lit[by], cell = s.cell, th = s.threshold, N = s.N;
+    for (;;) {
+      let n = 0;
+      for (let j = 0; j < N; j++) if (lit[j] >= th && cell[j] === who) dying[n++] = j;
+      if (!n) return;
+      if (waves) waves.push({ who, cells: Array.from(dying.subarray(0, n)) });
+      for (let k = 0; k < n; k++) putOut(s, dying[k]);
+    }
+  }
+
   // play a move; with record, returns the lanterns that went out, in waves: [{ who, cells }]
   function play(s, m, record) {
-    const i = m >> 1, k = m & 1, p = s.toMove, q = 3 - p;
-    s.cell[i] = p; s.kind[i] = k; s.supply[p]--; s.ply++;
-    relight(s);
+    const p = s.toMove, q = 3 - p;
+    hang(s, m >> 1, p, m & 1);
+    s.supply[p]--; s.ply++;
     const waves = record ? [] : null;
-    const cell = s.cell, th = s.threshold;
     // the mover's light acts first; then a lantern of theirs that stands in two of the
     // other side's lights (only possible under the shared rule) goes out too
-    for (const [who, by] of [[q, p], [p, q]]) {
-      const lit = s.lit[by];
-      for (;;) {
-        let any = false, wave = null;
-        for (let j = 0; j < s.N; j++) {
-          if (cell[j] === who && lit[j] >= th) {
-            cell[j] = 0; any = true;
-            if (record) (wave || (wave = [])).push(j);
-          }
-        }
-        if (!any) break;
-        if (record) waves.push({ who, cells: wave });
-        relight(s);
-      }
-    }
+    darken(s, q, p, waves);
+    darken(s, p, q, waves);
     // the other player moves next if they can; otherwise this player goes again, or it's over
     if (hasMove(s, q)) { s.toMove = q; s.passed = 0; }
     else if (hasMove(s, p)) { s.toMove = p; s.passed = q; }
@@ -174,5 +215,5 @@
     return [...stones].sort((a, b) => a - b);
   }
 
-  window.Lanterns = { create, clone, relight, beam, canPlace, hasMove, legalMoves, play, count, glow, winner, garden, DIRS };
+  window.Lanterns = { create, clone, copy, relight, beam, canPlace, hasMove, legalMoves, play, count, glow, winner, garden, DIRS };
 })();

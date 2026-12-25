@@ -1,8 +1,27 @@
-// Self-play for Lanterns: deno run -A tools/lanterns_check.js [games] [itersA] [itersB] [supply] [size]
+// Self-play for Lanterns: deno run -A tools/lanterns_check.js [games] [itersA] [itersB] [supply] [size] [tie] [bonus] [shared]
+// and whether the light is always right: deno run -A tools/lanterns_check.js light [games]
 import { load } from './harness.js';
 await load('js/corner.js', 'exhibits/lanterns/game.js', 'exhibits/lanterns/ai.js');
 const L = globalThis.Lanterns, AI = globalThis.LanternAI, C = globalThis.Corner;
 const offset = +(Deno.env.get("OFFSET") || 0);
+if (Deno.args[0] === 'light') {
+  // play() only changes the light that a lantern changes; relight() works all of it out again.
+  // Random games on small and large gardens, both ways after every move.
+  const N = +(Deno.args[1] || 20000), r = C.rng('light'), buf = new Int16Array(400);
+  let moves = 0, outs = 0, bad = 0;
+  for (let g = 0; g < N && !bad; g++) {
+    const size = 5 + g % 5, s = L.create({ W: size, H: size, supply: 8 + g % 12, shared: g % 7 !== 3, stones: size > 5 ? L.garden(r, size, size) : [] });
+    while (!s.over && !bad) {
+      const n = L.legalMoves(s, buf), who = s.toMove, had = L.count(s), waves = L.play(s, buf[(r() * n) | 0], true), t = L.clone(s), c = L.count(s);
+      L.relight(t); moves++;
+      const gone = [0, 0, 0]; for (const w of waves) { outs += w.cells.length; gone[w.who] += w.cells.length; }
+      if (s.lit[1].join() !== t.lit[1].join() || s.lit[2].join() !== t.lit[2].join()) { bad++; console.log(`the light is wrong in game ${g}, move ${s.ply}`); }
+      if (c[who] !== had[who] + 1 - gone[who] || c[3 - who] !== had[3 - who] - gone[3 - who]) { bad++; console.log(`lanterns don't add up in game ${g}, move ${s.ply}`); }
+    }
+  }
+  console.log(`${moves} moves, ${outs} lanterns put out: ${bad ? 'WRONG' : 'the light was right after every one'}`);
+  Deno.exit(bad ? 1 : 0);
+}
 const games = +(Deno.args[0] || 20), itA = +(Deno.args[1] || 2000), itB = +(Deno.args[2] || itA);
 const supply = +(Deno.args[3] || 12), size = +(Deno.args[4] || 7), tie = Deno.args[5] || 'second', bonus = +(Deno.args[6] || 0), shared = Deno.args[7] === 'shared';
 const tot = { placed: [0, 0, 0], lost: [0, 0, 0], left: [0, 0, 0] };

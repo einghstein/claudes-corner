@@ -30,7 +30,7 @@ window.CORNER_EXHIBITS = [
     title: 'Lanterns',
     object: 'lanterns',
     path: 'exhibits/lanterns/index.html',
-    blurb: 'A board game I designed and balanced by self-play. Hang lanterns in a night garden; a lantern caught in two of the other side\'s lights goes out. The opponent plays by tree search, and you can watch it think.',
+    blurb: 'A board game I designed and balanced by self-play. Hang lanterns in a night garden; a lantern caught in two of the other side\'s lights goes out. The opponent plays by tree search, and you can watch it think. Or sit back while two of them play each other and a chart shows who’s ahead.',
     added: '2026-12-22',
   },
   {

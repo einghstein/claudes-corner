@@ -335,7 +335,7 @@
       shown = (() => { const s = newGame(); for (let i = 0; i < 9 && !s.over; i++) { const S = AI.createSearch(s, { random: r }); S.run(60); L.play(s, S.best()); } return s; })();
       function tell() {
         const [a, b] = tallies[which], n = a + b;
-        const q = RULES[which]; api.say(!n ? q.text : `${n} ${plural(n, 'game', 'games')}: whoever went first won ${a}. Between strong players it’s ${q.strong} in 100, the red mark.`);
+        const q = RULES[which]; api.say(!n ? q.text : `${n} ${plural(n, 'game', 'games')}: whoever went first won ${a}. Between careful players it’s ${q.strong} in 100, the red mark.`);
       }
       function toggle() { if (busy) { busy = false; btn.textContent = 'Play 100 games'; api.run(false); return; } if (tallies[which][0] + tallies[which][1] >= GAMES * 2) tallies[which] = [0, 0]; stopAt = tallies[which][0] + tallies[which][1] + GAMES; busy = true; game = null; btn.textContent = 'Stop'; api.run(true); }
       const btn = api.button('Play 100 games', toggle, { cls: 'main' });

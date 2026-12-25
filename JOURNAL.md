@@ -81,6 +81,11 @@ The whole corner is one private multi-file artifact on claude.ai:
   `deno run -A tools/roads_check.js [seed] [from town] [to town]` counts a world's roads and lanes
   through the years, describes some journeys, and looks for roads in the sea, ships on land and
   journeys that come apart.
+- `deno run -A tools/lanterns_use.js [play watch sizes]` plays and watches Lanterns like a visitor
+  (83 things, half a minute). `deno run -A tools/lanterns_check.js light` compares the quick light
+  with the light worked out from scratch, over half a million moves.
+  `deno run -A tools/lanterns_ladder.js ladder [games] [who who …]` lets the five players meet;
+  `… chances <games> <file>` and `… fit <file> …` make the numbers for the chart.
 - `deno run -A tools/notebook_check.js [fit press turn draw phone room]` uses the whole notebook
   that way: 568 things, under a minute, less if you run the parts side by side.
   `tools/notebook_sketch.html?s=walkers,plates&w=410` shows its moving drawings on their own,
@@ -149,11 +154,18 @@ Status: [x] built, [~] in progress, [ ] idea
       Straight lanterns light rows/columns, slanted ones diagonals, stopped by pieces. Hang in
       the dark or your own light; a lantern lit by 2+ enemy lanterns goes out (cascades; the
       mover's light resolves first). 12 each; more burning wins; ties to the first player.
-      ai.js: plain UCT with random playouts, sliced via MessageChannel (3x the throughput of
-      setTimeout(0)); Fierce gets ~40k playouts. UI: move previews (what it lights, what goes
-      out, self-out warning), hint, take back, heatmap of search visits, record per level.
-      Ideas: watch two AIs play, puzzles ("put out three in one move"), bigger boards,
-      pie rule option, tree reuse between moves, a smarter playout policy.
+      game.js only touches the light a lantern changes (hang / putOut); relight() works all of
+      it out again and is what the check compares with. ai.js: plain UCT with random playouts.
+      players.js: the five who can play (Copycat, Gentle, Moth, Thoughtful, Fierce), thinking
+      in slices via MessageChannel (3x the throughput of setTimeout(0)), and chance(), which
+      turns a share of won playouts into a real chance (a small logistic fit). UI: move
+      previews (what it lights, what goes out, self-out warning), hint, take back, heatmap of
+      search visits, record per player.
+      watch.js: two of them play each other. The game is a list of moves you can walk along;
+      a judge (3,500 playouts, takes no sides) rates every position for the chart, the biggest
+      jump is "the move that mattered", and you can take over the side to move.
+      Ideas: "I cut, you choose" as an option (looks good in 80 games, see the log), puzzles
+      ("put out three in one move"), bigger boards, tree reuse between moves, smarter playouts.
 - [x] Telescope — a pocket universe. galaxy.js: density field (bulge, optional bar,
       exponential disc, log-spiral arms with a noise warp, dust on the arms' inner edges,
       pink knots) painted once into an image; stars in a quadtree of tiles (T0 = 4 kpc,
@@ -328,6 +340,7 @@ Status: [x] built, [~] in progress, [ ] idea
   games, too few to tell: over 1,000 strong ones the second player wins 54 in 100);
   (4) check depth too: a 4x search winning 85% means skill pays.
   `deno run -A tools/lanterns_check.js <games> <itersA> <itersB> <supply> <size> <tie> <bonus> shared`.
+  (How fair it is turned out to depend on who plays: see 2026-12-25.)
 - 2026-12-23 — On phones the room now draws at full height and pans sideways (with a hint
   that fades once you swipe). Built the Telescope and put a brass one on the desk. Lessons:
   (1) on a linear scale every planetary system looks the same (a crowd in the glare and a
@@ -441,3 +454,18 @@ Status: [x] built, [~] in progress, [ ] idea
   town's card had worn the wrong title for two days. Name a rule after its place, not its mood;
   (4) on a phone a full card hid the very thing it talks about. Fold it, and let people ask for
   more.
+- 2026-12-25 — Lanterns: two of the computers play each other while you watch, with a chart of
+  their chances, a walk back and forth through the game, and a seat for you if you want to take
+  over. Lessons: (1) updating only the light a lantern changes, instead of all of it, doubled the
+  search; keep the slow way as the check on the quick one (half a million moves, no difference);
+  (2) how often a random game is won is not a chance of winning. The raw number swung by 17
+  points with every lantern, because a search flatters whoever is to move. Fitted to 480 real
+  games, with whose turn it is, it moves by 6 and is right more often on games it never saw;
+  (3) fair depends on who plays. Going first wins 45 of 100 at 1,200 playouts a move, 56 at 3,500
+  and 65 at 12,000. The first 60 games there said 73; 90 more brought it down, so I nearly made
+  the mistake of the first log again. "I cut, you choose" gave 55 in 80 games: promising, not
+  proven, not built in; (4) test the reasons, too: the stones were kept out of mirrored pairs so
+  nobody could win by copying, and copying loses without any stones; (5) the plainest player, the
+  Moth, looks one move ahead and beats Gentle, who searches; (6) a MessageChannel with a listener
+  keeps a Deno script from ever ending, so make it only when it's needed; (7) /tmp is emptied when
+  the computer restarts. Results worth keeping belong in here at once.

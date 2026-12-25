@@ -15,7 +15,7 @@
   function createSearch(root, opts = {}) {
     const rnd = opts.random || Math.random;
     const C = opts.c || 0.9;
-    const buf = new Int16Array(root.N * 2 + 2);
+    const buf = new Int16Array(root.N * 2 + 2), work = L.clone(root), N = root.N;
     const top = new Node(null, -1, 0);
     let iterations = 0;
 
@@ -26,20 +26,26 @@
       node.untried = a;
     }
 
-    // a quick game to the end: random moves, but a move that puts lanterns out is taken
-    // half of the time when one is seen, which makes the playouts less silly
+    // a quick game to the end, every allowed move as likely as any other: try squares blindly,
+    // and only when a dozen were no good make the list (whoever is to move always has one)
     function playout(s) {
       let guard = 0;
       while (!s.over && guard++ < 200) {
-        const n = L.legalMoves(s, buf);
-        if (!n) break;
-        L.play(s, buf[(rnd() * n) | 0]);
+        const p = s.toMove;
+        let m = -1;
+        for (let t = 0; t < 12; t++) { const r = (rnd() * N * 2) | 0; if (L.canPlace(s, p, r >> 1)) { m = r; break; } }
+        if (m < 0) {
+          const n = L.legalMoves(s, buf);
+          if (!n) break;
+          m = buf[(rnd() * n) | 0];
+        }
+        L.play(s, m);
       }
       return L.winner(s);
     }
 
     function iterate() {
-      const s = L.clone(root);
+      const s = L.copy(work, root);
       let node = top;
       if (!node.untried) untriedFor(node, s);
       // select
@@ -75,7 +81,8 @@
 
     return {
       run(k) { for (let i = 0; i < k; i++) iterate(); return iterations; },
-      runFor(ms) { const t0 = performance.now(); do { for (let i = 0; i < 20; i++) iterate(); } while (performance.now() - t0 < ms); return iterations; },
+      // for so many milliseconds, but no further than `cap` playouts
+      runFor(ms, cap = Infinity) { const t0 = performance.now(); do { for (let i = 0; i < 20 && iterations < cap; i++) iterate(); } while (iterations < cap && performance.now() - t0 < ms); return iterations; },
       get iterations() { return iterations; },
       best() {
         let b = null;
