@@ -611,5 +611,6 @@
     draw(ctx, sp, { x: w / 2 + len * (tl - 0.05) / 2, y: h / 2 + (sp.dorsal === 'sail' ? 0 : len * sp.D * 0.05), len, face: 1, phase: opts.phase || 0.6, beat: 0.4, male, tint: opts.tint });
   }
 
-  window.Fish = { FAMILIES, FAMILY_LIST, makeSpecies, draw, portrait, outline, hslRgb };
+  // the last few are for shrimp.js, which names and colours its kinds the same way
+  window.Fish = { FAMILIES, FAMILY_LIST, makeSpecies, draw, portrait, outline, hslRgb, col, shiftL, pickRange, genusName, hueWord, LAT };
 })();

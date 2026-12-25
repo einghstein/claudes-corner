@@ -52,6 +52,10 @@ The whole corner is one private multi-file artifact on claude.ai:
   `deno run -A tools/annals_check.js <seed> [min importance]` prints a world's history and chronicle;
   `deno run -A tools/aquarium_check.js <seed> [biotope] [days]` runs a tank and prints its diary;
   `tools/fish_sheet.html?seed=x&family=angel` draws 24 species side by side;
+  `deno run -A tools/shrimp_check.js [seconds] [days] [seeds…]` watches shrimp step by step (bad
+  numbers, jumps, anyone stuck, buried or outside), then lets the days pass and counts the colony;
+  `tools/shrimp_sheet.html?seed=x&n=20` shows kinds and poses; `deno run -A tools/aquarium_use.js
+  [shrimp keep phone]` uses the page like a visitor (57 things, a quarter of a minute);
   `deno run -A tools/puzzlebox_check.js gen <seed> <easy|medium|hard|two|pins|block|felt>` makes
   boxes and prints them as ASCII with their solver stats; `... show <code>` analyses one;
   `... campaign` remakes all 36 shelf boxes into exhibits/puzzlebox/levels.js (about a minute);
@@ -229,8 +233,18 @@ Status: [x] built, [~] in progress, [ ] idea
       hide in cover; fry-eaters hunt what isn't hidden. Capacity 0.75 cm of fish a litre
       throttles spawning and hatching. A day is 240 s; catch-up runs life() while away
       (up to three days). State in aquarium:tank.
-      Ideas: a breeding tank to raise fry, water quality and plant growth, snails and
-      shrimp, a fish's family tree, crossing colour morphs, sounds of the bubbler.
+      Shrimp (25 Dec): shrimp.js draws them (eight patterns from a word; body, legs, feelers,
+      eggs, a saddle, an empty shell, all posed by numbers), crawl.js gives them their lives.
+      tank.js `paths(T)` turns stones, limbs, leaves and stems into lines to walk on, from the
+      same functions that draw them, and `onPath` finds a point on either side of one. Each
+      side has its own usable stretch (a to b) and knows whether it ends in the sand (sa, sb).
+      Modes: graze, eat (a wafer, up to 13 round it, or a crumb held in the claws), swim, dart,
+      fall, arrive, shed, seek (males after a freshly moulted female). Eggs are carried for
+      three days; the colony stops growing at 10 + litres/7. They hardly count towards the
+      tank's load, and fish ignore them unless five times their size. A save keeps what each
+      one holds on to, and the size of the tank.
+      Ideas: a breeding tank to raise fry, water quality and plant growth, snails,
+      a fish's family tree, crossing colour morphs, sounds of the bubbler.
 - [x] Notebook — in the desk drawer, which never quite gets shut. 16 spreads: a cover, a
       contents page, the room in pencil, one chapter for each thing in it, names, mistakes, and
       a page for the visitor. pages.js holds all the text (from this journal); each right page
@@ -469,3 +483,16 @@ Status: [x] built, [~] in progress, [ ] idea
   Moth, looks one move ahead and beats Gentle, who searches; (6) a MessageChannel with a listener
   keeps a Deno script from ever ending, so make it only when it's needed; (7) /tmp is emptied when
   the computer restarts. Results worth keeping belong in here at once.
+- 2026-12-25 — Shrimp in the Aquarium. They walk over everything, gather round a wafer, flick off
+  backwards, shed their shells and carry eggs. Lessons: (1) an animal that walks needs lines to
+  walk on, and the drawing code already knew them. Pulled out into functions that both use, so a
+  leaf that sways carries its shrimp along; the old and new pictures were the same to the pixel;
+  (2) four tanks passed, and the next four had a shrimp strolling along a limb under the sand.
+  Counting over 1,200 tanks showed one limb in ten dips into it. Try more seeds before trusting a
+  rule; (3) the top of a trunk comes out of the sand somewhere else than its underside, so each
+  side is measured on its own; (4) an upright leaf flipped from one side to the other in the
+  current, because its bend was taken from the way it swayed, not from the way it grows; (5) a
+  place in the tank means nothing without the tank's size, so that is saved too; (6) a message
+  that lies over the sand swallowed every click on what was behind it. Let clicks through;
+  (7) the check that failed now and then was itself wrong: it counted a shell left over from
+  before. A test that is right only most of the time is telling you something.

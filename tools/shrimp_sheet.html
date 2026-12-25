@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Shrimp sheet</title>
+<style>body{margin:0;background:#0d2430;color:#cfe;font:12px system-ui}#kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;padding:8px}
+figure{margin:0;background:#12303e;border-radius:6px;padding:4px}figure canvas{width:100%;height:110px;display:block}figcaption{padding:2px 4px}#poses{display:block;margin:0 8px 8px;background:#21505a;border-radius:6px}</style></head>
+<body><div id="kinds"></div><canvas id="poses"></canvas>
+<script src="../js/corner.js"></script><script src="../exhibits/aquarium/fish.js"></script><script src="../exhibits/aquarium/shrimp.js"></script>
+<script>
+// tools/shrimp_sheet.html?seed=x&n=20 : kinds of shrimp, then one of them in every pose, large and at the size it has in the tank
+const q = new URLSearchParams(location.search), base = q.get('seed') || 'sheet', n = +(q.get('n') || 20);
+for (let i = 0; i < n; i++) {
+  const sp = Shrimp.makeSpecies(base + i), f = document.createElement('figure'), cv = document.createElement('canvas'), cap = document.createElement('figcaption');
+  f.append(cv, cap); document.getElementById('kinds').append(f);
+  Shrimp.portrait(cv, sp, { male: i % 4 === 3, eggs: i % 5 === 1 ? 0.2 : i % 5 === 2 ? 0.9 : -1, saddle: i % 5 === 3 ? 1 : 0 });
+  cap.textContent = `${sp.common} · ${sp.genus} ${sp.epithet} · ${sp.L.toFixed(1)} cm · ${sp.pattern}`;
+}
+const cv = document.getElementById('poses'), W = innerWidth - 16, H = 380, d = devicePixelRatio || 1; cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.width = W * d; cv.height = H * d; const g = cv.getContext('2d'); g.scale(d, d);
+const POSES = [['standing', {}], ['walking', { walk: 0.55, stride: 1 }], ['swimming', { lift: 1, curl: -1, fanning: 1, fan: 0.3 }], ['a flick', { lift: 1, curl: 1 }], ['half curled', { lift: 0.6, curl: 0.5 }], ['with eggs', { eggs: 0.3, fanning: 0.6 }], ['uphill', { tilt: -0.9 }], ['hanging', { flip: true }], ['just moulted', { soft: 1 }], ['a shell', { shell: true }], ['young', { young: 1 }], ['turning', { yaw: 1.2 }]];
+const tint = { w: [38, 92, 84], f: 0.12, l: 0.95 }, a = Shrimp.makeSpecies(q.get('of') || base + 0), b = Shrimp.makeSpecies(q.get('of2') || base + 1);
+POSES.forEach(([name, o], i) => { const x = (i % 6 + 0.55) * W / 6, y = 90 + Math.floor(i / 6) * 120; Shrimp.draw(g, a, { x, y, len: 130, pick: 0.3, feel: 0.5, fan: 0.1, fanning: 0.2, tint, ...o }); g.fillStyle = '#cfe'; g.fillText(name, x - 30, y + 26); });
+[a, b].forEach((sp, r) => POSES.forEach(([, o], i) => Shrimp.draw(g, sp, { x: 40 + i * 80, y: 300 + r * 46, len: 38, pick: 0.3, feel: 0.5, fan: 0.1, fanning: 0.2, tint, ...o })));
+</script></body></html>

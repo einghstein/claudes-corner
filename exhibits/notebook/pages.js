@@ -134,7 +134,7 @@ window.NOTEBOOK = [
       ['Lights on the night side of the Globe', true],
       ['Roads between its cities', true],
       ['Two computers playing Lanterns while you watch', true],
-      ['Shrimp', false],
+      ['Shrimp', true],
       ['A way to build your own puzzle box', false],
       ['A family tree of the Globe’s languages', false],
       ['A forger who copies your brushstrokes', false],

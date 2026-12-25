@@ -1,7 +1,7 @@
 /* Aquarium — the page: the tank on screen, what clicks and taps do, the panel, the diary, keeping the tank between visits. */
 (function () {
   'use strict';
-  const C = window.Corner, FI = window.Fish, TK = window.Tank, LI = window.Life, $ = C.$, esc = C.esc;
+  const C = window.Corner, FI = window.Fish, SH = window.Shrimp, TK = window.Tank, CR = window.Crawl, LI = window.Life, $ = C.$, esc = C.esc;
   const TAU = Math.PI * 2;
   const KEY = 'aquarium:tank';
   const cv = $('#tank'), stage = $('#stage');
@@ -48,7 +48,8 @@
   const EGG = { plant: [44, 70, 62, 0.75], glass: [48, 40, 86, 0.9], rock: [24, 90, 58, 0.95], leaf: [24, 90, 58, 0.95], wood: [24, 90, 58, 0.95], nest: [40, 60, 80, 0.9] };
   function draw() {
     const v = scene.v, items = [];
-    for (const f of T.fish) items.push({ z: f.z, draw: g => drawFish(g, f) });
+    for (const f of T.fish) items.push(f.crawls ? { z: f.front, draw: g => drawShrimp(g, f) } : { z: f.z, draw: g => drawFish(g, f) });
+    for (const s of T.shells) items.push({ z: s.front, draw: g => drawShell(g, s) });
     for (const p of T.food) items.push({ z: p.z, draw: g => drawFood(g, p) });
     for (const c of T.clutches) items.push({ z: c.z, draw: g => drawEggs(g, c) });
     for (const n of T.nests) items.push({ z: n.z, draw: g => drawNest(g, n) });
@@ -57,9 +58,9 @@
     if (sel) {                                                        // a quiet ring round the chosen fish
       const f = T.fish.find(q => q.id === sel);
       if (f) {
-        const s = v.f(f.z) * v.px, r = Math.max(14, f.len * s * 0.75);
+        const m = f.crawls ? CR.middle(f) : f, s = v.f(f.z) * v.px, r = Math.max(14, f.len * s * (f.crawls ? 0.62 : 0.75));
         ctx.strokeStyle = 'rgba(200,240,255,0.55)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]);
-        ctx.beginPath(); ctx.arc(v.X(f.x, f.z), v.Y(f.y, f.z), r, 0, TAU); ctx.stroke();
+        ctx.beginPath(); ctx.arc(v.X(m.x, m.z), v.Y(m.y, m.z), r, 0, TAU); ctx.stroke();
         ctx.setLineDash([]);
       }
     }
@@ -78,8 +79,28 @@
       lod: len < 26,
     });
   }
+  const inWater = z => ({ w: scene.B.water, f: 0.05 + 0.42 * z / T.Dz, l: 0.9 });
+  function drawShrimp(g, f) {
+    const sp = T.sp[f.s], v = scene.v, s = v.f(f.z) * v.px, len = f.len * s, x = v.X(f.x, f.z), y = v.Y(f.y, f.z), alpha = selKind >= 0 && f.s !== selKind ? 0.3 : 1;
+    if (len < 2) return;
+    if (f.on === CR.SAND || f.on >= 0 && f.inset > 0.05) {              // the shade under it
+      g.fillStyle = `rgba(0,0,0,${0.2 * alpha})`; g.beginPath(); g.ellipse(x - Math.cos(f.yaw) * len * 0.12, y + 1, len * (0.12 + 0.24 * Math.abs(Math.cos(f.yaw))), Math.max(1, len * 0.04), f.tilt, 0, TAU); g.fill();
+    }
+    SH.draw(g, sp, Object.assign(CR.pose(T, f), { x, y, len, alpha, glow: f.id === sel, tint: inWater(f.z) }));
+  }
+  function drawShell(g, s) {
+    const v = scene.v, k = v.f(s.z) * v.px, fade = 1 - C.smoothstep(0.35, 0.7, T.day - s.t);
+    if (fade > 0.02) SH.draw(g, T.sp[s.s], { x: v.X(s.x, s.z), y: v.Y(s.y, s.z), len: s.len * k, yaw: s.yaw, tilt: s.tilt, curl: s.curl, male: s.male, shell: true, picking: 0, feel: s.t, alpha: fade * (selKind >= 0 && s.s !== selKind ? 0.3 : 1), tint: inWater(s.z) });
+  }
   function drawFood(g, p) {
     const v = scene.v, s = v.f(p.z) * v.px, x = v.X(p.x, p.z), y = v.Y(p.y, p.z);
+    if (p.kind === 'wafer') {
+      const r = CR.WAFER * Math.sqrt(Math.max(0.05, p.left)) * s, h = 0.26 * s;
+      g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(x, y + h * 0.4, r * 1.15, r * 0.46, 0, 0, TAU); g.fill();
+      g.fillStyle = '#3c4a22'; g.beginPath(); g.ellipse(x, y + h * 0.2, r, r * 0.4, 0, 0, Math.PI); g.lineTo(x - r, y - h * 0.8); g.lineTo(x + r, y - h * 0.8); g.closePath(); g.fill();
+      g.fillStyle = '#62763a'; g.beginPath(); g.ellipse(x, y - h * 0.8, r, r * 0.4, 0, 0, TAU); g.fill();
+      return;
+    }
     if (p.kind === 'pellet') {
       g.fillStyle = '#5a3a1e';
       g.beginPath(); g.arc(x, y, Math.max(1.2, 0.17 * s), 0, TAU); g.fill();
@@ -122,9 +143,9 @@
     const v = scene.v;
     let best = null, bd = 1e9;
     for (const f of T.fish) {
-      const s = v.f(f.z) * v.px, len = f.len * s, sp = T.sp[f.s];
-      const ex = x - v.X(f.x, f.z), ey = y - v.Y(f.y, f.z);
-      const rx = len * 0.62 + (touch ? 12 : 4), ry = len * Math.max(0.22, sp.D * 0.6) + (touch ? 12 : 4);
+      const s = v.f(f.z) * v.px, len = f.len * s, sp = T.sp[f.s], m = f.crawls ? CR.middle(f) : f, give = (touch ? 12 : 4) + (f.crawls ? 3 : 0);
+      const ex = x - v.X(m.x, m.z), ey = y - v.Y(m.y, m.z);
+      const up = f.crawls ? Math.abs(Math.sin(f.tilt)) : 0, rx = len * (f.crawls ? 0.45 - 0.2 * up : 0.62) + give, ry = len * (f.crawls ? 0.2 + 0.25 * up : Math.max(0.22, sp.D * 0.6)) + give;
       const q = (ex * ex) / (rx * rx) + (ey * ey) / (ry * ry);
       if (q < 1) { const score = q + f.z / T.Dz * 0.6; if (score < bd) { bd = score; best = f; } }
     }
@@ -177,13 +198,13 @@
   function renderTank() {
     const B = TK.BIOTOPES[T.biotope];
     $('#biotope').textContent = B.name;
-    $('#blurb').textContent = `${cap(B.blurb)}. Tank “${T.seed}”.`;
-    const n = T.fish.length, young = T.fish.filter(f => f.age < LI.matureAge(T.sp[f.s])).length;
+    $('#blurb').textContent = `${cap(B.blurb)}. Tank “${T.seed}”, ${Math.round(LI.litres(T))} litres.`;
+    const fish = T.fish.filter(f => !f.crawls), shrimp = T.fish.filter(f => f.crawls), n = fish.length, small = a => a.filter(f => f.age < LI.matureAge(T.sp[f.s])).length, young = small(fish), tiny = small(shrimp);
     const kinds = T.species.filter(s => !s.gone).length;
-    const fed = T.day - T.fedAt, hunger = n ? T.fish.reduce((a, f) => a + f.hunger, 0) / n : 0;
+    const fed = T.day - T.fedAt, hunger = n ? fish.reduce((a, f) => a + f.hunger, 0) / n : 0;
     $('#stats').innerHTML = `<div><b>${n}</b><span>fish${young ? `, ${young} young` : ''}</span></div>`
-      + `<div><b>${kinds}</b><span>kinds</span></div>`
-      + `<div><b>${Math.round(LI.litres(T))} L</b><span>of water</span></div>`;
+      + `<div><b>${shrimp.length}</b><span>shrimp${tiny ? `, ${tiny} young` : ''}</span></div>`
+      + `<div><b>${kinds}</b><span>kind${kinds === 1 ? '' : 's'}</span></div>`;
     const ld = LI.bioload(T), cp = LI.capacity(T), frac = ld / cp;
     const m = $('#meter');
     m.querySelector('i').style.width = Math.min(100, frac * 100).toFixed(1) + '%';
@@ -193,6 +214,7 @@
       + (hunger > 0.6 ? 'They are hungry.' : fed < 0.25 ? 'Just fed.' : hunger > 0.4 ? 'They could eat.' : 'Well fed.');
   }
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const portrait = (cv, sp, o) => (sp.F.crawls ? SH : FI).portrait(cv, sp, o);
   let kindSig = '';
   function renderKinds(force) {
     const counts = LI.counts(T);
@@ -208,7 +230,7 @@
         const li = document.createElement('li');
         li.innerHTML = `<button class="kind" data-k="${k}" aria-pressed="false"><canvas></canvas><span class="nm"><b>${esc(sp.common)}</b><i>${esc(sp.genus + ' ' + sp.epithet)}</i></span><span class="n"></span></button>`;
         ul.append(li);
-        requestAnimationFrame(() => FI.portrait(li.querySelector('canvas'), sp, { male: true }));
+        requestAnimationFrame(() => portrait(li.querySelector('canvas'), sp, { male: !sp.F.crawls }));
       });
     }
     ul.querySelectorAll('.kind').forEach(b => {
@@ -219,6 +241,9 @@
     const full = LI.bioload(T) > LI.capacity(T) * 0.92 || T.species.filter(s => !s.gone).length >= 9;
     $('#add').disabled = full;
     $('#add').title = full ? 'The tank is full. Rehome a kind of fish to make room.' : '';
+    const shrimps = T.sp.filter((s, k) => s.F.crawls && !T.species[k].gone).length, packed = shrimps > 1 || CR.crowd(T) > CR.most(T) - 6;
+    $('#add-shrimp').disabled = packed; $('#add-shrimp').textContent = shrimps ? 'More shrimp' : 'Add shrimp';
+    $('#add-shrimp').title = packed ? 'There are as many shrimp as the tank can feed.' : '';
   }
   $('#kinds').addEventListener('click', e => {
     const b = e.target.closest('.kind');
@@ -236,7 +261,9 @@
     renderAll();
   });
 
-  let cardSig = '';
+  $('#add-shrimp').addEventListener('click', () => { selKind = LI.addSpecies(T, 'shrimp'); sel = 0; renderAll(); });
+
+  let cardSig = '', cardOf = '';
   function renderCard(force) {
     const card = $('#card');
     const f = sel ? T.fish.find(q => q.id === sel) : null;
@@ -244,28 +271,29 @@
     const k = f ? f.s : selKind;
     if (k < 0) {
       if (cardSig !== 'none' || force) {
-        cardSig = 'none';
-        card.innerHTML = `<h2>Who's who</h2><p class="hint">Click a fish to see who it is, or a kind in the list below. Click the water's surface to drop food just there; tap anywhere else on the glass and the fish nearby will dart away.</p>`;
+        cardSig = cardOf = 'none';
+        card.innerHTML = `<h2>Who's who</h2><p class="hint">Click a fish or a shrimp to see who it is, or a kind in the list below. Click the water's surface to drop food just there; tap anywhere else on the glass and whoever is near will dart away.</p>`;
       }
       return;
     }
     const sp = T.sp[k], c = LI.counts(T)[k];
     const what = f ? `${f.male ? 'Male' : 'Female'} · ${ageWords(f.age)} · ${f.len.toFixed(1)} cm` : `${c.adults} adult${c.adults === 1 ? '' : 's'}${c.young ? `, ${c.young} young` : ''}${c.eggs ? `, ${c.eggs} eggs` : ''}`;
-    const sig = [k, f ? f.id : 0, what, f ? LI.describe(T, f) : '', f ? LI.hungerWord(f.hunger) : '', armed, selKind].join('|');
+    const n = c.adults + c.young, eggs = f && f.crawls && f.gravid >= 0 ? f.clutch : 0, who = [k, f ? f.id : 0, armed, selKind].join('|');
+    const sig = [who, what, n, eggs, f ? LI.describe(T, f) : '', f ? LI.hungerWord(f.hunger) : '', f && f.crawls ? `${f.saddle > 0.5} ${f.soft > 0.35}` : ''].join('|');
     if (sig === cardSig && !force) return;
-    const fresh = cardSig.split('|')[0] !== String(k) || cardSig.split('|')[1] !== String(f ? f.id : 0);
-    cardSig = sig;
-    const n = c.adults + c.young;
+    const fresh = cardOf.split('|').slice(0, 2).join() !== who.split('|').slice(0, 2).join(), same = who === cardOf && !force;
+    cardSig = sig; cardOf = who;
     const stats = f
-      ? `<div><b>${esc(LI.describe(T, f))}</b><span>doing</span></div><div><b>${LI.hungerWord(f.hunger)}</b><span>hunger</span></div><div><b>${n}</b><span>of its kind</span></div>`
+      ? `<div><b>${esc(LI.describe(T, f))}</b><span>doing</span></div><div><b>${LI.hungerWord(f.hunger)}</b><span>hunger</span></div>${eggs ? `<div><b>${eggs}</b><span>eggs with her</span></div>` : `<div><b>${n}</b><span>of its kind</span></div>`}`
       : `<div><b>${c.adults}</b><span>adults</span></div><div><b>${c.young}</b><span>young</span></div><div><b>${c.eggs}</b><span>eggs</span></div>`;
     const rehome = armed === k + 1 ? `Really rehome all ${n}?` : `Rehome the ${esc(LI.plural(sp, 2).toLowerCase())}`;
-    const html = `<canvas class="portrait"></canvas><div class="latin">${esc(sp.genus)} ${esc(sp.epithet)}</div><h2>${esc(sp.common)}</h2><p class="sub">${esc(what)}</p>`
+    if (same) {                                                       // the same card with other numbers: its buttons stay, for whoever is about to press one
+      card.querySelector('.sub').textContent = what; card.querySelector('.stats').innerHTML = stats; card.querySelector('[data-act=rehome]').textContent = rehome;
+    } else card.innerHTML = `<canvas class="portrait"></canvas><div class="latin">${esc(sp.genus)} ${esc(sp.epithet)}</div><h2>${esc(sp.common)}</h2><p class="sub">${esc(what)}</p>`
       + `<div class="stats">${stats}</div><ul class="traits">${LI.facts(T, k).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`
       + `<div class="actions">${f ? `<button data-act="kind" aria-pressed="${selKind === k}">Show its kind</button>` : ''}<button data-act="rehome">${rehome}</button>${f || selKind >= 0 ? '<button data-act="close">Done</button>' : ''}</div>`;
-    card.innerHTML = html;
     const pc = card.querySelector('.portrait');
-    FI.portrait(pc, sp, { male: f ? f.male : true, phase: fresh ? 0.6 : (T.time * 3) % TAU });
+    portrait(pc, sp, sp.F.crawls ? (f ? CR.pose(T, f) : { male: false }) : { male: f ? f.male : true, phase: fresh ? 0.6 : (T.time * 3) % TAU });
   }
   function ageWords(d) {
     if (d < 1) return 'hatched today';

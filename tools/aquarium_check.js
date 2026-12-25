@@ -1,6 +1,6 @@
 // A tank, headless: deno run -A tools/aquarium_check.js [seed] [biotope] [days]
 import { load } from './harness.js';
-await load('js/corner.js', 'exhibits/aquarium/fish.js', 'exhibits/aquarium/tank.js', 'exhibits/aquarium/life.js');
+await load('js/corner.js', 'exhibits/aquarium/fish.js', 'exhibits/aquarium/shrimp.js', 'exhibits/aquarium/tank.js', 'exhibits/aquarium/crawl.js', 'exhibits/aquarium/life.js');
 const seed = Deno.args[0] || 'test', biotope = Deno.args[1] || null, days = +(Deno.args[2] || 6);
 const T = Life.create(seed, biotope);
 Life.setSize(T, 110, 42, 40);

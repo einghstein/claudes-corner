@@ -2,7 +2,8 @@
    Exposes window.Life. Tank distances are in cm, time in real seconds; a tank day lasts DAY seconds. */
 (function () {
   'use strict';
-  const C = window.Corner, FI = window.Fish, TK = window.Tank;
+  const C = window.Corner, FI = window.Fish, TK = window.Tank, SH = window.Shrimp, CR = window.Crawl;
+  const makeSpecies = (seed, family) => family === 'shrimp' ? SH.makeSpecies(seed) : FI.makeSpecies(seed, family);
   const TAU = Math.PI * 2;
   const DAY = 240;                         // real seconds in a tank day
   const HUNGER = 0.38;                     // how much hungrier a fish gets in a day
@@ -24,10 +25,10 @@
   // A tank's volume is its own; how wide it looks depends on the window, so it can't come from that.
   const litres = T => T.vol || 160;
   const capacity = T => litres(T) * 0.75;                 // cm of fish the tank can keep
-  function bioload(T) { let s = 0; for (const f of T.fish) if (!f.dead) s += f.len || lengthOf(f, T.sp[f.s]); return s; }
+  function bioload(T) { let s = 0; for (const f of T.fish) if (!f.dead) s += (f.len || lengthOf(f, T.sp[f.s])) * (T.sp[f.s].F.load || 1); return s; }
   function plural(sp, n) {
     const c = sp.common;
-    if (n === 1 || /fish$/.test(c)) return c;
+    if (n === 1 || /fish$|shrimp$/.test(c)) return c;
     return /(ch|sh|s|x)$/.test(c) ? c + 'es' : c + 's';
   }
   const lower = s => s.charAt(0).toLowerCase() + s.slice(1);
@@ -41,12 +42,14 @@
     setSize(T, 100, 42, 38);
     const n = r.int(4, 6);
     for (let i = 0; i < n; i++) addSpecies(T, null, true);
-    note(T, `${TK.BIOTOPES[biotope].name} set up, with ${words(T.fish.length)} fish of ${words(n)} kinds.`);
+    const fish = T.fish.length;
+    if (C.rng('shrimp in:' + seed).chance(0.9)) addSpecies(T, 'shrimp', true);
+    note(T, `${TK.BIOTOPES[biotope].name} set up, with ${words(fish)} fish of ${words(n)} kinds${T.fish.length > fish ? ` and ${words(T.fish.length - fish)} shrimp` : ''}.`);
     return T;
   }
   function blank(seed, biotope) {
     return { v: 1, seed, biotope, layout: TK.layout(seed, biotope), day: 0.12, lt: 0.12, time: 0, light: 1, W: 100, H: 42, Dz: 38,
-      species: [], sp: [], goals: [], fish: [], food: [], clutches: [], nests: [], log: [], nextId: 1, nextSpecies: 0, fedAt: -9, lastEaten: -9 };
+      species: [], sp: [], goals: [], fish: [], food: [], clutches: [], nests: [], shells: [], log: [], nextId: 1, nextSpecies: 0, fedAt: -9, lastEaten: -9 };
   }
   function pickFamily(T, r) {
     const B = TK.BIOTOPES[T.biotope], fams = Object.keys(B.families), have = new Map();
@@ -57,18 +60,20 @@
     const r = C.rng('species:' + T.seed + ':' + T.nextSpecies);
     const fam = family || pickFamily(T, r);
     const seed = T.seed + '/' + T.nextSpecies++;
-    const sp = FI.makeSpecies(seed, fam);
+    const sp = makeSpecies(seed, fam);
     T.species.push({ seed, family: fam });
     T.sp.push(sp);
     const k = T.sp.length - 1;
     T.goals[k] = newGoal(T, sp, r);
     const room = capacity(T) * (initial ? 0.7 : 1) - bioload(T);
     let n = sp.group;
-    while (n > 2 && n * sp.L > room) n--;
+    if (sp.F.crawls) n = Math.max(4, Math.min(n, CR.most(T) - CR.crowd(T)));      // shrimp hardly count, but there's only so much to graze on
+    else while (n > 2 && n * sp.L > room) n--;
     const m = matureAge(sp);
     for (let i = 0; i < n; i++) {
       const age = initial ? (i >= 2 && r.chance(0.25) ? r.float(0.35, 0.8) : r.float(1, 3)) * m : r.float(1, 1.4) * m;
-      spawn(T, k, { male: n === 1 ? r.chance(0.5) : i % 2 === 0, age, hunger: r.float(0.1, 0.35), arriving: !initial, r });
+      const f = spawn(T, k, { male: n === 1 ? r.chance(0.5) : i % 2 === 0, age, hunger: r.float(0.1, 0.35), arriving: !initial, r });
+      if (f.crawls && !f.male && age > m) { f.saddle = r(); if (i % 4 === 1) { f.gravid = r.float(0, 2.4); f.clutch = r.int(16, 30); f.saddle = 0; } }    // some come with eggs
     }
     if (!initial) note(T, `${cap1(words(n))} ${lower(plural(sp, n))} arrived (${sp.genus} ${sp.epithet}).`, k);
     return k;
@@ -81,6 +86,7 @@
     T.fish = T.fish.filter(f => !f.dead);
     T.clutches = T.clutches.filter(c => c.s !== k);
     T.nests = T.nests.filter(c => c.s !== k);
+    T.shells = T.shells.filter(c => c.s !== k);
     T.species[k].gone = true;
     note(T, `The ${lower(plural(sp, 2))} went to a new home.`);
     return n;
@@ -104,6 +110,7 @@
       f.y = F.bottom ? fl + 0.5 : fl + (T.H - fl) * C.clamp(sp.zone + r.float(-0.1, 0.1), 0.08, 0.95);
     }
     f.hz = r.float(-0.3, 0.3); norm(f);
+    if (F.crawls) { CR.init(T, f); if (o.arriving) CR.dropIn(T, f); else if (o.at) CR.resume(T, f); else CR.place(T, f); }
     T.fish.push(f);
     return f;
   }
@@ -130,7 +137,8 @@
     T.solid = TK.solids(T);
     T.solid.woodBox = boxes(T.solid.wood);
     T.cover = TK.plantSpots(T);
-    for (const f of T.fish) keepIn(T, f, T.sp[f.s]);
+    CR.refit(T);
+    for (const f of T.fish) if (!f.crawls) keepIn(T, f, T.sp[f.s]);
     for (const p of T.food) { p.x = C.clamp(p.x, 0.5, W - 0.5); p.z = C.clamp(p.z, 0.5, Dz - 0.5); p.y = Math.min(p.y, H); }
     for (const c of T.clutches) { c.x = C.clamp(c.x, 1, W - 1); c.z = C.clamp(c.z, 0.3, Dz - 1); c.y = C.clamp(c.y, TK.floorY(T, c.x, c.z) + 0.3, H - 0.3); }
     for (const n of T.nests) { n.x = C.clamp(n.x, 3, W - 3); n.z = C.clamp(n.z, 2, Dz - 2); }
@@ -170,7 +178,8 @@
       const v = sp.speed * sp.L * 0.55 * dt;
       if (d > 1e-3) { g.x += ex / d * Math.min(d, v); g.y += ey / d * Math.min(d, v); g.z += ez / d * Math.min(d, v); }
     });
-    for (const f of T.fish) if (!f.dead) think(T, f, dt, light);
+    for (const f of T.fish) if (!f.dead) (f.crawls ? CR.think : think)(T, f, dt, light);
+    CR.stepShells(T, dt);
     life(T, dd, light);
     if (T.fish.some(f => f.dead)) T.fish = T.fish.filter(f => !f.dead);
   }
@@ -178,16 +187,17 @@
   function stepFood(T, dt) {
     for (const p of T.food) {
       p.t += dt;
+      if (p.held) { if (!byId(T, p.held)) p.held = 0; continue; }          // in some shrimp's claws
       const fl = TK.floorY(T, p.x, p.z);
       if (p.y <= fl + 0.15) { p.y = fl + 0.15; p.rest = true; }
       else if (p.float > 0) { p.float -= dt; p.x += p.vx * dt; p.z += p.vz * dt; }
       else {
-        const sink = p.kind === 'pellet' ? 3.2 : 0.75;
+        const sink = p.kind === 'pellet' ? 3.2 : p.kind === 'wafer' ? 5 : 0.75;
         p.y -= sink * dt;
-        p.x += Math.sin(p.t * 2.2 + p.ph) * 0.6 * dt * (p.kind === 'pellet' ? 0.2 : 1);
+        p.x += Math.sin(p.t * 2.2 + p.ph) * 0.6 * dt * (p.kind === 'flake' ? 1 : 0.2);
       }
       p.x = C.clamp(p.x, 0.5, T.W - 0.5); p.z = C.clamp(p.z, 0.5, T.Dz - 0.5);
-      if (p.rest && p.t > 150) p.gone = true;
+      if (p.rest && p.t > (p.kind === 'wafer' ? 400 : 150)) p.gone = true;
     }
     if (T.food.some(p => p.gone)) T.food = T.food.filter(p => !p.gone);
   }
@@ -229,7 +239,7 @@
     let sx = 0, sy = 0, sz = 0, ax = 0, ay = 0, az = 0, cx = 0, cy = 0, cz = 0, nn = 0, big = null, bigD = 1e9;
     const R = L * (3 + 5 * sp.school), R2 = R * R;
     for (const o of T.fish) {
-      if (o === f || o.dead) continue;
+      if (o === f || o.dead || o.crawls) continue;
       const ex = f.x - o.x, ey = f.y - o.y, ez = f.z - o.z, d2 = ex * ex + ey * ey + ez * ez;
       const sep = (L + o.len) * 0.55;
       if (d2 < sep * sep && d2 > 1e-8) { const d = Math.sqrt(d2), k = (sep - d) / sep / d; sx += ex * k; sy += ey * k; sz += ez * k; }
@@ -435,6 +445,7 @@
   const d0 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
   function byId(T, id) { if (!id) return null; for (const f of T.fish) if (f.id === id && !f.dead) return f; return null; }
   function frighten(f, x, y, z, amt) {
+    if (f.crawls) { CR.startle(f, x, y, z, amt); return; }
     if (amt <= f.fear) return;
     let ex = f.x - x, ey = f.y - y, ez = f.z - z;
     const d = Math.hypot(ex, ey, ez) || 1;
@@ -479,7 +490,7 @@
     const F = sp.F, range = 16 + 22 * f.hunger;
     let best = null, bd = range;
     for (const p of T.food) {
-      if (p.gone) continue;
+      if (p.gone || p.held) continue;
       if (F.bottom ? p.y > fl + 7 + (f.hunger > 0.6 ? 6 : 0) : p.rest && !F.keel ? f.hunger < 0.75 : false) continue;
       if (F.keel && p.y < T.H - 6) continue;
       const d = Math.hypot(p.x - f.x, (p.y - f.y) * 1.3, p.z - f.z);
@@ -504,8 +515,9 @@
       if (p.n <= 0) { f.food = null; }
       return;
     }
-    p.gone = true; f.food = null;
-    f.hunger = Math.max(0, f.hunger - (p.kind === 'pellet' ? 0.25 : 0.13));
+    if (p.kind === 'wafer') { p.left -= 0.09; p.gone = p.left <= 0.04; f.ft = 0.8 + Math.random(); } else p.gone = true;      // a mouthful of a wafer, all of anything smaller
+    f.food = null;
+    f.hunger = Math.max(0, f.hunger - (p.kind === 'flake' ? 0.13 : 0.25));
     f.snap = 0.18;
   }
   function hidden(T, o) {
@@ -524,7 +536,7 @@
   function findPrey(T, f, sp) {
     let best = null, bd = 14;
     for (const o of T.fish) {
-      if (o.dead || o === f || o.len > f.len * 0.35 || o.mother === f.id) continue;
+      if (o.dead || o === f || o.len > f.len * (o.crawls ? 0.2 : 0.35) || o.mother === f.id) continue;
       if (o.s === f.s && sp.F.eatsFry < 1) continue;
       const d = Math.hypot(o.x - f.x, o.y - f.y, o.z - f.z);
       if (d < bd && !hidden(T, o)) { bd = d; best = o; }
@@ -544,10 +556,12 @@
   }
 
   // ------------------------------------------------------------------ the slow things: hunger, age, courtship, eggs, birth, death
-  function life(T, dd, light) {
-    const cap = capacity(T), ld = bioload(T), room = C.clamp(2 * (1 - ld / cap), 0, 1);
+  function life(T, dd, light, away) {
+    const cap = capacity(T), ld = bioload(T), room = C.clamp(2 * (1 - ld / cap), 0, 1), born = [];
+    T.tell = (text, k) => note(T, text, k);
     for (const f of T.fish) {
       if (f.dead) continue;
+      if (f.crawls) { CR.live(T, f, dd, away, (mom, n) => born.push([mom, n])); continue; }
       const sp = T.sp[f.s];
       f.age += dd;
       f.hunger = Math.min(1, f.hunger + dd * HUNGER * (f.sleep > 0.5 ? 0.6 : 1));
@@ -570,6 +584,7 @@
       if (!male) continue;
       begin(T, f, male, sp);
     }
+    for (const [mom, n] of born) for (let i = 0; i < n; i++) { const c = spawn(T, mom.s, { age: 0, male: Math.random() < 0.5, hunger: 0.2, at: { x: C.clamp(mom.x + (Math.random() - 0.5) * 5, 1, T.W - 1), y: mom.y, z: C.clamp(mom.z + (Math.random() - 0.5) * 3, 1, T.Dz - 1.5) }, mother: mom.id }); c.hide = 0; }
     // eggs hatch
     for (const c of T.clutches) {
       if (c.done || c.n <= 0 || T.day < c.hatch) continue;
@@ -688,11 +703,13 @@
 
   // ------------------------------------------------------------------ things the keeper does
   function feed(T, x, z) {
-    const r = Math.random, live = T.fish.filter(f => !f.dead), bottom = live.filter(f => T.sp[f.s].F.bottom).length;
+    const r = Math.random, live = T.fish.filter(f => !f.dead && !f.crawls), bottom = live.filter(f => T.sp[f.s].F.bottom).length, shrimp = CR.crowd(T);
     x = x == null ? T.W * (0.4 + 0.2 * r()) : x; z = z == null ? T.Dz * 0.25 : z;
     const n = Math.min(70, 6 + Math.round((live.length - bottom) * 1.1 + r() * 4));
     for (let i = 0; i < n; i++) T.food.push({ kind: 'flake', x: C.clamp(x + (r() - 0.5) * 5, 1, T.W - 1), y: T.H - 0.15, z: C.clamp(z + (r() - 0.5) * 5, 0.8, T.Dz - 0.8), vx: (r() - 0.5) * 0.8, vz: (r() - 0.5) * 0.4, float: 3 + r() * 14, t: 0, ph: r() * TAU, rot: r() * TAU, c: r() });
     if (bottom) for (let i = 0, m = Math.min(24, 2 + Math.round(bottom * 0.9)); i < m; i++) T.food.push({ kind: 'pellet', x: C.clamp(x + (r() - 0.5) * 4, 1, T.W - 1), y: T.H - 0.2, z: C.clamp(z + (r() - 0.5) * 4, 0.8, T.Dz - 0.8), vx: 0, vz: 0, float: 0.5, t: 0, ph: r() * TAU, rot: 0, c: r() });
+    // a wafer of pressed algae for the shrimp, which lies there while they gather
+    if (shrimp) for (let i = 0, m = 1 + (shrimp > 16 ? 1 : 0); i < m; i++) if (T.food.filter(p => p.kind === 'wafer' && !p.gone).length < 3) T.food.push({ kind: 'wafer', left: 1, x: C.clamp(x + (r() - 0.5) * 14, 5, T.W - 5), y: T.H - 0.2, z: C.clamp(Math.min(z, T.Dz * 0.35) + (r() - 0.5) * 6, 3, T.Dz - 4), vx: 0, vz: 0, float: 0.4, t: 0, ph: r() * TAU, rot: 0, c: r() });
     if (T.food.length > 160) T.food.splice(0, T.food.length - 160);
     T.fedAt = T.day;
     // the hungry ones notice at once
@@ -716,6 +733,7 @@
 
   // ------------------------------------------------------------------ words about a fish
   function describe(T, f) {
+    if (f.crawls) return CR.describe(T, f);
     const sp = T.sp[f.s], F = sp.F, m = matureAge(sp);
     if (f.sleep > 0.6) return F.bottom || sp.nocturnal ? 'Resting through the day' : 'Asleep';
     if (f.fear > 0.35) return 'Startled';
@@ -739,6 +757,7 @@
   function hungerWord(h) { return h < 0.2 ? 'Full' : h < 0.45 ? 'Content' : h < 0.7 ? 'Hungry' : 'Very hungry'; }
   function facts(T, k) {
     const sp = T.sp[k], F = sp.F, out = [];
+    if (F.crawls) return CR.facts(sp);
     out.push(sp.school > 0.75 ? 'Schools tightly' : sp.school > 0.45 ? 'Keeps in a loose school' : sp.school > 0.15 ? 'Likes company' : 'Lives alone or in pairs');
     out.push(F.bottom ? 'Lives on the bottom' : sp.zone > 0.85 ? 'Lives just under the surface' : sp.zone > 0.6 ? 'Keeps to the upper water' : sp.zone > 0.35 ? 'Swims in the middle water' : 'Keeps low');
     if (sp.nocturnal) out.push('Comes out at night');
@@ -760,6 +779,7 @@
       if (f.dead) continue;
       const c = out[f.s], sp = T.sp[f.s];
       if (f.age < matureAge(sp)) c.young++; else { c.adults++; if (f.male) c.males++; else c.females++; }
+      if (f.crawls && f.gravid >= 0) c.eggs += f.clutch;
     }
     for (const c of T.clutches) out[c.s].eggs += c.n;
     return out;
@@ -769,9 +789,9 @@
   const r3 = x => Math.round(x * 1000) / 1000, r1 = x => Math.round(x * 10) / 10;
   function save(T) {
     return {
-      v: 1, seed: T.seed, biotope: T.biotope, vol: T.vol, day: r3(T.day), lt: r3(T.lt), nextId: T.nextId, nextSpecies: T.nextSpecies, fedAt: r3(T.fedAt),
+      v: 1, seed: T.seed, biotope: T.biotope, vol: T.vol, day: r3(T.day), lt: r3(T.lt), nextId: T.nextId, nextSpecies: T.nextSpecies, fedAt: r3(T.fedAt), size: [r1(T.W), r1(T.H), r1(T.Dz)],
       species: T.species,
-      fish: T.fish.filter(f => !f.dead).map(f => [f.id, f.s, f.male ? 1 : 0, r3(f.age), r1(f.x), r1(f.y), r1(f.z), r3(f.hunger), r3(f.size), r3(f.gravid), f.mother || 0]),
+      fish: T.fish.filter(f => !f.dead).map(f => [f.id, f.s, f.male ? 1 : 0, r3(f.age), r1(f.x), r1(f.y), r1(f.z), r3(f.hunger), r3(f.size), r3(f.gravid), f.mother || 0].concat(f.crawls ? CR.save(T, f) : [])),
       clutches: T.clutches.map(c => [c.id, c.s, c.site, r1(c.x), r1(c.y), r1(c.z), c.n, c.n0, r3(c.laid), r3(c.hatch), c.guards, c.seed]),
       nests: T.nests.map(n => [n.id, n.s, n.owner, n.female, r1(n.x), r1(n.z), r3(n.size), n.laid ? 1 : 0]),
       log: T.log.slice(-40).map(e => [r3(e.d), e.text, e.k]),
@@ -784,14 +804,16 @@
     T.vol = o.vol || 160;
     T.day = o.day; T.lt = o.lt; T.nextId = o.nextId; T.nextSpecies = o.nextSpecies; T.fedAt = o.fedAt == null ? -9 : o.fedAt;
     T.species = o.species;
-    T.sp = o.species.map(s => FI.makeSpecies(s.seed, s.family));
-    T.W = W || 100; T.H = H || 42; T.Dz = Dz || 38;
+    T.sp = o.species.map(s => makeSpecies(s.seed, s.family));
+    const was = o.size || [100, 42, 38];                                // where everyone is only makes sense in a tank of that size
+    T.W = W || was[0]; T.H = H || was[1]; T.Dz = Dz || was[2];
+    T.solid = TK.solids(T); CR.refit(T);
     T.sp.forEach((sp, k) => { T.goals[k] = newGoal(T, sp); });
     for (const a of o.fish) {
       const k = a[1];
       if (!T.sp[k] || T.species[k].gone) continue;
       const f = spawn(T, k, { male: !!a[2], age: a[3], hunger: a[7], size: a[8], at: { x: a[4], y: a[5], z: a[6] }, mother: a[10] });
-      f.id = a[0]; f.gravid = a[9];
+      f.id = a[0]; f.gravid = a[9]; if (f.crawls) CR.restore(T, f, a.slice(11));
     }
     T.clutches = (o.clutches || []).map(a => ({ id: a[0], s: a[1], site: a[2], x: a[3], y: a[4], z: a[5], n: a[6], n0: a[7], laid: a[8], hatch: a[9], guards: a[10] || [], seed: a[11], eggs: true }));
     T.nests = (o.nests || []).map(a => ({ id: a[0], s: a[1], owner: a[2], female: a[3], x: a[4], z: a[5], size: a[6], laid: !!a[7] }));
@@ -815,11 +837,11 @@
       const dd = Math.min(0.05, left);
       left -= dd; T.day += dd; T.lt += dd;
       for (const f of T.fish) f.len = lengthOf(f, T.sp[f.s]);
-      life(T, dd, 1);
+      life(T, dd, 1, true);
       T.fish = T.fish.filter(f => !f.dead);
     }
     T.food = [];
-    for (const f of T.fish) { f.mode = f.mode === 'guard' || f.mode === 'nest' ? f.mode : 'swim'; f.food = null; }
+    for (const f of T.fish) if (f.crawls) CR.calm(f); else { f.mode = f.mode === 'guard' || f.mode === 'nest' ? f.mode : 'swim'; f.food = null; }
     T.onNote = quiet;
     return { days, born: Math.max(0, T.fish.length - before), notes: T.log.length - logLen };
   }

@@ -54,7 +54,7 @@ window.CORNER_EXHIBITS = [
     title: 'Aquarium',
     object: 'aquarium',
     path: 'exhibits/aquarium/index.html',
-    blurb: 'A tank of fish no one has seen before, each kind made from a word: body, fins, colours, habits and a Latin name. They school, sleep at night, beg for food, dart from a tap on the glass, court, lay eggs or give birth, and grow up while you watch.',
+    blurb: 'A tank of fish no one has seen before, each kind made from a word: body, fins, colours, habits and a Latin name. They school, sleep at night, beg for food, dart from a tap on the glass, court, lay eggs or give birth, and grow up while you watch. Shrimp comb the stones, the wood and the leaves around them.',
     added: '2026-12-23',
   },
   {

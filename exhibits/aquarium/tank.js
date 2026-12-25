@@ -504,15 +504,20 @@
     });
     return out;
   }
-  function drawRock(g, rk, s, base, w, depth) {
-    const r = C.rng('rock:' + rk.seed), n = rk.kind === 'jagged' ? r.int(9, 13) : r.int(12, 16), pts = [];
-    const rx = s.rx, ry = s.ry, cy = s.ry * 0.38;
+  // the corners of a stone, anticlockwise from its right side, around the middle of its foot
+  function rockPoints(rk, s, r) {
+    const n = rk.kind === 'jagged' ? r.int(9, 13) : r.int(12, 16), pts = [], rx = s.rx, ry = s.ry, cy = s.ry * 0.38;
     for (let i = 0; i < n; i++) {
       const a = i / n * TAU + r.float(-0.12, 0.12), q = rk.kind === 'jagged' ? r.float(0.72, 1.1) : r.float(0.9, 1.05);
       let y = Math.sin(a) * ry * q + cy;
       if (rk.kind === 'jagged' && Math.sin(a) > 0.3) y += r.float(0, ry * 0.25);
       pts.push([Math.cos(a) * rx * q, Math.max(-ry * 0.2, y)]);
     }
+    return pts;
+  }
+  function drawRock(g, rk, s, base, w, depth) {
+    const r = C.rng('rock:' + rk.seed), pts = rockPoints(rk, s, r), n = pts.length;
+    const rx = s.rx, ry = s.ry, cy = s.ry * 0.38;
     const path = new Path2D();
     if (rk.kind === 'jagged') { pts.forEach((p, i) => path[i ? 'lineTo' : 'moveTo'](p[0], p[1])); }
     else {
@@ -741,6 +746,110 @@
     const near = Math.exp(-Math.abs(x - T.layout.stone.u * T.W) / 12);
     return (Math.sin(t * 0.8 + x * 0.07 + ph) * 0.6 + Math.sin(t * 1.9 + x * 0.13 + ph * 1.3) * 0.22) * (1 + 1.4 * near);
   }
+  const ceiling = (T, spot) => T.H - spot.y - 0.6;                       // how far a plant can grow before it meets the surface
+  // the middle line of a sword's or a fern's leaf just now, from the plant's foot: a stalk, then a blade that curves out and droops at the tip
+  function leafLine(T, spot, lf, t) {
+    const sw = sway(t, spot.x, lf.ph, T) * 0.12;
+    const a0 = lf.ang + sw, pet = lf.len * lf.pet, bl = lf.len - pet;
+    const px = Math.sin(a0) * pet, py = Math.cos(a0) * pet;
+    const a1 = a0 + (lf.ang < 0 ? -1 : 1) * lf.droop * 0.6, tipx = px + Math.sin(a1) * bl, tipy = Math.min(ceiling(T, spot), py + Math.cos(a1) * bl);
+    return { px, py, mx: (px + tipx) / 2 + Math.sin(a0) * bl * 0.08, my: (py + tipy) / 2 + Math.cos(a0) * bl * 0.12, tipx, tipy, a1, pet, bl };
+  }
+  // the nodes of a stem just now, each with the way it leans
+  function stemLine(T, spot, st, t) {
+    const sw = sway(t, spot.x + st.dx, st.ph, T) * 0.22, ceil = ceiling(T, spot), pts = [];
+    let x = st.dx, y = 0;
+    for (let k = 0; k <= st.nodes; k++) {
+      const u = k / st.nodes, ang = st.lean + sw * u * u;
+      pts.push([x, y, ang]);
+      x += Math.sin(ang) * st.len / st.nodes; y = Math.min(ceil, y + Math.cos(ang) * st.len / st.nodes);
+    }
+    return pts;
+  }
+
+  // ------------------------------------------------------------------ places to walk, besides the sand
+  // Lines in tank cm that something small can walk along: over a stone, up a limb of the wood, along a leaf or a stem.
+  // z is how deep the thing stands, front the depth to draw at so that a walker shows in front of it.
+  function paths(T) {
+    const out = [], Ly = T.layout, S = solids(T), spots = plantSpots(T), sc = sizeScale(T);
+    const inTank = x => x > 0.6 && x < T.W - 0.6, far = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]), q = {};
+    // Which part of a line can be walked on, on each side of it (1 and −1): the longest that shows above the sand and between the side walls,
+    // from a to b. sa and sb say whether it is the sand that ends it there, so that one can step on and off.
+    const line = (o, pts) => {
+      o.pts = pts; o.cum = [0];
+      for (let i = 1; i < pts.length; i++) o.cum.push(o.cum[i - 1] + far(pts[i - 1], pts[i]));
+      o.len = o.cum[pts.length - 1]; o.a = {}; o.b = {}; o.sa = {}; o.sb = {};
+      for (const side of [1, -1]) {
+        if (o.kind === 'rock' && side < 0) { for (const k of ['a', 'b', 'sa', 'sb']) o[k][side] = o[k][1]; continue; }
+        const shows = u => { onPath(T, o, u, side, 0, 0, q); return inTank(q.x) && q.y > floorY(T, q.x, o.z); };
+        const edge = (is, not) => { for (let k = 0; k < 12; k++) { const m = (is + not) / 2; if (shows(m)) is = m; else not = m; } return is; };
+        const n = Math.max(4, Math.ceil(o.len / 0.4)), at = k => o.len * k / n; let best = [0, -1], from = -1;
+        for (let k = 0; k <= n + 1; k++) { const is = k <= n && shows(at(k)); if (is && from < 0) from = k; if (!is && from >= 0) { if (k - 1 - from > best[1] - best[0]) best = [from, k - 1]; from = -1; } }
+        const [i, j] = best, none = j < i, a = none ? 0 : i ? edge(at(i), at(i - 1)) : 0, b = none ? 0 : j < n ? edge(at(j), at(j + 1)) : o.len;
+        const sand = u => { onPath(T, o, u, side, 0, 0, q); return inTank(q.x); };
+        o.a[side] = a; o.b[side] = b; o.sa[side] = !none && i > 0 && sand(a - 0.05); o.sb[side] = !none && j < n && sand(b + 0.05);
+      }
+      out.push(o);
+      return o;
+    };
+    Ly.rocks.forEach((rk, i) => {
+      const s = S.rocks[i], z = s.z - s.rz * 0.5, y0 = floorY(T, s.x, z), raw = rockPoints(rk, s, C.rng('rock:' + rk.seed)), n = raw.length, ring = [];
+      // the outline as it is drawn, starting from underneath
+      for (let q = 0; q < n; q++) {
+        const k = (q + Math.round(n * 0.75)) % n, b = raw[k];
+        if (rk.kind === 'jagged') { ring.push(b); continue; }
+        const a = raw[(k + n - 1) % n], c = raw[(k + 1) % n];
+        for (const u of [0.125, 0.375, 0.625, 0.875]) { const v = 1 - u; ring.push([v * v * (a[0] + b[0]) / 2 + 2 * u * v * b[0] + u * u * (b[0] + c[0]) / 2, v * v * (a[1] + b[1]) / 2 + 2 * u * v * b[1] + u * u * (b[1] + c[1]) / 2]); }
+      }
+      ring.push(ring[0]);
+      line({ kind: 'rock', i, z, front: s.z - s.rz * 0.6 - 0.05, cx: s.x, cy: y0 }, ring.map(p => [s.x + p[0], y0 + p[1]]));      // from where it comes out of the sand on the right to where it goes back in on the left
+    });
+    Ly.wood.forEach((wd, i) => {
+      const P = woodPlace(T, wd), from = out.length;
+      wd.limbs.forEach((limb, l) => {
+        const o = line({ kind: 'wood', i, limb: l, z: P.z, front: P.z - 2.05, up: -1, at: 0 }, limb.map(p => [P.x + p[0] * P.k, P.y + p[1] * P.k, p[2] * P.k]));
+        for (let q = l - 1; q >= 0 && o.up < 0; q--) { const k = wd.limbs[q].findIndex(p => p[0] === limb[0][0] && p[1] === limb[0][1]); if (k > 0) { o.up = from + q; o.at = out[o.up].cum[k]; } }    // the bigger limb it leaves, and where, in cm
+      });
+    });
+    Ly.plants.forEach((p, i) => {
+      if (p.kind !== 'sword' && p.kind !== 'fern' && p.kind !== 'stem') return;
+      const spot = spots[i], g = plantGeom(p, spot, sc);
+      for (const part of g.parts) {
+        const o = { kind: p.kind === 'stem' ? 'stem' : 'leaf', i, part, spot, z: spot.z, front: spot.z - 0.05, len: part.len * 0.96 }; let b = o.len;
+        while (b > 0 && !inTank(onPath(T, o, b, 1, 0, 0, q).x)) b = Math.max(0, b - 0.5);      // not out through the glass
+        o.a = { 1: 0, '-1': 0 }; o.b = { 1: b, '-1': b }; o.sa = { 1: !p.on, '-1': !p.on }; o.sb = { 1: false, '-1': false };
+        out.push(o);
+      }
+    });
+    return out;
+  }
+  // a point on a path: u cm along it, on its left (side 1) or right (−1) going up; a stone's is always outside, or as far in from its edge as inset says.
+  // Gives x, y, the way it runs (tx, ty) and the way out of it (nx, ny).
+  function onPath(T, o, u, side, inset, t, q) {
+    q = q || {};
+    u = C.clamp(u, 0, o.len);
+    let r = 0;
+    if (o.pts) {
+      let i = 1; while (i < o.cum.length - 1 && o.cum[i] < u) i++;
+      const a = o.pts[i - 1], b = o.pts[i], w = o.cum[i] - o.cum[i - 1] || 1e-6, f = (u - o.cum[i - 1]) / w;
+      q.x = a[0] + (b[0] - a[0]) * f; q.y = a[1] + (b[1] - a[1]) * f; q.tx = (b[0] - a[0]) / w; q.ty = (b[1] - a[1]) / w;
+      if (o.kind === 'rock') { side = -1; q.x = o.cx + (q.x - o.cx) * (1 - inset); q.y = o.cy + (q.y - o.cy) * (1 - inset); } else r = a[2] + (b[2] - a[2]) * f;
+    } else if (o.kind === 'stem') {
+      const pts = stemLine(T, o.spot, o.part, t), f = u / o.part.len * o.part.nodes, i = Math.min(pts.length - 2, Math.floor(f)), a = pts[i], b = pts[i + 1], w = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6;
+      q.x = o.spot.x + a[0] + (b[0] - a[0]) * (f - i); q.y = o.spot.y + a[1] + (b[1] - a[1]) * (f - i); q.tx = (b[0] - a[0]) / w; q.ty = (b[1] - a[1]) / w; r = 0.12;
+    } else {
+      const l = leafLine(T, o.spot, o.part, t);
+      if (u < l.pet) { const f = u / l.pet; q.x = l.px * f; q.y = l.py * f; q.tx = l.px / l.pet; q.ty = l.py / l.pet; }
+      else {
+        const f = Math.min(1, (u - l.pet) / l.bl), g = 1 - f, dx = g * (l.mx - l.px) + f * (l.tipx - l.mx), dy = g * (l.my - l.py) + f * (l.tipy - l.my), w = Math.hypot(dx, dy) || 1e-6;
+        q.x = g * g * l.px + 2 * f * g * l.mx + f * f * l.tipx; q.y = g * g * l.py + 2 * f * g * l.my + f * f * l.tipy; q.tx = dx / w; q.ty = dy / w;
+      }
+      q.x += o.spot.x; q.y += o.spot.y;
+    }
+    q.nx = -q.ty * side; q.ny = q.tx * side; q.x += q.nx * r; q.y += q.ny * r;
+    return q;
+  }
+
   Scene.prototype.drawPlant = function (ctx, T, i, t) {
     const v = this.v, p = T.layout.plants[i], g = this.geom.get(i), sp = this.spots[i], col = this.plantCols[i];
     const s = v.f(sp.z) * v.px;
@@ -770,14 +879,7 @@
       }
     } else if (g.kind === 'stem') {
       for (const st of g.parts) {
-        const sw = sway(t, sp.x + st.dx, st.ph, T) * 0.22;
-        const pts = [];
-        let x = st.dx, y = 0;
-        for (let k = 0; k <= st.nodes; k++) {
-          const u = k / st.nodes, ang = st.lean + sw * u * u;
-          pts.push([x, y, ang]);
-          x += Math.sin(ang) * st.len / st.nodes; y = Math.min(ceil, y + Math.cos(ang) * st.len / st.nodes);
-        }
+        const pts = stemLine(T, sp, st, t);
         ctx.strokeStyle = col.stem; ctx.lineWidth = 0.2;
         ctx.beginPath(); pts.forEach((q, k) => ctx[k ? 'lineTo' : 'moveTo'](q[0], q[1])); ctx.stroke();
         const redFrom = g.red ? Math.floor(st.nodes * 0.62) : 99;
@@ -802,12 +904,7 @@
       }
     } else if (g.kind === 'sword' || g.kind === 'fern') {
       for (const lf of g.parts) {
-        const sw = sway(t, sp.x, lf.ph, T) * 0.12;
-        const a0 = lf.ang + sw, pet = lf.len * lf.pet, bl = lf.len - pet;
-        // the petiole, then the blade, curving out and drooping at the tip
-        const px = Math.sin(a0) * pet, py = Math.cos(a0) * pet;
-        const a1 = a0 + Math.sign(a0 || 1) * lf.droop * 0.6, tipx = px + Math.sin(a1) * bl, tipy = Math.min(ceil, py + Math.cos(a1) * bl);
-        const mx = (px + tipx) / 2 + Math.sin(a0) * bl * 0.08, my = (py + tipy) / 2 + Math.cos(a0) * bl * 0.12;
+        const { px, py, mx, my, tipx, tipy, a1, pet } = leafLine(T, sp, lf, t);
         const nx = Math.cos(a1), ny = -Math.sin(a1);
         if (pet > 0.2) { ctx.strokeStyle = col.stem; ctx.lineWidth = 0.22; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(px, py); ctx.stroke(); }
         ctx.fillStyle = col.at(lf.l);
@@ -892,5 +989,5 @@
     ctx.restore();
   };
 
-  window.Tank = { BIOTOPES, BIOTOPE_LIST, layout, floorY, solids, plantSpots, sizeScale, fit, makeView, lightAt, clockAt, lightTint, Scene, AIR };
+  window.Tank = { BIOTOPES, BIOTOPE_LIST, layout, floorY, solids, plantSpots, paths, onPath, sizeScale, fit, makeView, lightAt, clockAt, lightTint, Scene, AIR };
 })();

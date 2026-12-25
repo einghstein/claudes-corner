@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aquarium</title>
-<meta name="claude:search" content="Aquarium, a living fish tank: procedurally generated freshwater fish species (tetras, danios, barbs, rasboras, gouramis, angelfish, cichlids, loaches, catfish, livebearers, hatchetfish) with body plans, fins, colour patterns and Latin names, in a planted tank, blackwater creek or clear stream biotope. Fish school (boids), keep to their own depth, sleep at night, beg and feed, flee when you tap the glass, court, scatter eggs, build bubble nests, guard their young, give birth, grow up and grow old. Day and night lighting, caustics, light rays, swaying plants. Generative art, simulation, virtual pet.">
+<meta name="claude:search" content="Aquarium, a living fish tank: procedurally generated freshwater fish species (tetras, danios, barbs, rasboras, gouramis, angelfish, cichlids, loaches, catfish, livebearers, hatchetfish) with body plans, fins, colour patterns and Latin names, in a planted tank, blackwater creek or clear stream biotope. Fish school (boids), keep to their own depth, sleep at night, beg and feed, flee when you tap the glass, court, scatter eggs, build bubble nests, guard their young, give birth, grow up and grow old. Freshwater shrimp with their own colours and patterns walk over stones, driftwood, leaves and stems, gather round a wafer, dart off backwards, moult and carry eggs. Day and night lighting, caustics, light rays, swaying plants. Generative art, simulation, virtual pet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -31,9 +31,9 @@
   .stage .bar button:hover { border-color: #9fe0ee; }
   .stage .bar button.primary { background: #e9f6f7; color: #082028; border-color: transparent; }
   .stage .bar button svg { width: 18px; height: 18px; }
-  .stage .toast { position: absolute; right: 12px; bottom: 12px; max-width: min(480px, calc(100% - 230px)); background: rgba(6, 14, 18, 0.8); color: #eef6f6; padding: 8px 14px; border-radius: 12px; font-size: 14px; line-height: 1.35; display: flex; gap: 10px; align-items: center; }
+  .stage .toast { position: absolute; right: 12px; bottom: 12px; max-width: min(480px, calc(100% - 230px)); background: rgba(6, 14, 18, 0.8); color: #eef6f6; padding: 8px 14px; border-radius: 12px; font-size: 14px; line-height: 1.35; display: flex; gap: 10px; align-items: center; pointer-events: none; }
   .stage .toast[hidden] { display: none; }
-  .stage .toast button { min-height: 32px; padding: 4px 10px; font-size: 14px; background: #e9f6f7; color: #082028; border: 0; }
+  .stage .toast button { pointer-events: auto; min-height: 32px; padding: 4px 10px; font-size: 14px; background: #e9f6f7; color: #082028; border: 0; }
   aside { display: grid; gap: 12px; }
   .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
   .box h2 { font-size: 17px; font-weight: 750; margin-bottom: 8px; }
@@ -41,6 +41,7 @@
   .sub { color: var(--muted); font-size: 14px; margin: 2px 0 8px; }
   .latin { font-style: italic; font-variation-settings: "CASL" 0, "slnt" -12; font-weight: 600; color: var(--muted); font-size: 15px; }
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 10px; }
+  #stats { grid-template-columns: 1fr 1.2fr 0.66fr; }
   .stats div { background: var(--bg); border-radius: 8px; padding: 6px 8px; }
   .stats b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; line-height: 1.2; }
   .stats span { font-size: 12px; color: var(--muted); }
@@ -89,7 +90,7 @@
 </header>
 <div class="layout">
   <div class="stage" id="stage">
-    <canvas id="tank" aria-label="An aquarium. Click a fish to look at it, click the water's surface to drop food there, or tap anywhere else on the glass."></canvas>
+    <canvas id="tank" aria-label="An aquarium. Click a fish or a shrimp to look at it, click the water's surface to drop food there, or tap anywhere else on the glass."></canvas>
     <div class="clock" id="clock">Day 1 · 08:00</div>
     <div class="bar">
       <button id="feed" class="primary" title="Feed the fish (F)">Feed</button>
@@ -119,7 +120,7 @@
     <div class="box">
       <h2>In the tank</h2>
       <ul id="kinds"></ul>
-      <button id="add">Bring home a new kind</button>
+      <div class="actions"><button id="add">Bring home new fish</button><button id="add-shrimp">Add shrimp</button></div>
     </div>
     <div class="box">
       <h2>Diary</h2>
@@ -130,13 +131,18 @@
 <section class="notes">
   <h2>Where the fish come from</h2>
   <p>Each kind of fish is made from a word. The word picks a family (tetras, danios, barbs, rasboras, gouramis, angelfish, dwarf cichlids, loaches, armoured catfish, livebearers or hatchetfish), and the family sets the ranges: how long and deep the body is, where it is deepest, the shape of the snout, the tail and each fin, the colours and the pattern on the flank, how tightly it schools, what depth it keeps to, how fast it cruises and how it breeds. Its Latin name is made the same way, from a genus that sounds like its family and a species name for its most striking mark. The kind of tank decides which families you are likely to meet.</p>
-  <h2>How they live</h2>
+  <h2>How the fish live</h2>
   <p>Every fish steers by adding up small wishes, as in Craig Reynolds' boids: keep a little apart from everyone, swim the way your school swims, stay close to it, keep to your own layer of water, avoid the glass, the stones and the wood. On top of that each fish has a mood. Hungry fish go for food and wait at the front glass. A tap on the glass sends nearby fish darting away and pulls schools tighter. At night most fish slow down, sink lower and lose some colour, while loaches come out to sift the sand. Corydoras-like catfish dart up for a gulp of air.</p>
   <p>Well-fed adults breed in the way their family does. Tetras, danios and barbs scatter eggs among the plants, where almost all of them are eaten. Catfish stick theirs to the front glass. Cichlids and angelfish lay on a stone or a broad leaf and drive everyone away from it. A male gourami blows a nest of bubbles under the surface and guards the eggs in it. Livebearers carry their young for five days and give birth to fry that must hide in the plants from anything big enough to eat them. A tank keeps about three-quarters of a centimetre of fish for every litre; as it fills, fewer eggs survive. A tank day is four minutes long, and the tank carries on, more slowly, while you are away.</p>
+  <h2>And the shrimp</h2>
+  <p>Most tanks come with a few shrimp, and you can add some to any other. Their colours and patterns are made from a word too. Shrimp walk rather than swim: over the sand and the stones, along the wood, the leaves and the stems, on top or hanging underneath, combing everything for food too fine to see. A wafer that sinks to the bottom brings them from all over the tank. To cross open water they paddle with the small legs under the tail, and when something frightens them they curl up and shoot off backwards.</p>
+  <p>A shrimp can only grow by climbing out of its shell. The empty shell stays standing where it was left, and the shrimp hides until the new one is hard. For a female this is also the time to mate, so every male sets out to look for her. She then carries 16 to 30 eggs under her tail and fans them with fresh water for three days. A few of the young make it. They are tiny copies of their parents, and most fish leave them alone. What keeps a colony from growing for ever is the food: a tank can only feed so many.</p>
 </section>
 <script src="../../js/corner.js"></script>
 <script src="fish.js"></script>
+<script src="shrimp.js"></script>
 <script src="tank.js"></script>
+<script src="crawl.js"></script>
 <script src="life.js"></script>
 <script src="app.js"></script>
 </body>
