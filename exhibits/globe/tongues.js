@@ -63,8 +63,16 @@
     { id: 'nfinal', on: [[/([aeiou])$/, '$1n']], not: 'afinal', says: 'Words that ended in a vowel gained an n.', here: 'Greek does it to keep two vowels apart: <i>esti</i>, it is, can also be <i>estin</i>.' },
     { id: 'afinal', on: [[/([^aeiouy])$/, '$1a']], says: 'Words that ended in a consonant gained an a.', here: 'Italian did it with an e: Latin <i>cor</i>, the heart, became <i>cuore</i>.' },
   ];
+  // the same in short, for lists
+  const BRIEF = {
+    taps: 'ts, ch, j → s, sh, zh', sibil: 'sh, zh, ch → s, z, k', palatal: 'k, s → ch, sh before i and e; t → ch before i', umlaut: 'a, o → e if the next syllable has an i', hloss: 'h falls silent', 'f>h': 'f → h at the start',
+    ploss: 'p is dropped at the start', fricloss: 'th, dh, kh → t, d, k', grimm: 'p, t, k → f, th, h at the start', 's>h': 's → h at the start', spirant: 'b, d → v, dh between vowels', hard: 'b, d, g → p, t, k',
+    voicing: 'p, t, k → b, d, g between vowels', lenition: 'p, t, k → f, th, h between vowels', lvoc: 'al, el, ol → au, eu, ou', 'r>l': 'r → l', 'l>r': 'l → r', rhota: 's, z → r between vowels', 'k>q': 'k → q before a, o, u',
+    'w>gw': 'w → gw at the start', 'w>v': 'w → v', nloss: 'n is swallowed before s, z, f, v, th', assim: 'kt → tt, tk → kk, kp → pp', breaking: 'e, o → ie, uo in the first syllable', 'i>e': 'i → e', 'e>i': 'e → i', 'u>y': 'u → y', 'o>u': 'o → u',
+    'u>o': 'u → o', 'a>o': 'a → o', monoph: 'ai, au, ei, ou → e, o, i, u', syncope: 'a vowel in the middle is swallowed', apocope: 'the last vowel is lost', nfinal: 'n is added after a last vowel', afinal: 'a is added after a last consonant',
+  };
   const LAW = {};
-  LAWS.forEach((l, i) => { l.rank = i; l.not = (l.not || '').split(' ').filter(Boolean); LAW[l.id] = l; });
+  LAWS.forEach((l, i) => { l.rank = i; l.brief = BRIEF[l.id]; l.not = (l.not || '').split(' ').filter(Boolean); LAW[l.id] = l; });
   const clash = (a, b) => LAW[a].not.includes(b) || LAW[b].not.includes(a);
 
   // one word in small letters

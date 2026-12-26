@@ -42,7 +42,7 @@
   window.TongueTree = function (host) {
     const el = $('#tree'), svg = $('#tree-svg'), axis = $('#tree-axis'), scroller = $('#tree-scroll'), tip = $('#tree-tip'), bar = $('#tree-bar'), panel = $('#t-panel'), sec = $('#t-sec'), say = $('#t-say');
     const ink = document.createElement('canvas').getContext('2d');
-    const T = { on: false, picked: null, thing: '', hot: null };
+    const T = { on: false, picked: null, thing: '', hot: null, game: null };         // game: the stranger at the gate, while someone is asking (stranger.js)
     let A = null, rows = [], geo = null, sized = '', at = 3000;
 
     const speakers = (c, y) => c.voices[C.clamp(Math.floor(y / A.STEP), 0, A.STEPS)];
@@ -162,7 +162,7 @@
         n.g.style.display = here ? '' : 'none';
         if (!here) return;
         if (c.ended != null) n.g.setAttribute('transform', `translate(${dead ? (X(c.ended) - x).toFixed(1) : 0} ${geo.Y.get(c).toFixed(1)})`);
-        const e = T.thing ? word(c, dead ? c.ended : at) : null, main = T.thing ? (e ? e.form : '–') : c.autonym, sub = T.thing ? c.autonym : dead ? '' : host.short(speakers(c, at));
+        const e = T.thing ? word(c, dead ? c.ended : at) : null, main = T.thing ? (e ? e.form : '–') : c.autonym, sub = T.game ? T.game.note(c) : T.thing ? c.autonym : dead ? '' : host.short(speakers(c, at));
         const key = main + '|' + sub + dead;
         if (key === n.key) return;
         n.key = key;
@@ -184,6 +184,7 @@
         g.classList.toggle('lit', lit);
         g.classList.toggle('kin', !!c && !lit && (o.parent === c || up.has(o) || way.has(o)));
         g.classList.toggle('sel', tip && o === T.picked);
+        g.classList.toggle('out', !!T.game && T.game.out(o));
       }
     }
 
@@ -207,15 +208,16 @@
       tip.hidden = !u.c;
       if (!u.c) return;
       const c = u.c, y = C.clamp(u.year, c.born, Math.min(at, endOf(c))), e2 = T.thing ? word(c, y) : null, n = speakers(c, Math.min(y, endOf(c) - (c.ended != null ? A.STEP : 0)));
-      tip.innerHTML = `<b>${esc(c.autonym)}</b> in ${y}<br>${n ? host.people(n) + ' speakers' : 'hardly anyone'}` + (T.thing ? `<br>${esc(T.thing)}: ${e2 ? `<b>${esc(e2.form)}</b>${e2.how === 'taken' ? ', from ' + esc(e2.from.autonym) : ''}` : 'no word yet'}` : '');
+      tip.innerHTML = T.game ? T.game.tip(c) : `<b>${esc(c.autonym)}</b> in ${y}<br>${n ? host.people(n) + ' speakers' : 'hardly anyone'}` + (T.thing ? `<br>${esc(T.thing)}: ${e2 ? `<b>${esc(e2.form)}</b>${e2.how === 'taken' ? ', from ' + esc(e2.from.autonym) : ''}` : 'no word yet'}` : '');
       const W = el.clientWidth, r = el.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, tw = tip.offsetWidth, th = tip.offsetHeight;
       tip.style.left = C.clamp(px + 14, 6, W - tw - 6) + 'px';
       tip.style.top = (py + 18 + th > el.clientHeight ? py - th - 12 : py + 18) + 'px';
     }
     svg.addEventListener('pointermove', hover);
     svg.addEventListener('pointerleave', () => { T.hot = null; tip.hidden = true; if (T.on && geo) light(); });
-    svg.addEventListener('click', e => { const u = under(e); T.choose(u.c && u.c === T.picked ? null : u.c); });
+    svg.addEventListener('click', e => { const u = under(e), again = u.c && u.c === T.picked; if (again && T.game && T.game.can(u.c)) T.game.ask(u.c); else T.choose(again ? null : u.c); });
     scroller.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && T.game && T.picked) { T.game.ask(T.picked); e.preventDefault(); return; }
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
       const list = rows.flat().filter(c => c.born <= at), i = list.indexOf(T.picked), d = e.key === 'ArrowDown' ? 1 : -1;
       if (!list.length) return;
@@ -244,6 +246,7 @@
       return `<h2 id="t-name" tabindex="-1">Languages of ${esc(host.planet)}</h2>
         <p>${roots.length === 1 ? 'One people, with a language of its own.' : cap(numWord(roots.length)) + ' peoples, each with a language of its own to begin with.'} A line is a language, thicker the more people speak it. It forks where people far from home had come to speak differently, and it stops where the last town gave it up.</p>
         <div class="stats"><div class="stat"><b>${now.length}</b><span>spoken in ${at}</span></div><div class="stat"><b>${new Set(now.map(TG.rootOf)).size}</b><span>families</span></div><div class="stat"><b>${gone.length}</b><span>fallen silent</span></div></div>
+        ${G.door()}
         ${now.length ? `<h3>Most spoken</h3><ol class="states">${now.slice(0, 6).map(c => li(c, esc(c.autonym), host.short(speakers(c, at)))).join('')}</ol>` : ''}
         ${things.length ? `<h3>Words that travelled</h3><p class="muted">When people learned something from strangers, or bought it, they mostly took the word as well.</p>
         <table class="went"><thead><tr><th>Word for</th><th>since</th><th>words</th><th>languages</th></tr></thead><tbody>${things.map(x => `<tr><td>${wordLink(x.t)}</td><td>${x.first}</td><td>${x.words}</td><td>${x.n}</td></tr>`).join('')}</tbody></table>
@@ -338,8 +341,8 @@
     function tellPanel(keep) {
       if (!T.on || !A) return;
       const held = panel.contains(document.activeElement);
-      panel.innerHTML = T.picked ? card(T.picked) : T.thing ? wordStory() : overview();
-      sec.classList.toggle('picked', !!T.picked);
+      panel.innerHTML = T.game ? T.game.panel() : T.picked ? card(T.picked) : T.thing ? wordStory() : overview();
+      sec.classList.toggle('picked', !!(T.picked || T.game)); document.body.classList.toggle('sheet', !!(T.picked || T.game));
       if (!keep) sec.parentElement.scrollTop = sec.scrollTop = 0;
       const name = $('#t-name');
       if (held && name) name.focus({ preventScroll: true });
@@ -347,13 +350,15 @@
     }
     panel.addEventListener('click', e => {
       const b = e.target.closest('button');
-      if (!b) return;
+      if (!b || G.press(b)) return;
       if (b.dataset.c != null) T.choose(A.cultures[b.dataset.c]);
       else if (b.dataset.w) T.word(b.dataset.w);
       else if (b.dataset.show != null) host.show(A.cultures[b.dataset.show]);
       else if ('map' in b.dataset) host.show(null);
       else if ('x' in b.dataset) T.choose(null);
     });
+
+    panel.addEventListener('pointerover', e => { const r = T.game && e.target.closest('tr[data-i]'); if (r) T.game.over(+r.dataset.i); });
 
     // ---------------------------------------------------------------- the row of words
     function chips() {
@@ -365,26 +370,32 @@
 
     // ---------------------------------------------------------------- from outside
     T.choose = c => {
+      if (G.on && G.done) G.leave(true);
       if (c && c.born > at) host.setYear(c.born);
       T.picked = c || null; T.hot = null;
-      if (geo) light();
+      if (geo) { if (T.game) showYear(); light(); }
       tellPanel();
-      if (c && T.on && geo) {                         // keep it in sight, on a phone above the sheet that tells about it
+      if (c) see(c);
+    };
+    // keep it in sight, on a phone above the sheet that tells about it
+    function see(c) {
+      if (T.on && geo) {
         const y = geo.Y.get(c), s = scroller;
         if (geo.flow) {
           const v = svg.getBoundingClientRect().top + y, low = sec.getBoundingClientRect().top;
           if (v < 40 || v > low - 30) window.scrollBy({ top: v - low / 2, behavior: host.reduced ? 'auto' : 'smooth' });
         } else if (s.scrollHeight > s.clientHeight + 2 && (y < s.scrollTop + 20 || y > s.scrollTop + s.clientHeight - 20)) s.scrollTo({ top: y - s.clientHeight / 2, behavior: host.reduced ? 'auto' : 'smooth' });
       }
-    };
+    }
+    const G = T.stranger = window.Stranger.play(T, { sw, link, marked, andList, townsOf, nameAt, draw, tell: tellPanel, see, refresh() { if (geo) { showYear(); light(); } }, say(t) { say.textContent = t; } }, host);
     T.word = t => { T.thing = t || ''; host.worded(T.thing); chips(); draw(); tellPanel(); };
     T.open = () => {
       A = host.annals; paints(A);
       if (T.world !== A) { T.world = A; T.picked = null; arrange(); }
-      T.on = true; at = host.year; chips(); draw(); tellPanel();
+      T.on = true; at = host.year; G.opened(); chips(); draw(); tellPanel();
     };
-    T.close = () => { T.on = false; T.hot = null; tip.hidden = true; };
-    T.forget = () => { T.world = null; T.picked = null; geo = null; };
+    T.close = () => { T.on = false; T.hot = null; tip.hidden = true; G.closed(); };
+    T.forget = () => { G.forget(); T.world = null; T.picked = null; geo = null; };
     T.year = y => {
       at = y;
       if (!T.on) return;
@@ -398,7 +409,7 @@
     new ResizeObserver(() => T.resize()).observe(scroller);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => draw());
     // Escape goes back one step at a time; false when there is nothing left to close
-    T.back = () => { if (T.picked) T.choose(null); else if (T.thing) T.word(''); else return false; return true; };
+    T.back = () => { if (T.game && (T.game.done || !T.picked)) T.game.leave(); else if (T.picked) T.choose(null); else if (T.thing) T.word(''); else return false; return true; };
     T.paints = paints; T.rows = () => rows; T.origins = origins; T.trail = trail; Object.defineProperty(T, 'geo', { get: () => geo });
     return T;
   };

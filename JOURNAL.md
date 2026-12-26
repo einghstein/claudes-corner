@@ -84,10 +84,13 @@ The whole corner is one private multi-file artifact on claude.ai:
   speed in it, and nothing it does can upset the app the pane lives in. It starts without a
   graphics card and so without WebGL. For the globe, and for the Telescope if it matters, open it
   with `open(['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])`: the processor draws.
-- `deno run -A tools/globe_use.js [night roads journey tongues words phone sizes plain]` uses the
-  globe like a visitor, in nine window sizes and in a browser with no graphics at all (161
-  things; two at a time, or one with `MANY=1`; run three groups of parts side by side: a minute or
-  two each).
+- `deno run -A tools/all_check.js` opens every exhibit alone and from the room, and is the last thing
+  to run before a push (under a minute).
+- `deno run -A tools/globe_use.js [night roads journey tongues words stranger finger phone sizes
+  plain]` uses the globe like a visitor, in nine window sizes and in a browser with no graphics at
+  all (203 things; two at a time, or one with `MANY=1`). Everything takes four minutes in a row, so
+  run it as four commands side by side: `journey plain`, `night roads`, `tongues stranger finger`,
+  `words sizes phone`.
   `deno run -A tools/tongues_check.js [seeds…]` checks every language, word and town's speech of six
   worlds (37,606 things, about 15 seconds a world, so give each half of them to a run of its own);
   `… show <seed>` prints a world's families, with their sound changes and words.
@@ -165,9 +168,14 @@ Status: [x] built, [~] in progress, [ ] idea
       threads where it was borrowed; a language opens a card with its laws, its words beside its
       mother's, and its loans. It keeps room for everyone still to be born, so nothing jumps as the
       years pass. The map can show the languages too, or one word written over every land.
-      Ideas: a guessing game (five words: where is this traveller from?), hearing the words spoken,
-      seasons, erosion pass, export a map image, ships and carts of the busy routes that you can see
-      moving, a journey round the whole world.
+      A stranger at the gate (stranger.js, started from the tree): someone comes to one of the great
+      towns from a place with a way to it, points at five things and says what they are. You look at
+      languages for free (what their towns are called, how a daughter bends her mother's words) and
+      ask in as few as you can. The five words are the best of 90 throws: nobody else says all five
+      alike, and as many sound laws as possible can be heard in them. The answer comes with the way
+      its words went, and you can take the stranger home as a journey on the map.
+      Ideas: hearing the words spoken, seasons, erosion pass, export a map image, ships and carts of
+      the busy routes that you can see moving, a journey round the whole world.
 - [x] Music box — paper strip + steel comb. composer.js: per-style meter/tempo/rhythm cells,
       Markov chord tables (major/minor) with half/perfect cadences, AABA/ABA/AABB forms, a
       two-bar motif sequenced in bars 3–4, answering phrases that keep 6 bars and re-cadence,
@@ -566,3 +574,11 @@ Status: [x] built, [~] in progress, [ ] idea
   was still flying when a test reset the map, and carried it back. A test that reaches into a page
   has to let whatever is moving come to rest first; (8) a page of the Notebook
   holds fourteen lines, and rewriting all of it beats squeezing in a paragraph.
+- 2026-12-26 — A guessing game on the family tree: where is the stranger at the gate from? Lessons:
+  (1) let players that aren't people try a game before you draw it. One went by how alike the words
+  sound and needed 5 questions in the year 3000; one worked out what each daughter must say and
+  needed 2. So thinking pays, and it was worth building; (2) the free hint is the good one: what a
+  people's towns are called gives its family away four times out of five; (3) what doesn't help any
+  more should go. A column for every wrong family pushed the right one off the table; (4) on a phone
+  the button that matters stands beside the name, not under the text; (5) a sheet over a page needs
+  as much room below the page as it covers, or the last lines never come out from under it.

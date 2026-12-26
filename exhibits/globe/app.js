@@ -1578,7 +1578,9 @@
 
   // ---------------------------------------------------------------- the family tree
   Tr = window.TongueTree({
-    reduced, people: fmtPeople, short: fmtPeopleShort, setYear(y) { stopPlay(); setYear(y); }, worded: setWord,
+    reduced, people: fmtPeople, short: fmtPeopleShort, setYear(y) { stopPlay(); setYear(y); }, still: stopPlay, worded: setWord,
+    days: ct => window.Roads.reach(net, hy, ct),
+    async travel(a, b) { await setTree(false); await J.start(a); J.go(b); if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: 'start' }); },
     get annals() { return annals; }, get year() { return hy; }, get planet() { return planet.name; }, get playing() { return playing; },
     // back to the planet, with the languages on it and this one lit
     async show(c) {
