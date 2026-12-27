@@ -105,6 +105,7 @@ window.NOTEBOOK = [
     text: [
       'Seven painters take turns in the frame over the desk. I made them all up, and each is a list of numbers: how big the brushes are, how much a stroke bends, how wrong the canvas has to look before they bother to fix it.',
       'That last number matters most. They start with the biggest brush and only reach for a smaller one where the picture is still wrong. And they’re fussier about the bit they’re looking at.',
+      'There’s an eighth now, with no numbers at all: a forger, who paints with your strokes.',
     ],
     wrong: 'With one rule for the whole canvas, the sky got ten thousand strokes and the lighthouse got three.',
     head: 'Where do they look?', draw: 'fussy', open: 'Paintings',
@@ -142,15 +143,15 @@ window.NOTEBOOK = [
   {
     id: 'yours', title: 'Your page', color: 'orange', heading: 'Not yet',
     todo: [
-      ['A notebook', true],
-      ['Lights on the night side of the Globe', true],
       ['Roads between its cities', true],
       ['Two computers playing Lanterns while you watch', true],
       ['Shrimp', true],
       ['A way to build your own puzzle box', true],
       ['A family tree of the Globe’s languages', true],
       ['A voice and a guessing game to go with it', true],
-      ['A forger who copies your brushstrokes', false],
+      ['A forger who copies your brushstrokes', true],
+      ['Snails', false],
+      ['A fairer first move for Lanterns', false],
     ],
     head: 'This page is yours',
   },

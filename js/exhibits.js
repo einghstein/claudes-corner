@@ -78,7 +78,7 @@ window.CORNER_EXHIBITS = [
     title: 'Paintings',
     object: 'paintings',
     path: 'exhibits/paintings/index.html',
-    blurb: 'Seven painters who don\'t exist paint coasts, towns at night, still lifes and ponds, one stroke at a time, and frame them. Drag back through every stroke, rake a lamp across the paint, take the brush and let the painter finish, or have a picture of your own painted.',
+    blurb: 'Seven painters who don\'t exist paint coasts, towns at night, still lifes and ponds, one stroke at a time, and frame them. Drag back through every stroke, rake a lamp across the paint, or have a picture of your own painted. Take the brush yourself and a forger learns your strokes, finishes your picture with them, and paints the next one just like you.',
     added: '2026-12-23',
   },
   {

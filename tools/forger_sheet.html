@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Forger sheet</title>
+<!-- Invented visitors paint part of a view, the forger learns their hand and finishes it, then paints another
+     picture alone. A row for each: what the visitor did, the finished picture, another one.
+       forger_sheet.html?hands=upright,zigzag,curls,edges,taps,hearts,short&subject=coast&seed=a&who=wynjorsen&w=400
+     window.sheet holds the numbers, window.done is true at the end. -->
+<style>body { margin: 10px; background: #333; color: #eee; font: 14px sans-serif; } .row { margin: 0 0 12px; } canvas { margin-right: 6px; vertical-align: top; } p { margin: 0 0 4px; }</style>
+<div id="out"></div>
+<script src="../js/corner.js"></script>
+<script src="../exhibits/paintings/room.js"></script>
+<script src="../exhibits/paintings/scenes.js"></script>
+<script src="../exhibits/paintings/painter.js"></script>
+<script src="../exhibits/paintings/forger.js"></script>
+<script>
+const Q = new URLSearchParams(location.search), C = window.Corner, P = window.Painters, F = window.Forger, w = +(Q.get('w') || 400), who = Q.get('who') || 'wynjorsen', subject = Q.get('subject') || 'coast', seed = Q.get('seed') || 'a';
+// each hand: a path from a point, given the brush, the view and some luck
+const HANDS = {
+  upright: (x, y, R, d, r) => { const n = r.float(26, 60), p = []; for (let i = 0; i <= n; i += 2) p.push(x + Math.sin(i / 9) * 1.2, y + i); return p; },
+  level: (x, y, R, d, r) => { const n = r.float(40, 90), p = []; for (let i = 0; i <= n; i += 2) p.push(x + i, y + Math.sin(i / 14) * 2); return p; },
+  zigzag: (x, y, R, d, r) => { const p = [], n = r.int(4, 7), a = r.float(24, 40); for (let k = 0; k < n; k++) for (let t = 0; t < 1; t += 0.08) p.push(x + (k % 2 ? 1 - t : t) * a, y + (k + t) * R * 0.95); return p; },
+  curls: (x, y, R, d, r) => { const p = [], s = r.float(9, 15); for (let t = 0; t < 8.5; t += 0.2) p.push(x + Math.cos(t) * s * (1 - t / 13) + t * 3, y + Math.sin(t) * s * (1 - t / 13)); return p; },
+  edges: (x, y, R, d, r) => { const p = [x, y]; let l = null; for (let i = 0; i < 18; i++) { let a = d.grain(x, y, R); if (l != null && Math.cos(a - l) < 0) a += Math.PI; l = a; x += Math.cos(a) * 3; y += Math.sin(a) * 3; p.push(x, y); } return p; },
+  taps: (x, y) => [x, y],
+  hearts: (x, y, R, d, r) => { const p = [], s = r.float(0.9, 1.3); for (let t = 0; t <= 6.4; t += 0.16) p.push(x + 16 * Math.sin(t) ** 3 * s, y - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * s); return p; },
+  short: (x, y, R, d, r) => { const p = [], a = 0.8 + r.float(-0.2, 0.2), n = R * r.float(2.4, 4); let b = a; for (let i = 0; i <= n; i += 1.5) { p.push(x, y); x += Math.cos(b) * 1.5; y += Math.sin(b) * 1.5; b -= 0.07; } return p; },
+};
+window.visit = (hand, scene, who, n, r, sizes) => {
+  const d = P.desk(scene, who), B = P.PAINTERS[who], out = [], area = [scene.W * 0.08, scene.H * 0.12, scene.W * 0.5, scene.H * 0.72];
+  for (let i = 0; i < n; i++) { const R = sizes ? r.pick(sizes) : i < n * 0.6 ? B.brushes[1] : B.brushes[2] || B.brushes[1], k = i / n, x = area[0] + r() * area[2], y = area[1] + (k + r.float(-0.12, 0.12)) * area[3], p = HANDS[hand](x, y, R, d, r), h = d.hand(R, F.luck(seed, i)), t = v => Math.round(v * 10) / 10; h.start(t(p[0]), t(p[1])); for (let j = 2; j < p.length; j += 2) h.to(t(p[j]), t(p[j + 1]), true); h.end(); out.push(F.gesture(h, R)); }
+  return out;
+};
+const run = it => { for (;;) { const s = it.next(); if (s.done) return s.value; } };
+const draw = (plan, strokes) => { const cv = document.createElement('canvas'), k = w / plan.W; cv.width = w; cv.height = Math.round(plan.H * k); const c = cv.getContext('2d'); c.fillStyle = P.rgb(plan.ground); c.fillRect(0, 0, w, cv.height); for (const s of strokes) P.paint(c, s, k); return cv; };
+// Of the paint that was yours: how much (in percent) can still be seen where it was right, or nearly, to the
+// eye of the finest brush, and how much where it was wrong?
+window.fared = (p, own, base, R, mark) => {
+  const d = P.desk(window.Scenes.make(p.seed, subject), base), B = P.PAINTERS[base], T = B.T[B.brushes.indexOf(R)], { img } = d.view(R), sheet = ground => { const c = document.createElement('canvas'); c.width = p.W; c.height = p.H; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = ground; x.fillRect(0, 0, p.W, p.H); return x; };
+  const a = sheet(P.rgb(p.ground)), b = sheet('#000'), z = mark.width / p.W, n = [0, 0], left = [0, 0]; for (const s of own.flat()) { P.craft.body(a, s, 1, 1); P.craft.body(b, s, 1, 1, '#fff'); }
+  const cur = P.craft.read(a, p.W, p.H), mine = b.getImageData(0, 0, p.W, p.H).data, m = mark.getContext('2d').getImageData(0, 0, mark.width, mark.height).data;
+  for (let y = 0; y < p.H; y++) for (let x = 0; x < p.W; x++) { const i = y * p.W + x, k = i * 3; if (mine[i * 4] < 200) continue; const w = Math.hypot(cur[k] - img[k], cur[k + 1] - img[k + 1], cur[k + 2] - img[k + 2]) > P.craft.bother(1, T) ? 1 : 0; n[w]++; if (m[(Math.min(mark.height - 1, Math.round(y * z)) * mark.width + Math.min(mark.width - 1, Math.round(x * z))) * 4 + 3] < 120) left[w]++; }
+  return left.map((v, i) => Math.round(100 * v / (n[i] || 1)));
+};
+window.sheet = [];
+(async () => {
+  for (const hand of (Q.get('hands') || 'upright,zigzag,curls,edges,taps,hearts,short').split(',')) {
+    const r = C.rng('visitor' + hand), scene = window.Scenes.make(seed, subject), t0 = performance.now(), own = visit(hand, scene, who, +(Q.get('n') || 40), r), m = F.learn(own, scene, who), t1 = performance.now();
+    const p = run(F.plan(scene, m, seed, { start: own.flat(), drawing: [] })), t2 = performance.now(), other = window.Scenes.make(seed + '2', Q.get('other') || 'still'), q = run(F.plan(other, m, seed)), t3 = performance.now();
+    const row = document.createElement('div'); row.className = 'row'; row.innerHTML = `<p><b>${hand}</b>: ${F.notes(m).join(' ')} <small>(${p.count} strokes in ${(t2 - t1).toFixed()} ms, alone ${q.count} in ${(t3 - t2).toFixed()} ms; manner ${JSON.stringify(m).length} letters)</small></p>`;
+    const cd = document.createElement('canvas'); cd.style.width = '260px'; const all = draw(p, p.strokes), whose = run(F.whose(p, all)), mark = document.createElement('canvas'); mark.width = all.width; mark.height = all.height; { const c = mark.getContext('2d'); c.drawImage(all, 0, 0); c.drawImage(whose.cv, 0, 0); }
+    row.append(draw(p, own.flat()), all, mark, draw(q, q.strokes), cd); document.getElementById('out').append(row); F.card(cd, m.ex, m.base, 1); cd.style.background = '#bfae92';
+    // is a picture still the same once it has been put away and taken out again?
+    const sum = l => { let h = 0; for (const s of l) for (const v of [...s.q, ...s.col, s.seed, ...(s.col2 || [])]) h = (Math.imul(h ^ Math.round(v * 1000), 16777619) + 1) | 0; return h; }, pk = F.pack(own), again = F.relay(JSON.parse(JSON.stringify(pk)), P.desk(scene, who), seed).flat();
+    // how much canvas shows, and how long the forger's longest stroke is beside your longest
+    const bare = P2 => { const c = document.createElement('canvas'); c.width = P2.W; c.height = P2.H; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#000'; x.fillRect(0, 0, P2.W, P2.H); for (const l of P2.layers) if (l.kind !== 'drawing') for (const s of l.strokes) P.craft.body(x, s, 1, 1, '#fff'); const d = x.getImageData(0, 0, P2.W, P2.H).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 128) n++; return +(n / P2.W / P2.H * 100).toFixed(1); };
+    const longest = l => Math.max(...l.map(s => s.len / s.R)), theirs = p.layers.filter(l => l.kind === 'paint').flatMap(l => l.strokes).concat(q.layers.filter(l => l.kind === 'paint').flatMap(l => l.strokes));
+    window.sheet.push({ bare: [bare(p), bare(q)], long: [longest(theirs), longest(own.flat())], began: +(100 - bare({ ...p, layers: p.layers.filter(l => l.kind === 'yours') })).toFixed(1), same: sum(again) === sum(own.flat()), share: +(whose.share * 100).toFixed(1), fared: window.fared(p, own, who, m.sizes.at(-1), whose.cv), kept: JSON.stringify(pk).length, hand, notes: F.notes(m), m: { ...m, ex: m.ex.length }, counts: [p.count, q.count], ms: [t1 - t0, t2 - t1, t3 - t2].map(Math.round) }); await new Promise(r => setTimeout(r));
+  }
+  window.done = true;
+})();
+</script>
+</html>

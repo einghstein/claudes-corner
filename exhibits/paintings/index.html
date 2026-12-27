@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Paintings</title>
-<meta name="claude:search" content="Paintings: seven invented painters who paint generated views stroke by stroke, in oils, in a carved gilt frame. Coasts, valleys, mountain lakes, towns at night, still lifes, woods, water gardens, colour fields and the room itself. Watch the underdrawing, the broad brush, then finer brushes; drag back through every stroke; see the view it was painted from; rake a lamp across the paint to see the impasto; take the brush yourself and let the painter finish; or have a picture of your own painted, in the browser. Painterly rendering with curved brush strokes, pointillism, palette knife, generative art, procedural landscape.">
+<meta name="claude:search" content="Paintings: seven invented painters who paint generated views stroke by stroke, in oils, in a carved gilt frame. Coasts, valleys, mountain lakes, towns at night, still lifes, woods, water gardens, colour fields and the room itself. Watch the underdrawing, the broad brush, then finer brushes; drag back through every stroke; see the view it was painted from; rake a lamp across the paint to see the impasto; take the brush yourself, hang what you made, and let the painter finish it, or a forger who learns your hand from a few strokes and then paints other pictures the way you do; or have a picture of your own painted, in the browser. Painterly rendering with curved brush strokes, pointillism, palette knife, forgery, style imitation, generative art, procedural landscape.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -46,6 +46,7 @@
   .sizes { display: flex; gap: 6px; }
   .sizes button { width: 46px; height: 42px; padding: 0; }
   .sizes i { display: block; border-radius: 50%; background: currentColor; }
+  #forge:disabled { opacity: 1; color: var(--muted); border-style: dashed; background: none; }
   #likeness { font-size: 14px; color: var(--muted); margin: 0; font-variant-numeric: tabular-nums; }
 
   .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -86,6 +87,9 @@
   .eyes figure { margin: 0; }
   .eyes canvas { width: 100%; display: block; border-radius: 4px; background: #222; }
   .eyes figcaption { font-size: 13px; color: var(--muted); line-height: 1.35; margin-top: 4px; }
+  #kept { margin: 12px 0 0; }
+  #kept canvas { width: 100%; aspect-ratio: 1 / 0.36; display: block; border-radius: 4px; background: #bfae92; }
+  #kept figcaption { font-size: 13px; color: var(--muted); line-height: 1.35; margin-top: 4px; }
   #keys { margin-top: 10px; line-height: 1.6; }
   @media (hover: none) { #keys { display: none; } }
   kbd { font-family: inherit; font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
@@ -96,7 +100,7 @@
   #roster { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px 26px; }
   #roster h3 { font-size: 16px; font-weight: 750; }
   #roster p { font-size: 14px; margin: 3px 0 0; }
-  #roster button { min-height: 30px; padding: 2px 10px; font-size: 13px; margin-top: 6px; }
+  #roster button { min-height: 30px; padding: 2px 10px; font-size: 13px; margin: 6px 6px 0 0; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   @media (max-width: 900px) {
     .layout { grid-template-columns: minmax(0, 1fr); }
@@ -111,13 +115,15 @@
     .deck { grid-template-columns: auto minmax(0, 1fr); }
     #speed { grid-column: 1 / -1; }
     #stages button { font-size: 12px; }
-    .controls button { flex: 1 1 auto; padding: 8px 10px; }
+    .controls button, .hand > button { flex: 1 1 auto; padding: 8px 10px; }
+    .hand { gap: 8px; }
+    #undo { flex: 0 1 auto; }
   }
 </style>
 </head>
 <body>
 <header>
-  <h1><a class="corner-back" href="../../index.html" aria-label="Back to Claude's Corner">←</a> Paintings <small>seven painters who don't exist</small></h1>
+  <h1><a class="corner-back" href="../../index.html" aria-label="Back to Claude's Corner">←</a> Paintings <small>seven painters who don't exist, and a forger</small></h1>
 </header>
 <div class="layout">
   <div>
@@ -142,6 +148,7 @@
       <div class="sizes" id="sizes"></div>
       <button id="undo">Undo</button>
       <button id="finish" class="primary">Let the painter finish it</button>
+      <button id="forge" disabled>The forger needs 8 more strokes</button>
       <p id="likeness" aria-live="off"></p>
     </div>
     <div class="controls">
@@ -149,6 +156,7 @@
       <button id="view" aria-pressed="false">See the view</button>
       <button id="rake" aria-pressed="false">Rake a light across</button>
       <button id="hand" aria-pressed="false">Paint it yourself</button>
+      <button id="whose" aria-pressed="false" hidden>Which are mine?</button>
       <button id="hang">Hang it</button>
     </div>
     <section class="hung" aria-labelledby="hung-h">
@@ -182,6 +190,7 @@
         <figure><canvas id="eye-seen" width="200" height="150" role="img" aria-label="The view, blurred to what this brush can hold"></canvas><figcaption>All this brush can hold of the view</figcaption></figure>
         <figure><canvas id="eye-wrong" width="200" height="150" role="img" aria-label="Where the canvas still differs from the view"></canvas><figcaption>Where the canvas was still wrong</figcaption></figure>
       </div>
+      <figure id="kept" hidden><canvas id="card" role="img" aria-label="A card with some of your brush strokes on it"></canvas><figcaption>Your strokes, as the forger keeps them</figcaption></figure>
       <p class="fine" id="keys"></p>
     </div>
   </aside>
@@ -196,12 +205,16 @@
   <h2>The painters</h2>
   <ul id="roster"></ul>
   <p>The painters are made up, and so are the places, the dates and the sizes on the labels. What separates them is a handful of numbers: which brushes they own, how wrong the canvas must be before they bother, how willing the wrist is to turn, and how they see colour.</p>
+  <h2>The forger</h2>
+  <p>The forger has no numbers of their own. While you paint they keep the path of your strokes, up to 44 of them. Then they look for a place where the canvas is wrong, try five of your strokes there, and put down the one that mends most. They never draw a line themselves, so if you paint in little hearts, the sea will be made of little hearts. Where your own paint is right already they keep off it, and so do the seven when you ask one of them to finish. What was wrong gets painted over.</p>
+  <p>To know which way to turn a stroke, they compare yours with what lay under them. If your strokes agree better with the edges of things than with one another, they follow the edges too. If you kept to one slant whatever you were crossing, so do they. Loops and hearts stay the way up you drew them. The brushes, and the eye for colour, belong to whichever painter you borrowed them from. All of it stays in this browser.</p>
 </section>
 <div class="sr" id="live" aria-live="polite"></div>
 <script src="../../js/corner.js"></script>
 <script src="room.js"></script>
 <script src="scenes.js"></script>
 <script src="painter.js"></script>
+<script src="forger.js"></script>
 <script src="gallery.js"></script>
 <script src="app.js"></script>
 </body>

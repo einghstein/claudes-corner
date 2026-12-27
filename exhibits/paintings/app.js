@@ -4,16 +4,20 @@
    forward again. Slow work (planning, the height map) is done a few milliseconds per frame. */
 (function () {
   'use strict';
-  const C = window.Corner, S = window.Scenes, P = window.Painters, G = window.Gallery, $ = id => document.getElementById(id);
+  const C = window.Corner, S = window.Scenes, P = window.Painters, F = window.Forger, G = window.Gallery, $ = id => document.getElementById(id);
   const calm = C.reducedMotion(), clamp = C.clamp, WHO = P.PAINTERS;
   const SPEEDS = { slow: 170, steady: 50, quick: 15, once: 0 }; // seconds for a whole picture
-  const mem = Object.assign({ subject: 'any', who: 'any', speed: 'steady', hung: [], seen: 0 }, C.store.get('paintings', {}));
+  const mem = Object.assign({ subject: 'any', who: 'any', speed: 'steady', hung: [], seen: 0, hand: '', hands: {} }, C.store.get('paintings', {}));
   if (!Array.isArray(mem.hung)) mem.hung = [];
+  // the hands the forger has seen: yours as it was last, and any that a picture on the wall was painted in
+  if (!mem.hands || typeof mem.hands !== 'object') mem.hands = {};
+  for (const [k, m] of Object.entries(mem.hands)) if (!m || m.v !== 1 || !WHO[m.base] || !Array.isArray(m.ex) || !m.ex.length) delete mem.hands[k];
+  if (!mem.hands[mem.hand]) mem.hand = '';
   if (!(mem.speed in SPEEDS)) mem.speed = 'steady';
   const save = () => C.store.set('paintings', mem);
 
   const st = {
-    scene: null, who: '', seed: '', style: '', box: null, back: null, stale: 0,
+    scene: null, who: '', P: null, base: '', hand: '', id: '', start: null, left: null, seed: '', style: '', box: null, back: null, stale: 0,
     plan: null, job: null, jobAt: 0, after: null,
     t: 0, n: 0, playing: false, done: false, layer: -1,
     paper: null, pc: null, k: 1, marks: [], every: 1000, old: null, oldN: 0,
@@ -21,7 +25,7 @@
     relief: new G.Relief(), rjob: null, rkey: '', rshown: '', ra: 0, still: 0,
     rake: false, dark: 0, lamp: { x: 0.08, y: 0.1, tx: 0.08, ty: 0.1, auto: true },
     tip: { x: 0, y: 0, a: 0, R: 8, col: [120, 90, 60], lift: 0 },
-    own: null, credit: null, dirty: true, gap: 0.016,
+    own: null, credit: null, dirty: true, gap: 0.016, mine: false, mjob: null, mask: null, ma: 0,
   };
   const easel = $('easel'), stage = $('stage');
   let fit = null, weave = null, weaveDpr = 0;
@@ -31,27 +35,39 @@
   // ------------------------------------------------------------------ hanging a new view
   const word = () => Math.random().toString(36).slice(2, 8);
   let last = {};
+  // whoever paints: one of the seven, or the forger with a hand they have seen
+  const forgers = {}, artist = (who, hand) => (who === 'forger' ? forgers[hand] || (forgers[hand] = F.join(mem.hands[hand])) : WHO[who]);
+  const call = p => (p.forger ? 'the forger' : p.name.split(' ')[0]); // what to call them in a sentence
   function choose() {
     const pick = a => a[Math.floor(Math.random() * a.length)];
     const subject = mem.subject !== 'any' ? mem.subject : pick(Object.keys(S.SUBJECTS).filter(k => k !== last.subject && (k !== 'fields' || Math.random() < 0.5)));
-    const able = Object.keys(WHO).filter(k => k !== last.who && !(subject === 'fields' && (k === 'dalvenna' || k === 'tolven')));
+    const able = [...Object.keys(WHO), ...(mem.hand ? ['forger'] : [])].filter(k => k !== last.who && !(subject === 'fields' && (k === 'dalvenna' || k === 'tolven')));
     return { subject, who: mem.who !== 'any' ? mem.who : pick(able), seed: word() };
   }
+  // spec: subject and seed (or scene), who, and for a picture from the wall maybe hand (the manner the
+  // forger used), own (the paths of your strokes), base (whose brushes you had), id and frame
   function show(spec) {
     last = spec;
     if (st.own) leaveHand();
-    st.scene = spec.scene || S.make(spec.seed, spec.subject); st.who = spec.who; st.seed = spec.seed; st.credit = null;
-    st.style = G.choose(st.scene, st.who);
+    const hand = spec.who === 'forger' ? spec.hand || mem.hand : '', you = spec.who === 'you';
+    st.scene = spec.scene || S.make(spec.seed, spec.subject); st.who = spec.who; st.seed = spec.seed; st.hand = hand; st.id = spec.id || '';
+    st.P = you ? WHO[spec.base] : artist(spec.who, hand); st.base = spec.base || (hand ? mem.hands[hand].base : spec.who);
+    st.credit = spec.own ? (you ? 'you' : 'both') : null; st.start = st.left = null;
+    st.style = spec.frame || G.choose(st.scene, st.who);
     stage.classList.toggle('tall', st.scene.H > st.scene.W * 1.05);
     fit.resize();
-    begin();
+    if (spec.own) { // your strokes first, laid again the way you laid them
+      const desk = P.desk(st.scene, st.base), ground = P.craft.undercoat(desk.ref, WHO[st.base]), drawing = P.craft.sketch(desk.ref, st.scene, ground, C.rng(`painter:${st.seed}:${st.base}`));
+      st.start = { base: st.base, gestures: F.relay(spec.own, desk, st.seed) }; begin({ start: st.start.gestures.flat(), drawing, ground, only: you });
+    } else begin();
     label(); hungNow();
-    say(`${WHO[st.who].name} starts on ${st.scene.own ? 'your picture' : '“' + st.scene.title + '”'}.`);
+    say(you ? `Your own “${st.scene.title}”.` : `${st.P.name} starts on ${st.scene.own ? 'your picture' : '“' + st.scene.title + '”'}.`);
   }
   // plan the painting (again), showing the view meanwhile: the painter is looking at it
   function begin(opts, after) {
     st.plan = null; st.done = false; st.layer = -1; st.t = 0; st.n = 0; st.rkey = ''; st.relief.ready = false; st.rjob = null; st.ra = 0;
-    st.job = P.plan(st.scene, st.who, st.seed, opts || {}); st.after = after || null; st.jobAt = performance.now();
+    clearMine();
+    st.job = st.hand ? F.plan(st.scene, mem.hands[st.hand], st.seed, opts || {}) : P.plan(st.scene, st.base, st.seed, opts || {}); st.after = after || null; st.jobAt = performance.now();
     if (!after) { st.viewTo = 1; st.view = 1; st.old = null; place(); }
     setRake(false);
     st.playing = false; stages(); buttons(); mind();
@@ -61,6 +77,7 @@
     st.viewTo = st.viewHeld ? 1 : 0;
     prime(); stages(); label();
     if (st.after) { st.after(); st.after = null; } else { st.playing = !calm; if (calm) st.t = 1; }
+    if (st.wanted) { st.wanted = false; takeBrush(); }
     buttons();
   }
 
@@ -78,7 +95,7 @@
     if (keep && st.paper && st.n > 0) { st.old = st.paper; st.oldN = st.n; } else if (!keep) st.old = null;
     const w = Math.min(1500, st.box.w * fit.dpr);
     [st.paper, st.pc] = make(w, w * st.scene.H / st.scene.W); st.k = st.paper.width / st.scene.W;
-    undercoat(); st.marks = []; st.n = 0; st.dirty = true;
+    undercoat(); st.marks = []; st.n = 0; st.dirty = true; if (st.mine) { st.mask = null; st.mjob = null; }
     if (st.own) repaintOwn();
   }
   function undercoat() { st.pc.fillStyle = P.rgb(st.plan ? st.plan.ground : [196, 178, 150]); st.pc.fillRect(0, 0, st.paper.width, st.paper.height); }
@@ -132,6 +149,7 @@
     }
     if (st.view !== st.viewTo) { const d = calm ? 1 : dt * 2.6; st.view = st.viewTo > st.view ? Math.min(st.viewTo, st.view + d) : Math.max(st.viewTo, st.view - d); st.dirty = true; }
     light(dt, caught);
+    sort(dt, caught);
     tool(dt);
     if (st.dirty) { st.dirty = false; render(); }
   }
@@ -139,7 +157,7 @@
   // the height map, whenever the paint has been still for a moment; then the light on it
   function light(dt, caught) {
     const strokes = st.own ? st.own.all() : st.plan && st.plan.strokes, n = st.own ? strokes.length : st.n;
-    const quiet = strokes && !st.playing && caught && n > 0 && !(st.own && st.own.path), key = quiet ? `${st.seed}:${st.who}:${n}:${st.paper.width}:${st.own ? st.own.edit : 0}` : '';
+    const quiet = strokes && !st.playing && caught && n > 0 && !(st.own && st.own.brush), key = quiet ? `${st.seed}:${st.who}:${n}:${st.paper.width}:${st.own ? st.own.edit : 0}` : '';
     if (key !== st.rkey) {
       if (st.ra > 0) { st.ra = Math.max(0, st.ra - dt * 5); st.dirty = true; }
       if (!quiet) { st.rjob = null; st.still = 0; }
@@ -160,6 +178,17 @@
       if (st.ra < 1) { st.ra = calm ? 1 : Math.min(1, st.ra + dt * 1.6); st.dirty = true; }
     }
   }
+
+  // everything that isn't yours goes grey
+  function sort(dt, caught) {
+    if (st.mine && !st.mask && caught && st.plan && st.n === st.plan.count) {
+      if (!st.mjob) st.mjob = F.whose(st.plan, st.paper);
+      const t0 = performance.now(), ms = clamp(st.gap * 480, 8, 24); while (performance.now() - t0 < ms) { const r = st.mjob.next(); if (r.done) { st.mask = r.value; st.mjob = null; const v = r.value.share * 100; hint(v < 0.5 ? `Hardly any of what you can see is still yours. ${Cap(call(st.P))} painted over the rest.` : `${v < 10 ? v.toFixed(1).replace('.0', '') : Math.round(v)}% of what you can see is yours`, 9); say($('hint').textContent); break; } }
+    }
+    const to = st.mine && st.mask ? 1 : 0; if (st.ma !== to) { const d = calm ? 1 : dt * 2.4; st.ma = to > st.ma ? Math.min(1, st.ma + d) : Math.max(0, st.ma - d); st.dirty = true; if (!st.ma && !st.mine) st.mask = null; }
+  }
+  function setMine(on) { if (st.mine === on) return; if (on) { if (st.rake) setRake(false); if (st.viewHeld) setView(false); st.playing = false; st.t = 1; } else hint(''); st.mine = on; st.mjob = null; if (on) st.mask = null; st.dirty = true; buttons(); }
+  function clearMine() { st.mine = false; st.mjob = st.mask = null; st.ma = 0; }
 
   // the brush in the painter's hand follows the stroke being laid
   function tool(dt) {
@@ -192,6 +221,7 @@
     ctx.globalAlpha = 1 - view * 0.9; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = weave; ctx.fillRect(Math.floor(b.x * dpr), Math.floor(b.y * dpr), Math.ceil(b.w * dpr) + 1, Math.ceil(b.h * dpr) + 1); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (st.ra > 0 && st.relief.ready) { ctx.globalAlpha = st.ra * (1 - view); ctx.drawImage(st.relief.cv, b.x, b.y, b.w, b.h); }
     else if (st.dark > 0) { ctx.globalAlpha = st.dark * 0.7; ctx.fillStyle = '#06070a'; ctx.fillRect(b.x, b.y, b.w, b.h); }
+    if (st.ma > 0 && st.mask) { ctx.globalAlpha = st.ma * (1 - view); ctx.drawImage(st.mask.cv, b.x, b.y, b.w, b.h); }
     ctx.globalAlpha = 1;
     // the frame stands proud of the canvas and shades its edge
     let g = ctx.createLinearGradient(0, b.y, 0, b.y + 13); g.addColorStop(0, 'rgba(0,0,0,0.42)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(b.x, b.y, b.w, 13);
@@ -205,20 +235,25 @@
       ctx.restore();
     }
     const tip = st.tip;
-    if (tip.a > 0) { ctx.save(); ctx.globalAlpha = tip.a * (1 - view); G.tool(ctx, tip.x, tip.y, tip.R, tip.col, WHO[st.who].knife, 0, tip.lift); ctx.restore(); }
+    if (tip.a > 0) { ctx.save(); ctx.globalAlpha = tip.a * (1 - view); G.tool(ctx, tip.x, tip.y, tip.R, tip.col, (st.own ? WHO[st.own.base] : st.P).knife, 0, tip.lift); ctx.restore(); }
   }
 
   // ------------------------------------------------------------------ the words round it
   const Cap = s => s[0].toUpperCase() + s.slice(1), num = n => n.toLocaleString('en');
+  const tools = b => `${WHO[b].name}'s ${WHO[b].knife ? 'knives' : 'brushes'}`;
+  const by = () => (st.own || st.credit === 'you' ? 'you' : st.credit ? `you and ${st.P.forger ? 'the forger' : st.P.name}` : st.P.forger ? 'the forger, after you' : st.P.name);
   function label() {
-    const s = st.scene, p = WHO[st.who], year = s.own || st.credit || st.own ? new Date().getFullYear() : Math.round(Math.max(1958, p.born + 19) + s.roll * (2026 - Math.max(1958, p.born + 19)));
+    const s = st.scene, p = st.P, late = s.own || st.credit || st.own || p.forger, year = late ? new Date().getFullYear() : Math.round(Math.max(1958, p.born + 19) + s.roll * (2026 - Math.max(1958, p.born + 19)));
     $('lb-title').textContent = s.own ? 'After a picture of yours' : s.title;
-    $('lb-who').textContent = st.own ? `You, with ${p.name}'s ${p.knife ? 'knives' : 'brushes'}` : st.credit === 'both' ? `You and ${p.name}` : `${p.name} (born ${p.born})`;
+    $('lb-who').textContent = st.own || st.credit === 'you' ? `You, with ${tools(st.own ? st.own.base : st.base)}` : p.born && !st.credit ? `${p.name} (born ${p.born})` : Cap(by());
     $('lb-what').textContent = `${year}. Oil on canvas, ${s.size[0]} × ${s.size[1]} cm. In ${{ gilt: 'a carved gilt frame', reeded: 'a reeded gilt frame', ebony: 'an ebonised ripple frame', oak: 'a plain oak frame', float: 'a limed-ash tray frame' }[st.style]}.`;
-    $('lb-how').textContent = `${p.how} ${p.about}`;
-    $('lb-count').textContent = st.own ? '' : st.plan ? `${num(st.plan.count)} strokes` : 'Looking at the view';
-    easel.setAttribute('aria-label', `${s.own ? 'Your picture' : s.title}, painted by ${p.name}, in a frame on a gallery wall.`);
+    const noted = st.own ? st.own.notes : st.credit === 'you' ? st.start.notes || (st.start.notes = notesOn(st.start.gestures, st.base)) : p.forger ? F.notes(mem.hands[st.hand]) : null;
+    $('lb-how').textContent = noted ? (st.own ? 'The forger is taking notes. ' : '') + noted.join(' ') : st.own ? 'The forger is looking over your shoulder.' : st.credit === 'you' ? 'A few strokes, and then no more.' : `${p.how} ${p.about}`;
+    const mine = st.start ? st.start.gestures.reduce((n, g) => n + g.length, 0) : 0;
+    $('lb-count').textContent = st.own ? '' : !st.plan ? (st.credit ? 'Looking at your strokes' : 'Looking at the view') : `${num(st.plan.count)} strokes${st.credit === 'both' ? `, ${num(mine)} of them yours` : ''}`;
+    easel.setAttribute('aria-label', `${s.own ? 'Your picture' : s.title}, painted by ${by()}, in a frame on a gallery wall.`);
   }
+  const notesOn = (gestures, base) => { const m = F.learn(gestures, st.scene, base); return m && F.notes(m); };
   function stages() {
     const ol = $('stages'); ol.textContent = ''; $('deck').hidden = !!st.own;
     if (!st.plan) return;
@@ -226,7 +261,7 @@
       if (!l.strokes.length) return;
       const li = document.createElement('li'), b = document.createElement('button'); li.style.flex = `${(l.t1 - l.t0).toFixed(4)} 1 0`;
       b.textContent = l.short; b.dataset.i = i; b.title = `${Cap(l.name)}: ${num(l.strokes.length)} strokes`; b.setAttribute('aria-label', `Go to ${l.name}`);
-      b.onclick = () => { st.t = l.t0 + 1e-6; st.done = false; if (!st.playing && !st.rake) st.playing = !calm; buttons(); };
+      b.onclick = () => { if (st.mine) setMine(false); st.t = l.t0 + 1e-6; st.done = false; if (!st.playing && !st.rake) st.playing = !calm; buttons(); };
       li.appendChild(b); ol.appendChild(li);
     });
   }
@@ -238,16 +273,24 @@
   }
   // what the painter has in mind with this brush
   function mind() {
-    const l = st.plan && st.plan.layers[st.layer], p = WHO[st.who], who = p.name.split(' ')[0], eyes = $('eyes');
-    if (st.own) { $('mind-p').textContent = `The brush is loaded with the colour of the view under it, as ${who} sees it, and changes when you cross into something else.`; eyes.hidden = true; return; }
-    if (!l) { $('mind-p').textContent = `${who} is looking at the view before starting.`; eyes.hidden = true; return; }
-    const n = num(l.strokes.length);
-    $('mind-p').textContent = l.kind === 'drawing' ? `First ${n} thin lines along the strongest edges, to place things. The paint will cover them.`
-      : l.kind === 'yours' ? `${n} strokes of yours. ${who} will leave whatever is already right.`
+    const l = st.plan && st.plan.layers[st.layer], who = Cap(call(st.P)), eyes = $('eyes'), put = t => { $('mind-p').textContent = t; };
+    eyes.hidden = !!st.own || !l || l.kind !== 'paint'; kept();
+    if (st.own) { put(`The brush is loaded with the colour of the view under it, as ${call(WHO[st.own.base])} sees it, and changes when you cross into something else.`); return; }
+    if (!l) { put(st.credit === 'you' ? 'Your picture, stroke by stroke as you painted it.' : `${who} is looking at ${st.credit ? 'what you have done' : 'the view before starting'}.`); return; }
+    const n = num(l.strokes.length), one = l.strokes.length === 1;
+    put(l.kind === 'drawing' ? `First ${n} thin lines along the strongest edges, to place things. The paint will cover them.`
+      : l.kind === 'yours' ? `${n} ${one ? 'stroke' : 'strokes'} of yours. ${st.credit === 'you' ? '' : `${who} will leave whatever is already right.`}`
         : l.kind === 'outline' ? `Last, ${n} dark lines round what matters. Clouds are left alone.`
-          : `Now ${l.name}, ${n} strokes. ${l.from < 200 && !st.credit ? 'It goes everywhere, top to bottom.' : 'It only goes where the canvas is still wrong, starting from what the picture is of.'}`;
-    eyes.hidden = l.kind !== 'paint';
+          : st.P.forger ? `Now ${l.name}. ${num(l.gestures)} ${l.gestures === 1 ? 'time' : 'times'} the forger picks a stroke of yours, turns it to fit, and puts it where the canvas is wrong.`
+            : `Now ${l.name}, ${n} strokes. ${l.from < 200 && !st.credit ? 'It goes everywhere, top to bottom.' : 'It only goes where the canvas is still wrong, starting from what the picture is of.'}`);
     if (l.kind === 'paint') for (const [id, src] of [['eye-seen', l.seen], ['eye-wrong', l.wrong]]) { const cv = $(id); cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0); }
+  }
+  // the card on which the forger keeps your strokes
+  let cardNow = '';
+  function kept() {
+    const own = st.own, ex = own ? own.kept : st.P && st.P.forger ? mem.hands[st.hand].ex : null, fig = $('kept'), key = ex && ex.length ? (own ? `own ${own.edit}` : st.hand) : '';
+    fig.hidden = !key; if (!key || key === cardNow) { if (!key) cardNow = ''; return; } cardNow = key;
+    F.card($('card'), ex, own ? own.base : mem.hands[st.hand].base, Math.min(2, window.devicePixelRatio || 1), !!own);
   }
   const ICON = { pause: '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M4 2h3.6v14H4zM10.4 2H14v14h-3.6z"/></svg>', play: '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M4 1.8v14.4L16 9z"/></svg>', again: '<svg viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.8 9.4A6 6 0 1 1 13 4.7M13.4 1.6v3.6H9.8"/></svg>' };
   let iconNow = '';
@@ -258,8 +301,9 @@
     $('view').setAttribute('aria-pressed', st.viewHeld); $('rake').setAttribute('aria-pressed', st.rake); $('hand').setAttribute('aria-pressed', !!st.own);
     $('hand').disabled = !st.plan && !st.own; $('rake').disabled = !st.plan && !st.own;
     $('hand').textContent = st.own ? 'Give the brush back' : 'Paint it yourself';
-    const hung = mem.hung.some(h => h.seed === st.seed && h.who === st.who && h.subject === st.scene?.subject);
-    $('hang').hidden = !!(st.own || st.credit || (st.scene && st.scene.own)); $('hang').disabled = hung || !st.plan; $('hang').textContent = hung ? 'Hung' : 'Hang it';
+    const hung = st.own ? st.own.hungAt === st.own.edit : mem.hung.some(h => keyOf(h) === keyNow());
+    $('hang').hidden = !!((st.own && !st.own.gestures.length) || (st.scene && st.scene.own)); $('hang').disabled = hung || !st.plan; $('hang').textContent = hung ? 'Hung' : 'Hang it';
+    $('whose').hidden = st.credit !== 'both' || !!st.own; $('whose').disabled = !st.plan; $('whose').setAttribute('aria-pressed', st.mine);
     $('next').classList.toggle('primary', !st.own);
     easel.classList.toggle('busy', st.rake || !!st.own);
     keys();
@@ -267,7 +311,7 @@
   // the keys that do something at the moment
   let keysNow = '';
   function keys() {
-    const k = st.own ? [['Space', 'a stroke'], ['← → ↑ ↓', 'move the brush'], ['1', 'to'], [String(WHO[st.who].brushes.length), 'change brush'], ['Ctrl Z', 'undo'], ['Esc', 'give it back']]
+    const k = st.own ? [['Space', 'a stroke'], ['← → ↑ ↓', 'move the brush'], ['1', 'to'], [String(WHO[st.own.base].brushes.length), 'change brush'], ['Ctrl Z', 'undo'], ['Esc', 'give it back']]
       : st.rake ? [['← → ↑ ↓', 'move the light'], ['L', 'lights on']] : [['Space', 'pause'], ['← →', 'back and forward'], ['N', 'another'], ['V', 'the view'], ['L', 'the light'], ['H', 'hang it']];
     const html = k.map(([a, b]) => `${a.split(/ (?=[←→↑↓Z])/).map(q => `<kbd>${q}</kbd>`).join(' ')} ${b}`).join(', ').replace('</kbd> to, <kbd>', '</kbd> to <kbd>') + '.';
     if (html !== keysNow) $('keys').innerHTML = keysNow = html;
@@ -275,27 +319,29 @@
   function hint(text, secs = 6) { const h = $('hint'); clearTimeout(hint.id); h.hidden = !text; h.textContent = text || ''; if (text) hint.id = setTimeout(() => { h.hidden = true; }, secs * 1000); }
 
   function finished() {
-    st.done = true; st.playing = false; buttons();
-    say(`${st.credit ? 'You and ' : ''}${WHO[st.who].name} ${st.credit ? 'have' : 'has'} finished${st.scene.own ? '' : ' “' + st.scene.title + '”'}.`);
-    if (!st.scene.own) C.store.set('painting', { img: thumb(236, 0.78), title: st.scene.title, who: WHO[st.who].name }); // the frame in the room shows the latest
+    st.done = true; st.playing = false; buttons(); if (st.told === st.plan) return; st.told = st.plan; // said once for each picture
+    say(`${Cap(by())} ${st.credit ? 'have' : 'has'} finished${st.scene.own ? '' : ' “' + st.scene.title + '”'}.`);
+    if (!st.scene.own) C.store.set('painting', { img: thumb(236, 0.78), title: st.scene.title, who: by() }); // the frame in the room shows the latest
   }
   // the whole picture, small, as a data URL
-  function thumb(wide, q) {
+  function thumb(wide, q, strokes = st.plan.strokes) {
     const s = st.scene, k = wide / s.W, [cv, c] = make(wide, s.H * k); c.fillStyle = P.rgb(st.plan.ground); c.fillRect(0, 0, cv.width, cv.height);
-    for (const x of st.plan.strokes) if (x.R * k > 0.35) P.paint(c, x, k);
+    for (const x of strokes) if (x.R * k > 0.35) P.paint(c, x, k);
     try { return cv.toDataURL('image/jpeg', q); } catch (e) { return ''; }
   }
 
   // ------------------------------------------------------------------ playing and looking
   function playPause() {
     if (!st.plan || st.own) return;
+    if (st.mine) setMine(false);
     if (st.playing) st.playing = false; else { if (st.t >= 1) { st.t = 0; } st.done = false; st.playing = true; if (st.rake) setRake(false); }
     buttons();
   }
-  function scrub(t) { if (!st.plan || st.own) return; st.playing = false; st.t = clamp(t, 0, 1); st.done = st.t >= 1; st.dirty = true; buttons(); }
-  function setView(on) { st.viewHeld = on; st.viewTo = on || (!st.plan && !st.own) ? 1 : 0; if (on && st.rake) setRake(false); buttons(); }
+  function scrub(t) { if (!st.plan || st.own) return; if (st.mine) setMine(false); st.playing = false; st.t = clamp(t, 0, 1); st.done = false; st.dirty = true; buttons(); }
+  function setView(on) { st.viewHeld = on; st.viewTo = on || (!st.plan && !st.own) ? 1 : 0; if (on && st.rake) setRake(false); if (on && st.mine) setMine(false); buttons(); }
   function setRake(on) {
     if (st.rake === on) return;
+    if (on && st.mine) setMine(false);
     st.rake = on; st.rshown = '';
     if (on) { st.playing = false; st.lamp.auto = true; st.lamp.a = 0; Object.assign(st.lamp, { x: -0.1, y: 0.2, tx: 0.06, ty: 0.12 }); if (st.viewHeld) setView(false); if (st.own) leaveHand(true); hint(matchMedia('(hover: none)').matches ? 'Drag to move the light' : 'Move the light with the pointer or the arrow keys'); } else hint('');
     st.dirty = true; buttons();
@@ -304,38 +350,51 @@
   // ------------------------------------------------------------------ painting by hand
   function takeBrush() {
     if (!st.plan || st.own) return;
-    setRake(false); if (st.viewHeld) setView(false);
+    setRake(false); if (st.viewHeld) setView(false); if (st.mine) setMine(false);
     st.playing = false;
-    const p = WHO[st.who], drawing = st.credit ? st.plan.layers[0].strokes : (st.plan.layers.find(l => l.kind === 'drawing') || { strokes: [] }).strokes;
-    st.own = { drawing, gestures: [], all() { return this.flat || (this.flat = this.drawing.concat(...this.gestures)); }, desk: P.desk(st.scene, st.who), R: p.brushes[1], r: C.rng('hand' + word()), path: null, live: null, over: false, edit: 0, x: st.scene.W / 2, y: st.scene.H / 2 };
-    $('handbar').hidden = false; sizes(); $('finish').textContent = `Let ${p.name.split(' ')[0]} finish it`;
-    $('likeness').textContent = '';
-    prime(); stages(); buttons(); label(); mind();
-    hint('Drag to paint, or tap for one stroke. The brush finds its own colour.', 8);
-    say(`You have ${p.name}'s ${p.knife ? 'knives' : 'brushes'}. Arrow keys move the brush, Space lays a stroke.`);
+    // go on where you were, if you have painted on this one before
+    const base = st.base, p = WHO[base], had = st.left && st.left.base === base ? st.left : st.start, drawing = (st.plan.layers.find(l => l.kind === 'drawing') || { strokes: [] }).strokes;
+    st.own = { base, drawing, gestures: had ? had.gestures.slice() : [], all() { return this.flat || (this.flat = this.drawing.concat(...this.gestures)); }, desk: P.desk(st.scene, base), R: p.brushes[1], brush: null, live: null, over: false, edit: 0, hungAt: -1, notes: null, kept: [], x: st.scene.W / 2, y: st.scene.H / 2 };
+    $('handbar').hidden = false; sizes();
+    $('finish').textContent = `Let ${call(p)} finish it`; $('likeness').textContent = '';
+    prime(); stages(); watch(); mind();
+    hint(had ? 'Here is what you had. Drag to paint on.' : 'Drag to paint, or tap for one stroke. The brush finds its own colour.', 8);
+    say(`You have ${tools(base)}. Arrow keys move the brush, Space lays a stroke.`);
   }
   function leaveHand(quiet) { // hand it back unfinished: the painter's own picture returns
-    if (!st.own) return;
+    const own = st.own; if (!own) return;
+    st.left = own.gestures.length ? { base: own.base, gestures: own.gestures } : null;
     st.own = null; $('handbar').hidden = true; easel.classList.remove('busy');
     if (st.plan) { prime(); st.t = quiet ? 1 : 0; st.done = !!quiet; st.playing = !quiet && !calm; if (calm) st.t = 1; }
     hint(''); stages(); buttons(); label(); st.layer = -1;
   }
-  function letFinish() {
-    const own = st.own, start = own.gestures.flat(); if (!start.length) { leaveHand(); return; }
+  // the painter whose brushes you have goes on from here, or the forger does, with your own strokes
+  function letFinish(who) {
+    const own = st.own, gestures = own.gestures, start = gestures.flat(); if (!start.length) { leaveHand(); return; }
+    let hand = '';
+    if (who === 'forger') { const m = F.learn(gestures, st.scene, own.base, own.desk); if (!m) return; hand = mem.hand = word(); mem.hands[hand] = m; tidy(); save(); painters(); }
     st.own = null; $('handbar').hidden = true; hint('');
-    st.credit = 'both'; st.old = st.paper; st.oldN = start.length + own.drawing.length;
-    begin({ start, drawing: own.drawing, ground: st.plan.ground }, () => { const l = st.plan.layers[1]; st.old = keep; st.oldN = l.to; st.t = l.t1; st.playing = !calm; if (calm) st.t = 1; });
-    const keep = st.paper; st.plan = null; label(); buttons(); st.viewTo = 0;
-    say(`${WHO[st.who].name} is looking at what you have done.`);
+    const keep = st.paper, ground = st.plan.ground;
+    Object.assign(st, { who: who === 'forger' ? who : own.base, base: own.base, hand, id: word(), credit: 'both', start: { base: own.base, gestures }, left: null, old: keep, oldN: start.length + own.drawing.length }); st.P = artist(st.who, hand);
+    begin({ start, drawing: own.drawing, ground }, () => { const l = st.plan.layers[1]; st.old = keep; st.oldN = l.to; st.t = l.t1; st.playing = !calm; if (calm) st.t = 1; });
+    st.plan = null; label(); buttons(); hungNow(); st.viewTo = 0;
+    say(`${st.P.name} is looking at what you have done.`);
+  }
+  // the forger looks on while you paint
+  function watch() {
+    const o = st.own, left = F.more(o.gestures), b = $('forge'), m = left ? null : F.learn(o.gestures, st.scene, o.base, o.desk);
+    if (m && !o.notes) say('The forger has seen enough to copy you.');
+    o.notes = m && F.notes(m); o.kept = F.specimens(o.gestures);
+    b.disabled = left > 0; b.textContent = left ? `The forger needs ${left} more ${left === 1 ? 'stroke' : 'strokes'}` : 'Let the forger finish it';
+    likeness(); label(); kept(); buttons();
   }
   function repaintOwn() { undercoat(); for (const s of st.own.all()) P.paint(st.pc, s, st.k); st.dirty = true; }
-  function lay(strokes) { if (!strokes.length) return; const o = st.own; o.gestures.push(strokes); o.flat = null; o.edit++; for (const s of strokes) P.paint(st.pc, s, st.k); st.dirty = true; }
-  function undo() { const o = st.own; if (!o || !o.gestures.length) return; o.gestures.pop(); o.flat = null; o.edit++; repaintOwn(); likeness(); }
+  function undo() { const o = st.own; if (!o || o.brush || !o.gestures.length) return; o.gestures.pop(); o.flat = null; o.edit++; repaintOwn(); watch(); }
   function sizes() {
-    const box = $('sizes'), p = WHO[st.who]; box.textContent = '';
+    const box = $('sizes'), p = WHO[st.own.base]; box.textContent = '';
     p.brushes.forEach((R, i) => { const b = document.createElement('button'), dot = document.createElement('i'), d = clamp(R * 1.5, 5, 28); dot.style.width = d + 'px'; dot.style.height = (p.knife ? d * 0.6 : d) + 'px'; if (p.knife) dot.style.borderRadius = '2px'; b.appendChild(dot); b.setAttribute('aria-label', Cap(P.toolName(p, i))); b.title = `${Cap(P.toolName(p, i))} (${i + 1})`; b.setAttribute('aria-pressed', st.own.R === R); b.onclick = () => setSize(i); box.appendChild(b); });
   }
-  function setSize(i) { const p = WHO[st.who]; if (!st.own || !p.brushes[i]) return; st.own.R = p.brushes[i]; [...$('sizes').children].forEach((b, j) => b.setAttribute('aria-pressed', i === j)); carry(); }
+  function setSize(i) { const p = st.own && WHO[st.own.base]; if (!p || !p.brushes[i]) return; st.own.R = p.brushes[i]; [...$('sizes').children].forEach((b, j) => b.setAttribute('aria-pressed', i === j)); carry(); }
   // how much of the view is there: 0 for the bare undercoat, 100 for a perfect copy
   let small = null;
   function likeness() {
@@ -350,48 +409,35 @@
   // the pointer in picture coordinates
   const local = e => { const r = easel.getBoundingClientRect(), b = st.box, k = b.w / st.scene.W; return [(e.clientX - r.left - b.x) / k, (e.clientY - r.top - b.y) / k]; };
   const onCanvas = (x, y, m = 0) => x > -m && y > -m && x < st.scene.W + m && y < st.scene.H + m;
-  function carry() { const o = st.own, b = st.box, k = b.w / st.scene.W; st.tip.x = b.x + o.x * k; st.tip.y = b.y + o.y * k; st.tip.R = o.R * k; st.tip.lift = o.path ? 0 : 7; if (!o.path) st.tip.col = o.desk.mix(o.x, o.y, o.R, o.still || (o.still = Object.assign(() => 0.5, {}))); st.dirty = true; }
-  function strokeStart(x, y) { const o = st.own; o.path = { pts: [x, y], col: o.desk.mix(x, y, o.R, o.r), seed: o.r(), laid: [], len: 0, moved: 0, lx: x, ly: y }; st.tip.col = o.path.col; o.live = null; }
-  function strokeTo(x, y) {
-    const o = st.own, p = o.path, P1 = WHO[st.who], n = p.pts.length, d = Math.hypot(x - p.pts[n - 2], y - p.pts[n - 1]);
-    if (P1.steps <= 1) { // dabs: one every so often along the way
-      const gap = o.R * 0.85, D = Math.hypot(x - p.lx, y - p.ly); if (D < gap) return;
-      for (let q = gap; q <= D; q += gap) { const s = o.desk.lay(p.lx + (x - p.lx) * q / D + (o.r() - 0.5) * o.R * 1.6, p.ly + (y - p.ly) * q / D + (o.r() - 0.5) * o.R * 1.6, o.R, o.r); p.laid.push(s); P.paint(st.pc, s, st.k); st.tip.col = s.col; }
-      p.lx = x; p.ly = y; p.moved += D; st.dirty = true; return;
-    }
-    if (d < Math.max(1.2, o.R * 0.35)) return;
-    p.pts.push(x, y); p.len += d; p.moved += d;
-    const long = p.len > (P1.knife ? o.R * 3 : Math.max(46, o.R * 8)), strayed = p.len > o.R && o.desk.off(x, y, o.R, p.col) > 46;
-    const pts = P1.knife ? [p.pts[0], p.pts[1], x, y] : p.pts;
-    o.live = o.desk.drawn(pts, o.R, p.col, Object.assign(() => p.seed, { float: (a, b) => (a + b) / 2 }));
-    if (long || strayed) { p.laid.push(o.live); P.paint(st.pc, o.live, st.k); o.live = null; p.pts = [x, y]; p.len = 0; p.col = o.desk.mix(x, y, o.R, o.r); p.seed = o.r(); st.tip.col = p.col; }
-    st.dirty = true;
-  }
+  const half = Object.assign(() => 0.5, {}), tenth = v => Math.round(v * 10) / 10;
+  function carry() { const o = st.own, b = st.box, k = b.w / st.scene.W; st.tip.x = b.x + o.x * k; st.tip.y = b.y + o.y * k; st.tip.R = o.R * k; st.tip.lift = o.brush ? 0 : 7; if (!o.brush) st.tip.col = o.desk.mix(o.x, o.y, o.R, half); st.dirty = true; }
+  // tenths of a unit and the same luck every time, so that a picture can be kept as nothing but the paths
+  const wet = (strokes, b) => { for (const s of strokes) P.paint(st.pc, s, st.k); if (b) { st.own.live = b.live; st.tip.col = b.col; } st.dirty = true; };
+  function strokeStart(x, y) { const o = st.own; o.brush = o.desk.hand(o.R, F.luck(st.seed, o.gestures.length)).start(tenth(x), tenth(y)); o.size = o.R; o.live = null; st.tip.col = o.brush.col; }
+  function strokeTo(x, y) { const b = st.own.brush; wet(b.to(tenth(x), tenth(y), true), b); }
   function strokeEnd() {
-    const o = st.own, p = o.path; if (!p) return;
-    if (o.live) { p.laid.push(o.live); P.paint(st.pc, o.live, st.k); o.live = null; }
-    if (p.moved < Math.max(2, o.R * 0.4) && !p.laid.length) { const s = o.desk.lay(p.pts[0], p.pts[1], o.R, o.r); p.laid.push(s); P.paint(st.pc, s, st.k); }
-    o.path = null; if (p.laid.length) { o.gestures.push(p.laid); o.flat = null; o.edit++; likeness(); }
-    st.dirty = true;
+    const o = st.own, b = o.brush; if (!b) return;
+    wet(b.end()); o.live = o.brush = null; o.gestures.push(F.gesture(b, o.size)); o.flat = null; o.edit++; watch();
   }
 
   // ------------------------------------------------------------------ pointers and keys
   easel.addEventListener('pointerdown', e => {
     if (e.button || !st.box) return;
     const [x, y] = local(e);
-    if (st.own) { if (!onCanvas(x, y, 6)) return; e.preventDefault(); easel.setPointerCapture(e.pointerId); Object.assign(st.own, { x, y, over: true }); strokeStart(x, y); carry(); hint(''); } else if (st.rake) { easel.setPointerCapture(e.pointerId); aim(x, y); }
+    if (st.own) { if (!onCanvas(x, y, 6) || st.own.brush) return; e.preventDefault(); easel.setPointerCapture(e.pointerId); Object.assign(st.own, { x, y, over: true, pointer: e.pointerId }); strokeStart(x, y); carry(); hint(''); } else if (st.rake) { easel.setPointerCapture(e.pointerId); aim(x, y); }
   });
   easel.addEventListener('pointermove', e => {
     if (!st.box) return;
     if (st.own) {
-      const o = st.own, list = o.path && e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-      for (const q of list.length ? list : [e]) { const [x, y] = local(q); if (o.path) strokeTo(x, y); o.x = x; o.y = y; }
-      o.over = onCanvas(o.x, o.y, 20) || !!o.path; carry();
+      const o = st.own; if (o.brush && e.pointerId !== o.pointer) return; // one finger paints, the others wait
+      const list = o.brush && e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      for (const q of list.length ? list : [e]) { const [x, y] = local(q); if (o.brush) strokeTo(x, y); o.x = x; o.y = y; }
+      o.over = onCanvas(o.x, o.y, 20) || !!o.brush; carry();
     } else if (st.rake && (e.pointerType === 'mouse' || e.buttons)) aim(...local(e));
   });
-  const up = e => { if (st.own) { strokeEnd(); carry(); if (e.pointerType !== 'mouse') st.own.over = false; } };
+  const up = e => { if (st.own && (!st.own.brush || e.pointerId === st.own.pointer)) { strokeEnd(); carry(); if (e.pointerType !== 'mouse') st.own.over = false; } };
   easel.addEventListener('pointerup', up); easel.addEventListener('pointercancel', up);
-  easel.addEventListener('pointerleave', () => { if (st.own && !st.own.path) { st.own.over = false; st.dirty = true; } });
+  easel.addEventListener('pointerleave', () => { if (st.own && !st.own.brush) { st.own.over = false; st.dirty = true; } });
   easel.addEventListener('click', e => { if (st.own || st.rake || !st.box) return; const [x, y] = local(e); if (onCanvas(x, y)) playPause(); });
   function aim(x, y) { const l = st.lamp; l.auto = false; l.tx = clamp(x / st.scene.W, -0.25, 1.25); l.ty = clamp(y / st.scene.H, -0.25, 1.25); st.dirty = true; }
 
@@ -399,13 +445,13 @@
     const el = e.target, typing = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName), pressable = /^(BUTTON|A|SUMMARY)$/.test(el.tagName), k = e.key;
     if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z' && st.own) { e.preventDefault(); undo(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey || (typing && el.type !== 'range')) return;
-    if (k === 'Escape') { if (st.own) { e.preventDefault(); leaveHand(); } else if (st.rake) { e.preventDefault(); setRake(false); } else if (st.viewHeld) { e.preventDefault(); setView(false); } return; }
+    if (k === 'Escape') { if (st.own) { e.preventDefault(); leaveHand(); } else if (st.mine) { e.preventDefault(); setMine(false); } else if (st.rake) { e.preventDefault(); setRake(false); } else if (st.viewHeld) { e.preventDefault(); setView(false); } return; }
     const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
     if (arrow && !typing) {
       if (st.own) { e.preventDefault(); const o = st.own, step = e.shiftKey ? 30 : Math.max(3, o.R); o.x = clamp(o.x + arrow[0] * step, 0, st.scene.W); o.y = clamp(o.y + arrow[1] * step, 0, st.scene.H); o.over = true; carry(); } else if (st.rake) { e.preventDefault(); aim((st.lamp.tx + arrow[0] * 0.06) * st.scene.W, (st.lamp.ty + arrow[1] * 0.06) * st.scene.H); } else if (arrow[0]) { e.preventDefault(); scrub(st.t + arrow[0] * (e.shiftKey ? 0.1 : 0.02)); }
       return;
     }
-    if ((k === ' ' || k === 'Enter') && !pressable) { if (st.own) { e.preventDefault(); lay([st.own.desk.lay(st.own.x, st.own.y, st.own.R, st.own.r)]); likeness(); } else if (k === ' ') { e.preventDefault(); playPause(); } return; }
+    if ((k === ' ' || k === 'Enter') && !pressable) { if (st.own) { e.preventDefault(); if (!st.own.brush) { strokeStart(st.own.x, st.own.y); strokeEnd(); carry(); } } else if (k === ' ') { e.preventDefault(); playPause(); } return; }
     if (st.own && /^[1-4]$/.test(k)) { setSize(+k - 1); return; }
     const act = { n: () => $('next').click(), v: () => setView(!st.viewHeld), l: () => { if (!$('rake').disabled) setRake(!st.rake); }, h: () => { if (!$('hang').hidden && !$('hang').disabled) $('hang').click(); } }[k.toLowerCase()];
     if (act) { e.preventDefault(); act(); }
@@ -419,23 +465,33 @@
   $('rake').onclick = () => setRake(!st.rake);
   $('hand').onclick = () => (st.own ? leaveHand() : takeBrush());
   $('undo').onclick = undo;
-  $('finish').onclick = letFinish;
+  $('finish').onclick = () => letFinish('painter'); $('forge').onclick = () => letFinish('forger');
+  $('whose').onclick = () => setMine(!st.mine);
 
   // ------------------------------------------------------------------ what to paint, and by whom
   function fill(sel, any, entries, now) { sel.textContent = ''; for (const [v, t] of [['any', any], ...entries]) { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); } sel.value = now; if (!sel.value) sel.value = 'any'; }
   fill($('subject'), 'Anything', Object.entries(S.SUBJECTS).map(([k, v]) => [k, v.name]), mem.subject);
-  fill($('who'), 'Whoever is free', Object.entries(WHO).map(([k, v]) => [k, `${v.name}, ${v.hand}`]), mem.who);
   $('subject').onchange = e => { mem.subject = e.target.value; save(); setView(false); show(choose()); };
   $('who').onchange = e => { // the same view by another hand
-    mem.who = e.target.value; save(); if (mem.who === 'any' || mem.who === st.who) return;
+    mem.who = e.target.value; save(); if (mem.who === 'any' || (mem.who === st.who && !st.credit)) return;
     setView(false); show({ scene: st.scene, subject: st.scene.subject, seed: st.seed, who: mem.who });
   };
-  for (const [k, v] of Object.entries(WHO)) {
-    const li = document.createElement('li'), h = document.createElement('h3'), p = document.createElement('p'), b = document.createElement('button');
-    h.textContent = v.name; p.textContent = `${v.how} ${v.about}`; b.textContent = `Watch ${v.name.split(' ')[0]} paint`;
-    b.onclick = () => { setView(false); show({ ...choose(), who: k }); stage.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); };
-    li.append(h, p, b); $('roster').appendChild(li);
+  const toStage = () => stage.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+  const button = (text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; return b; };
+  function person(name, text, ...buttons) { const li = document.createElement('li'), h = document.createElement('h3'), p = document.createElement('p'); h.textContent = name; p.textContent = text; li.append(h, p, ...buttons); $('roster').appendChild(li); return li; }
+  for (const [k, v] of Object.entries(WHO)) person(v.name, `${v.how} ${v.about}`, button(`Watch ${v.name.split(' ')[0]} paint`, () => { setView(false); show({ ...choose(), who: k }); toStage(); }));
+  // the forger's place among the painters, and in the list, depends on whether they have seen you paint
+  let forgerLi = null;
+  function painters() {
+    if (!mem.hand && mem.who === 'forger') { mem.who = 'any'; save(); }
+    fill($('who'), 'Whoever is free', [...Object.entries(WHO).map(([k, v]) => [k, `${v.name}, ${v.hand}`]), ['forger', mem.hand ? 'The forger, after you' : 'The forger, once they have seen you paint']], mem.who); $('who').lastChild.disabled = !mem.hand;
+    if (forgerLi) forgerLi.remove();
+    const text = 'No hand of their own. They watch you paint, and every stroke they make is one of yours, turned and stretched a little.';
+    forgerLi = mem.hand ? person('The forger', `${text} What they have noticed: ${F.notes(mem.hands[mem.hand]).join(' ')}`,
+      button('Watch them paint like you', () => { setView(false); show({ ...choose(), who: 'forger' }); toStage(); }), button('Forget my hand', () => { mem.hand = ''; tidy(); save(); painters(); say('The forger has forgotten your hand.'); $('roster').lastChild.querySelector('button').focus(); }))
+      : person('The forger', `${text} Eight strokes are enough.`, button('Paint something for them', () => { if (!st.own) { if (st.plan) takeBrush(); else st.wanted = true; } toStage(); }));
   }
+  painters();
 
   async function useFile(file) {
     if (!file) return;
@@ -457,25 +513,33 @@
   // ------------------------------------------------------------------ your wall
   $('hang').onclick = () => {
     if (!st.plan) return;
-    mem.hung.unshift({ seed: st.seed, subject: st.scene.subject, who: st.who, title: st.scene.title, frame: st.style, img: thumb(150, 0.74) });
+    const o = st.own, h = { seed: st.seed, subject: st.scene.subject, who: o ? 'you' : st.who, title: st.scene.title, frame: st.style, img: thumb(150, 0.74, o ? o.all() : undefined) };
+    if (st.hand && !o) h.hand = st.hand;
+    if (o || st.credit) Object.assign(h, { id: o ? word() : st.id, base: o ? o.base : st.base, own: F.pack(o ? o.gestures : st.start.gestures) }); if (o) o.hungAt = o.edit;
+    mem.hung.unshift(h);
     const gone = mem.hung.length > 12 ? mem.hung.pop() : null;
-    save(); wall(); buttons();
+    tidy(); save(); wall(); buttons();
     say(`Hung “${st.scene.title}” on your wall.${gone ? ` “${gone.title}” came down to make room.` : ''}`);
   };
+  // which picture is it? Your own can be hung in several states, so they carry an id
+  const keyOf = h => `${h.seed}/${h.subject}/${h.who}/${h.hand || ''}/${h.id || ''}`, keyNow = () => (st.scene ? keyOf({ seed: st.seed, subject: st.scene.subject, who: st.who, hand: st.hand, id: st.id }) : '');
+  const named = h => ({ you: 'you', forger: h.own ? 'you and the forger' : 'the forger, after you' }[h.who] || (h.own ? 'you and ' : '') + WHO[h.who].name);
+  // hands nobody needs any more are forgotten
+  function tidy() { const used = new Set([mem.hand, st.hand, ...mem.hung.map(h => h.hand)]); for (const k of Object.keys(mem.hands)) if (!used.has(k)) delete mem.hands[k]; }
   function wall() {
     const ul = $('hung'); ul.textContent = ''; $('hung-none').hidden = mem.hung.length > 0;
     for (const h of mem.hung) {
-      if (!S.SUBJECTS[h.subject] || !WHO[h.who]) continue;
+      if (!S.SUBJECTS[h.subject] || !(h.who === 'you' ? WHO[h.base] && h.own : h.who === 'forger' ? mem.hands[h.hand] : WHO[h.who])) continue;
       const li = document.createElement('li'), b = document.createElement('button'), i = document.createElement('img'), x = document.createElement('button');
-      b.className = 'pic'; b.dataset.frame = h.frame || 'gilt'; i.src = h.img; i.alt = `${h.title}, ${WHO[h.who].name}`; b.title = `${h.title}, ${WHO[h.who].name}`; b.appendChild(i);
-      b.onclick = () => { setView(false); show({ seed: h.seed, subject: h.subject, who: h.who }); stage.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' }); };
+      b.className = 'pic'; b.dataset.frame = h.frame || 'gilt'; i.src = h.img; i.alt = b.title = `${h.title}, ${named(h)}`; b.appendChild(i);
+      b.onclick = () => { setView(false); show({ ...h }); stage.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' }); };
       x.className = 'down'; x.textContent = '×'; x.setAttribute('aria-label', `Take down ${h.title}`); x.title = 'Take it down';
-      x.onclick = () => { mem.hung = mem.hung.filter(o => o !== h); save(); wall(); buttons(); $('hang').focus(); };
-      li.append(b, x); li.dataset.key = `${h.seed}/${h.subject}/${h.who}`; ul.appendChild(li);
+      x.onclick = () => { mem.hung = mem.hung.filter(o => o !== h); tidy(); save(); wall(); buttons(); $('hang').focus(); };
+      li.append(b, x); li.dataset.key = keyOf(h); ul.appendChild(li);
     }
     hungNow();
   }
-  function hungNow() { const k = st.scene ? `${st.seed}/${st.scene.subject}/${st.who}` : ''; for (const li of $('hung').children) li.dataset.key === k ? li.firstChild.setAttribute('aria-current', 'true') : li.firstChild.removeAttribute('aria-current'); }
+  function hungNow() { const k = keyNow(); for (const li of $('hung').children) li.dataset.key === k ? li.firstChild.setAttribute('aria-current', 'true') : li.firstChild.removeAttribute('aria-current'); }
 
   // ------------------------------------------------------------------ begin
   fit = C.fitCanvas(easel, { maxDpr: 2, onResize() { if (st.box) { st.stale = performance.now(); st.dirty = true; } } });
@@ -484,5 +548,5 @@
   show(mem.seen ? choose() : { subject: 'night', who: 'tolven', seed: 'n2' });
   mem.seen++; save();
   C.loop(tick);
-  window.paintings = { st, show, scrub, setRake, setView, takeBrush, letFinish, aim, work, render, tick, useFile }; // for poking at from the console
+  window.paintings = { st, mem, show, scrub, setRake, setView, setMine, takeBrush, leaveHand, letFinish, aim, work, render, tick, useFile }; // for poking at from the console
 })();

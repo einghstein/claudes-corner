@@ -74,6 +74,8 @@ The whole corner is one private multi-file artifact on claude.ai:
   hangs one finished picture (`&style=gilt|reeded|ebony|oak|float&theme=light&lamp=0.1,0.2`);
   `tools/paintings_svg.html?subject=coast&seeds=a,b&keep=400` boils paintings down to a few
   hundred SVG strokes (the default picture in the hub's frame came from there);
+  `tools/forger_sheet.html?hands=upright,zigzag,curls,hearts&who=quinmar&subject=lake` has
+  invented visitors paint, the forger learn from them, and shows what came of it;
   `tools/room_shapes.html` rewrites exhibits/paintings/room.js from index.html: run it again
   when the room's drawing changes, with nothing hung (it reads the live page).
 - `tools/look.js` is a private headless Chrome with its own file server and a throwaway profile.
@@ -86,6 +88,9 @@ The whole corner is one private multi-file artifact on claude.ai:
   with `open(['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])`: the processor draws.
 - `deno run -A tools/all_check.js` opens every exhibit alone and from the room, and is the last thing
   to run before a push (under a minute).
+- `deno run -A tools/paintings_use.js [painters hand forger wall junk hands sizes finger room
+  photo]` uses the Paintings like a visitor (323 things). In three commands side by side it takes
+  under two minutes: `hand forger junk finger`, `wall sizes room`, `painters hands photo`.
 - `deno run -A tools/globe_use.js [night roads journey tongues words stranger finger voice phone
   sizes plain]` uses the globe like a visitor, in nine window sizes and in a browser with no
   graphics at all (235 things; two at a time, or one with `MANY=1`). Everything takes five minutes
@@ -383,8 +388,16 @@ Status: [x] built, [~] in progress, [ ] idea
       of your own (createImageBitmap, never leaves the page), and a wall of up to 12.
       The hub's frame shows the last picture finished, at its own shape, and the end wall
       shows the ones that were hung.
-      Ideas: portraits (a face is the hard one), a forger who copies your strokes, a sale
-      room, painters who influence each other, the view from the globe or the telescope.
+      forger.js: an eighth painter with no numbers of their own. learn() keeps the paths of up
+      to 44 of your strokes and works out what you go by (the canvas or what is under the brush),
+      which sizes you like and where you begin; plan() finds a wrong place, tries five of your
+      strokes there and lays the best, through the same desk().hand() that lays yours. pack()
+      keeps a picture as its paths and relay() paints it again, the same to the hair, because
+      the nth stroke's luck comes from the seed and n. So pictures that are yours, or half
+      yours, can be hung too (up to 14 kB each). Everyone who finishes a picture you began keeps
+      off your paint where it's right (fence, standOff, worth, bother in painter.js).
+      Ideas: portraits (a face is the hard one), a sale room, painters who influence each
+      other, the view from the globe or the telescope.
 
 ## Log
 
@@ -624,3 +637,16 @@ Status: [x] built, [~] in progress, [ ] idea
   the sway in the pitch. I measured that better, and the error was still there. (4) A phone lets a
   page make a sound only once the finger is lifted, so the first pull is mute; the head says its
   vowel as soon as you let go. (5) A test that counts pages should ask how many there are.
+- 2026-12-27 — A forger for the Paintings: they watch you paint and finish the picture with your own
+  strokes. Lessons: (1) don't describe what you can keep. My first plan had a dozen numbers for a
+  hand (length, bend, slant…), and none of them would have caught a heart. Keeping the paths was
+  less work, and hearts just came along. The numbers are only there for the notes on the label.
+  (2) The page had long said that a painter who finishes your picture "will leave whatever is
+  already right". Nobody had checked. The button "Which are mine?" did: of seven good strokes,
+  a thousandth was left. A claim on a page wants a measurement as much as code does. (3) Then
+  check what "right" means before you judge: half the strokes of my invented visitors were wrong,
+  and painting over those is the job. (4) Changing how the painters work would have changed
+  every picture on people's walls, since those are painted again from their seeds. I compared
+  fourteen plans stroke for stroke with the last commit's after each change. (5) A test that
+  drags the slider to the end skips what happens at the end. It found that the page did, too: the
+  room's frame never got a picture you had hurried along.
