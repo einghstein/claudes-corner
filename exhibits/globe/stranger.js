@@ -6,7 +6,7 @@
    in the panel beside the tree (tree.js hands it the panel while it is on). */
 (function () {
   'use strict';
-  const C = window.Corner, TG = window.Tongues;
+  const C = window.Corner, TG = window.Tongues, V = window.Voice;
   // things one can point at
   const POINT = ['water', 'fire', 'sun', 'moon', 'star', 'rain', 'stone', 'tree', 'fish', 'bird', 'eye', 'hand', 'tooth', 'bread', 'salt', 'one', 'two', 'three'];
   const line = c => { const out = []; for (; c; c = c.parent) out.unshift(c); return out; };
@@ -52,7 +52,7 @@
       let r = rnd() * pool.reduce((s, p) => s + p.w, 0), i = 0;
       while (i < pool.length - 1 && (r -= pool[i].w) > 0) i++;
       const { c, from } = pool.splice(i, 1)[0], things = tellTale(A, y, c, live, rnd);
-      if (things) return { gate, here, home: c, from, days: far[from.id], things, forms: things.map(t => say(c, t, y)) };
+      if (things) return { key: `${A.seed}/${y}/${from.id}/${gate.id}`, gate, here, home: c, from, days: far[from.id], things, forms: things.map(t => say(c, t, y)) };
     }
     return null;
   }
@@ -96,10 +96,10 @@
 
   // ------------------------------------------------------------------ the game
   const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'], word = n => NUM[n] || C.fmt(n), cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-  const REC = () => Object.assign({ met: 0, home: 0, asked: 0 }, C.store.get('globe:strangers', {}));
+  const REC = () => Object.assign({ met: 0, home: 0, asked: 0, quiet: false }, C.store.get('globe:strangers', {}));
 
   function play(T, kit, host) {
-    const { esc } = C, { sw, link, marked, andList } = kit, G = { on: false, q: null, asked: [], done: '' };
+    const { esc } = C, { sw, link, marked, andList, utter, hear } = kit, G = { on: false, q: null, asked: [], done: '' };
     let A = null, y = 0, live = [], timer = 0, at = 0;
     const same = c => G.q.things.filter((t, i) => say(c, t, y) === G.q.forms[i]).length, family = c => TG.rootOf(c) === TG.rootOf(G.q.home), alike = c => G.q.things.filter((t, i) => TG.similar(say(c, t, y), G.q.forms[i])).length;
     const spoken = c => TG.spoken(c, y), known = c => c === G.q.here || G.asked.includes(c), count = () => G.asked.length;
@@ -114,22 +114,26 @@
       if (!q) return false;
       G.q = q; A = G.A = host.annals; y = host.year;
       G.asked = []; G.done = ''; at = 0; live = A.cultures.filter(spoken);
-      enter(); return true;
+      enter(); greet(); return true;
     };
+    // their voice is their own, but they talk the way their family does: which syllable is strong, how it rises and falls
+    G.voice = () => V.who('stranger ' + G.q.key, `${A.seed}/${TG.rootOf(G.q.home).id}`);
+    const loud = () => !REC().quiet, greet = () => { if (loud()) kit.aloud('.said td:nth-child(2) .utter'); };
     function enter() { show(true); T.picked = null; host.still(); if (T.thing) T.word(''); else { kit.draw(); kit.tell(); } }
     G.resume = () => { if (G.waiting()) enter(); else G.start(); };
-    G.leave = keep => { if (!G.on) return; show(false); clearInterval(timer); if (G.done) G.q = null; if (!keep) T.picked = null; kit.draw(); kit.tell(); };
-    G.forget = () => { if (G.on) show(false); clearInterval(timer); G.q = null; G.done = ''; };
+    G.leave = keep => { if (!G.on) return; V.stop(); show(false); clearInterval(timer); if (G.done) G.q = null; if (!keep) T.picked = null; kit.draw(); kit.tell(); };
+    G.forget = () => { if (G.on) { V.stop(); show(false); } clearInterval(timer); G.q = null; G.done = ''; };
     G.can = c => !G.done && spoken(c) && !known(c);
     G.ask = c => {
       if (!G.can(c)) return;
       G.asked.unshift(c); T.picked = c;
       if (c === G.q.home) return finish('found');
       kit.refresh(); kit.tell(true); kit.say(`${c.autonym}: ${result(c, true)}`);
+      if (loud()) kit.aloud('.said td:nth-child(3) .utter');
     };
     function finish(how) {
       const r = REC(); r.met++; if (how === 'found') { r.home++; r.asked += count(); } C.store.set('globe:strangers', r);
-      G.done = how; T.picked = G.q.home; kit.refresh(); kit.tell(); kit.see(G.q.home);
+      G.done = how; T.picked = G.q.home; kit.refresh(); kit.tell(); kit.see(G.q.home); if (loud()) kit.aloud('#t-name .utter'); else V.stop();
     }
 
     // ---- on the tree: how close each one came, and the families that are out
@@ -148,13 +152,13 @@
     const bends = c => c.rules.map(id => TG.LAW[id].brief).join('; ');
     function table() {
       const q = G.q, cols = [...G.asked, q.here].filter((c, i) => !i || family(c));             // what other families say is no use any more
-      return `<div class="scrollx"><table class="words said"><thead><tr><th></th><th>the stranger</th>${cols.map(c => `<th>${link(c)}</th>`).join('')}</tr></thead><tbody>${q.things.map((t, i) => `<tr data-i="${i}"><td>${t}</td><td>${esc(q.forms[i])}</td>${cols.map(c => {
-        const f = say(c, t, y); return f === q.forms[i] ? `<td class="hit">${esc(f)}</td>` : `<td>${family(c) ? marked(q.forms[i], f) : esc(f)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
+      return `<div class="scrollx"><table class="words said"><thead><tr><th></th><th>the stranger ${hear('.said td:nth-child(2) .utter', 'Hear the stranger’s words')}</th>${cols.map((c, i) => `<th>${link(c)} ${hear(`.said td:nth-child(${i + 3}) .utter`, `Hear the words of ${c.autonym}`)}</th>`).join('')}</tr></thead><tbody>${q.things.map((t, i) => `<tr data-i="${i}"><td>${t}</td><td>${utter(q.forms[i])}</td>${cols.map(c => {
+        const f = say(c, t, y); return f === q.forms[i] ? `<td class="hit">${utter(f, c)}</td>` : `<td>${utter(f, c, family(c) ? marked(q.forms[i], f) : '')}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
     }
     function who(c) {
       const n = places(c), towns = kit.townsOf(c, y).length, kids = A.cultures.filter(o => o.parent === c && o.born <= y);
       return `<div class="who"><div class="head"><h3>${sw(c.css)}${esc(c.autonym)}</h3>${G.can(c) ? `<button type="button" class="primary" data-ask aria-label="Ask in ${esc(c.autonym)}">Ask them</button>` : ''}</div>
-        <p>${c.parent ? `A daughter of ${link(c.parent)}. ` : 'One of the first languages, with no mother. '}${!spoken(c) ? `Nobody has spoken it since ${c.ended}, so there is nobody to ask.` : `Spoken in ${towns === 1 ? 'one town' : word(towns) + ' towns'}${n.length ? `, with names like ${esc(andList(n.slice(0, 3)))}` : ''}.`}</p>
+        <p>${c.parent ? `A daughter of ${link(c.parent)}. ` : 'One of the first languages, with no mother. '}${!spoken(c) ? `Nobody has spoken it since ${c.ended}, so there is nobody to ask.` : `Spoken in ${towns === 1 ? 'one town' : word(towns) + ' towns'}${n.length ? `, with names like ${andList(n.slice(0, 3).map(t => utter(t, c)))}` : ''}.`}</p>
         ${c.parent ? `<p>Its people took ${esc(c.parent.autonym)} and bent it: ${bends(c)}.</p>` : ''}
         ${spoken(c) && !G.can(c) ? `<p>${c === G.q.here ? 'They speak it here at the gate. ' : ''}${result(c)}</p>` : ''}
         ${kids.length ? `<h4>How its daughters bend it</h4><ul class="bends">${kids.map(k => `<li>${link(k)} ${bends(k)}${spoken(k) ? '' : ' <i>(silent)</i>'}</li>`).join('')}</ul>` : ''}</div>`;
@@ -162,22 +166,22 @@
     const asks = () => (count() === 1 ? 'one question' : word(count()) + ' questions');
     function ending() {
       const q = G.q, c = q.home, up = line(c), cols = up.slice(-3), r = REC(), pop = q.from.pops[(y / A.STEP) | 0] || 0;
-      return `<h2 id="t-name" tabindex="-1">${G.done === 'found' ? 'They’re' : 'They were'} from ${esc(kit.nameAt(q.from, y))}</h2>${scene(q.things[at], q.forms[at], c.css)}
+      return `<h2 id="t-name" tabindex="-1"><span>${G.done === 'found' ? 'They’re' : 'They were'} from ${utter(kit.nameAt(q.from, y))}</span></h2>${scene(q.things[at], q.forms[at], c.css)}
         <p>${G.done === 'found' ? `You found it with ${asks()}. ` : ''}It’s a town of ${host.people(pop)}, ${C.fmt(Math.round(q.days))} days from here, and what they speak is <b>${esc(c.autonym)}</b>.</p>
         <p class="acts"><button type="button" class="primary" data-home>Take them home</button> <button type="button" data-next>Another stranger</button></p>
-        ${c.parent ? `<h3>How the words got like this</h3><p>${up.slice(1).map(o => `${link(o)} bent ${esc(o.parent.autonym)}: ${bends(o)}.`).join(' ')}</p>
-        <div class="scrollx"><table class="words"><thead><tr><th></th>${cols.map(o => `<th>${esc(o.autonym)}</th>`).join('')}</tr></thead><tbody>${q.things.map((t, i) => `<tr data-i="${i}"><td>${t}</td>${cols.map((o, j) => `<td>${j ? marked(TG.inherit(cols[j - 1], t), TG.inherit(o, t)) : esc(TG.inherit(o, t))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p>It’s one of the first languages, so its words are as old as the people.</p>'}
+        ${c.parent ? `<h3>How the words got like this ${hear('.words .utter', 'Hear each word on its way')}</h3><p>${up.slice(1).map(o => `${link(o)} bent ${esc(o.parent.autonym)}: ${bends(o)}.`).join(' ')}</p>
+        <div class="scrollx"><table class="words"><thead><tr><th></th>${cols.map(o => `<th>${esc(o.autonym)}</th>`).join('')}</tr></thead><tbody>${q.things.map((t, i) => `<tr data-i="${i}"><td>${t}</td>${cols.map((o, j) => `<td>${utter(TG.inherit(o, t), o, j ? marked(TG.inherit(cols[j - 1], t), TG.inherit(o, t)) : '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p>It’s one of the first languages, so its words are as old as the people.</p>'}
         ${r.home ? `<p class="muted">${r.home === 1 ? 'That’s the first stranger you’ve helped.' : `You’ve helped ${word(r.home)} strangers, with ${(r.asked / r.home).toFixed(1)} questions each on average.`}</p>` : ''}`;
     }
     G.panel = () => {
       const q = G.q, c = T.picked, x = '<button type="button" class="x" data-leave aria-label="Leave the game">×</button>';
-      clearInterval(timer); if (!host.reduced) timer = setInterval(turn, 2600);
+      G.rest();
       if (G.done) return x + ending();
       return `${x}<h2 id="t-name" tabindex="-1">A stranger at the gate</h2>${scene(q.things[at], q.forms[at], '', c || count() ? ' later' : '')}
         ${c || count() ? '' : `<p>They’ve come to <b>${esc(kit.nameAt(q.gate, y))}</b>, where people speak ${esc(q.here.autonym)}, and nobody understands them. So they point at five things and say what they are. Where are they from?</p>`}
         ${table()}
         ${c ? who(c) : count() ? `<p>${result(G.asked[0])}</p>` : '<p>Pick a language on the tree. The names of its towns show what its words look like, and once you know a mother’s words, the habits of her daughters lead you on.</p>'}
-        <p class="acts quiet"><button type="button" data-tell>Tell me</button>${count() ? ` <span class="muted">${cap(asks())} so far</span>` : ''}</p>`;
+        <p class="acts quiet"><button type="button" data-tell>Tell me</button> <button type="button" data-sound aria-pressed="${loud()}" title="The stranger and the people you ask speak aloud">Sound</button>${count() ? ` <span class="muted">${cap(asks())} so far</span>` : ''}</p>`;
     };
     // what the overview says while nobody is playing
     G.door = () => (!peek() ? '' : `<div class="knock">${G.waiting() ? '<p><b>The stranger is still at the gate.</b></p>' : '<p><b>There’s a stranger at the gate.</b> They say five words, and nobody can tell where they’re from. Can you?</p>'}<p class="acts"><button type="button" class="primary" data-stranger>${G.waiting() ? 'Go back to them' : 'Listen to them'}</button></p></div>`);
@@ -185,14 +189,15 @@
     G.press = b => {
       const d = b.dataset;
       if ('stranger' in d) G.resume(); else if (!G.on) return false;
-      else if ('ask' in d) G.ask(T.picked); else if ('tell' in d) finish('told'); else if ('next' in d) { G.start(); } else if ('leave' in d) G.leave(); else if ('home' in d) host.travel(G.q.gate, G.q.from); else return false;
+      else if ('ask' in d) G.ask(T.picked); else if ('tell' in d) finish('told'); else if ('next' in d) { G.start(); } else if ('leave' in d) G.leave(); else if ('sound' in d) { const r = REC(); r.quiet = !r.quiet; C.store.set('globe:strangers', r); b.setAttribute('aria-pressed', String(!r.quiet)); if (r.quiet) V.stop(); else greet(); } else if ('home' in d) host.travel(G.q.gate, G.q.from); else return false;
       return true;
     };
     function point(i) { at = i; const g = C.$('#g-bubble'); if (!g) return clearInterval(timer); g.innerHTML = bubble(G.q.things[i], G.q.forms[i]); }
     const turn = () => { if (G.on && T.on && !document.hidden) point((at + 1) % 5); };
     G.over = i => { clearInterval(timer); point(i); };
+    G.rest = () => { clearInterval(timer); if (!host.reduced && G.on && T.on) timer = setInterval(turn, 2600); };
     G.opened = () => { if (G.on && (G.A !== host.annals || y !== host.year)) G.forget(); document.body.classList.toggle('guessing', G.on); };
-    G.closed = () => { clearInterval(timer); document.body.classList.remove('guessing'); };
+    G.closed = () => { V.stop(); clearInterval(timer); document.body.classList.remove('guessing'); };
     return G;
   }
 

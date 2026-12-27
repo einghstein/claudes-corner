@@ -286,12 +286,14 @@
   }
 
   // ---------------------------------------------------------------- the info card
-  let J = null, Tr = null, pinGo = null;                       // the journey under way (journey.js), and what the card's button does
+  let J = null, Tr = null, pinGo = null, pinName = null;                       // the journey under way (journey.js), and what the card's button does
   function hidePin() { $('#pin').classList.add('hidden'); }
-  function showPin(title, coords, rows, go, label) {
+  // who: the language of whoever says the title aloud, for names that come from one (null: the first language)
+  function showPin(title, coords, rows, go, label, who) {
     if (J && J.on) J.stop();
     pinGo = go || null; $('#pin-act').hidden = !go; $('#pin-go').textContent = label || 'Travel from here';
     $('#pin-title').textContent = title;
+    window.Voice.stop(); pinName = who === undefined ? null : [title, window.Voice.of((annals || world).seed, who || (annals && annals.cultures[0]))]; $('#pin-say').hidden = !pinName;
     $('#pin-coords').textContent = coords;
     $('#pin-dl').innerHTML = rows.filter(Boolean).map(([k, v]) => `<dt>${C.esc(k)}</dt><dd>${C.esc(v)}</dd>`).join('');
     $('#pin').classList.remove('hidden');
@@ -326,7 +328,7 @@
     } else if (f.kind === 'desert') {
       rows.push(['Area', fmtArea(f.km2)], ['Average', C.fmt(meanOver(f.cells, world.temp), 0) + ' °C, ' + C.fmt(Math.round(meanOver(f.cells, world.precip) / 10) * 10) + ' mm rain a year'], ['On', nameOf(regLand[f.k]) || '—']);
     }
-    showPin(f.name, KIND_LABEL[f.kind] + ' · ' + (f.gloss ? '“' + f.gloss + '”' : 'meaning lost'), rows);
+    showPin(f.name, KIND_LABEL[f.kind] + ' · ' + (f.gloss ? '“' + f.gloss + '”' : 'meaning lost'), rows, null, '', null);
     if (flyThere) {
       const Z = { continent: 1.15, ocean: 1, sea: 1.5, island: 1.7, range: 1.9, desert: 1.7, lake: 2.4, river: 2, peak: 2.6 };
       flyTo(f.lat, f.lon, Z[f.kind] || 1.5);
@@ -1077,7 +1079,7 @@
     let last = null;
     for (const e of annals.events) { if (e.year > y) break; if (e.imp >= 1 && (e.city === ct || e.from === ct) && e.type !== 'rise') last = e; }
     if (last) rows.push(['Lately', last.year + ': ' + last.text]);
-    showPin(nm, (gl ? '“' + gl + '”' : 'meaning lost') + ' · a city in year ' + y, rows, alive(ct, y) ? () => J.start(ct) : null);
+    showPin(nm, (gl ? '“' + gl + '”' : 'meaning lost') + ' · a city in year ' + y, rows, alive(ct, y) ? () => J.start(ct) : null, '', says[1]);
     if (flyThere) flyTo(cityPos[ct.id][0], cityPos[ct.id][1], Math.max(prefs.view === 'globe' ? view.zoom : mapv.zoom / 1.1, 2));
     dirty = true;
   }
@@ -1125,7 +1127,7 @@
       ['Speakers', fmtPeople(c.voices[(y / AN.STEP) | 0])],
       ['Towns', C.fmt(towns.length) + (towns.length ? ', the largest is ' + towns[0].name : '')],
       c.parent ? ['Daughter of', `${c.parent.autonym}, since about ${c.born}`] : ['Spoken', 'since year ' + c.born + ', one of the first'],
-    ], () => { setTree(true, c); }, 'See its family tree');
+    ], () => { setTree(true, c); }, 'See its family tree', c);
     const land = tongueMap && tongueMap.pieces.find(q => q.id === c.id);
     if (flyThere && land) {                                   // near enough for its land to fill a third of the view
       const wide = 2 * Math.sqrt(land.area * (C.TAU / world.W) * (Math.PI / world.H) / Math.PI), scale = prefs.view === 'globe' ? radius() / view.zoom : mapPx() / C.TAU / mapv.zoom;
@@ -1500,6 +1502,11 @@
     for (const g of feats) if (g._btn) g._btn.setAttribute('aria-pressed', 'false');
   });
   $('#pin-go').addEventListener('click', () => { if (pinGo) pinGo(); });
+  // the loudspeakers beside a name; the world got its own from its first people
+  for (const [id, name] of [['#pin-say', () => pinName], ['#p-say', () => [planet.name, window.Voice.of(world.seed, annals && annals.cultures[0])]]]) {
+    const b = $(id); b.innerHTML = window.Voice.ICON;
+    b.addEventListener('click', () => { if (b.classList.contains('saying')) return window.Voice.stop(); const n = world && name(); if (n) window.Voice.say([n], { on() { b.classList.add('saying'); }, done() { b.classList.remove('saying'); } }); });
+  }
   $('#h-setout button').addEventListener('click', e => {
     J.start(annals.cities[Number(e.currentTarget.dataset.city)]);
     const r = stage.getBoundingClientRect();

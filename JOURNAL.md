@@ -86,11 +86,16 @@ The whole corner is one private multi-file artifact on claude.ai:
   with `open(['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])`: the processor draws.
 - `deno run -A tools/all_check.js` opens every exhibit alone and from the room, and is the last thing
   to run before a push (under a minute).
-- `deno run -A tools/globe_use.js [night roads journey tongues words stranger finger phone sizes
-  plain]` uses the globe like a visitor, in nine window sizes and in a browser with no graphics at
-  all (203 things; two at a time, or one with `MANY=1`). Everything takes four minutes in a row, so
-  run it as four commands side by side: `journey plain`, `night roads`, `tongues stranger finger`,
-  `words sizes phone`.
+- `deno run -A tools/globe_use.js [night roads journey tongues words stranger finger voice phone
+  sizes plain]` uses the globe like a visitor, in nine window sizes and in a browser with no
+  graphics at all (235 things; two at a time, or one with `MANY=1`). Everything takes five minutes
+  in a row, so run it as four commands side by side: `journey plain`, `night roads`,
+  `tongues stranger finger`, `voice words sizes phone`.
+- `python3 tools/voice_check.py [words] [inside] [quick] ['{"pitch": 120}']` lets a listener made of
+  arithmetic say how well the Globe's voice is understood, beside two other talking machines
+  (libflite, libespeak-ng, both on this computer; nothing is played); `… picture out.png shathi zobao`
+  draws their spectrograms one above the other. `deno run -A tools/voice_test.js [seeds…]` checks
+  that every word and name of a world can be said (3,000 words, ten seconds a world).
   `deno run -A tools/tongues_check.js [seeds…]` checks every language, word and town's speech of six
   worlds (37,606 things, about 15 seconds a world, so give each half of them to a run of its own);
   `… show <seed>` prints a world's families, with their sound changes and words.
@@ -174,8 +179,15 @@ Status: [x] built, [~] in progress, [ ] idea
       ask in as few as you can. The five words are the best of 90 throws: nobody else says all five
       alike, and as many sound laws as possible can be heard in them. The answer comes with the way
       its words went, and you can take the stranger home as a journey on the map.
-      Ideas: hearing the words spoken, seasons, erosion pass, export a map image, ships and carts of
-      the busy routes that you can see moving, a journey round the whole world.
+      The voice (voice.js) says any word that is clicked, a sound change as before and after, and
+      whole lists with each word lit up while it is said. No recordings: letters → a score of
+      breakpoints (three resonances, voice, breath, hiss, nose, pitch) → 22,050 samples a second from
+      a larynx that buzzes or lets breath through, a mouth of ten resonances one after another, and
+      up to three bands of noise beside it for s, sh, f and the bursts of p, t, k. Every language has
+      one speaker (pitch, size of the mouth, pace, breath); a family shares its melody, that is, which
+      syllable is strong and how the voice moves, so the stranger's gives a little away.
+      Ideas: seasons, erosion pass, export a map image, ships and carts of the busy routes that you
+      can see moving, a journey round the whole world, whole sentences.
 - [x] Music box — paper strip + steel comb. composer.js: per-style meter/tempo/rhythm cells,
       Markov chord tables (major/minor) with half/perfect cadences, AABA/ABA/AABB forms, a
       two-bar motif sequenced in bars 3–4, answering phrases that keep 6 bars and re-cadence,
@@ -582,3 +594,18 @@ Status: [x] built, [~] in progress, [ ] idea
   more should go. A column for every wrong family pushed the right one off the table; (4) on a phone
   the button that matters stands beside the name, not under the text; (5) a sheet over a page needs
   as much room below the page as it covers, or the last lines never come out from under it.
+- 2026-12-27 — The Globe's languages can be heard. I can't listen, so I needed someone who can.
+  Lessons: (1) build the listener before you tune the voice. It learns words from two other talking
+  machines and has to say which one mine said. (2) Test the listener first. It mistook most of what
+  real people said: a faint noise after each recording counted as part of the word, and voices that
+  were made to read words had been given bare sounds. When they read real ones ("pea, tea, key") and
+  the noise was ignored, it understood them. (3) Compare spectra sound by sound. My b, d and g hummed
+  12 dB too loudly before they opened, and h and k hissed too hard before an i. Now the curves lie
+  on top of each other, though the marks hardly moved: the listener had already told me all it
+  could. (4) Know the ceiling. This listener gets a real voice's consonants 38 times in 100 (out of
+  twenty, with nothing but the sound to go by) and its vowels 83 times; mine 29 and 76, espeak's 21
+  and 67. Between two words that differ in one sound it picks the right one 84, 81 and 73 times.
+  (5) What is said is a list of buttons on the page, so what lights up can't differ from what is
+  heard. (6) A test that clicks twice "while a word is said" needs both clicks in one breath; on a
+  busy computer the word was over. (7) Restarts empty the scratch folder, twice this week. What took
+  an hour to build belongs in `tools/` from its first line.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Globe</title>
-<meta name="claude:search" content="A procedural planet generator: type a seed word and a whole world forms, with drifting tectonic plates raising mountain ranges and ocean trenches, winds carrying rain into rain shadows, rivers finding the sea, climate zones and biomes, all named in a made-up language. Spin the 3D globe or read it as a flat map, switch to temperature, rainfall, elevation or plate layers, and browse a gazetteer of continents, oceans, rivers and peaks. Then run 3,000 years of history: peoples settle the best land, found cities, learn writing, bronze and sail, wage wars, build empires that split apart, and their languages drift into new tongues, all told in a chronicle with borders on a timeline, with tracks, paved roads and sea lanes growing between the towns. Set out from any town to see the whole world coloured by days of travel (an isochrone map), follow a traveller on foot, by cart and by ship to another, and read how long the same journey took in other years. A family tree of the languages shows where each one split off, the sound changes behind it with real examples, and how words for iron, tea or horse were coined, inherited and borrowed, like an etymology dictionary for a constructed language family; the same words can be written over the map. There is a guessing game in it too: a stranger at the town gate says five words, and you find out which language they are by comparing sound changes, like a small comparative linguistics puzzle. Turn it to night to see the cities lit along their roads and the aurora round the poles. Like a fantasy world map maker, a terrain generator, a conlang generator or a history simulator.">
+<meta name="claude:search" content="A procedural planet generator: type a seed word and a whole world forms, with drifting tectonic plates raising mountain ranges and ocean trenches, winds carrying rain into rain shadows, rivers finding the sea, climate zones and biomes, all named in a made-up language. Spin the 3D globe or read it as a flat map, switch to temperature, rainfall, elevation or plate layers, and browse a gazetteer of continents, oceans, rivers and peaks. Then run 3,000 years of history: peoples settle the best land, found cities, learn writing, bronze and sail, wage wars, build empires that split apart, and their languages drift into new tongues, all told in a chronicle with borders on a timeline, with tracks, paved roads and sea lanes growing between the towns. Set out from any town to see the whole world coloured by days of travel (an isochrone map), follow a traveller on foot, by cart and by ship to another, and read how long the same journey took in other years. A family tree of the languages shows where each one split off, the sound changes behind it with real examples, and how words for iron, tea or horse were coined, inherited and borrowed, like an etymology dictionary for a constructed language family; the same words can be written over the map. Click any word to hear it: a small speech synthesizer in the page says it, with a voice for every language, and plays a sound change as before and after. There is a guessing game in it too: a stranger at the town gate says five words, and you find out which language they are by comparing sound changes, like a small comparative linguistics puzzle. Turn it to night to see the cities lit along their roads and the aurora round the poles. Like a fantasy world map maker, a terrain generator, a conlang generator or a history simulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -113,7 +113,7 @@
 
   aside { overflow-y: auto; border-left: 1px solid var(--line); padding: 16px 16px 28px; display: grid; gap: 20px; align-content: start; }
   aside h2 { font-size: 16px; font-weight: 750; margin-bottom: 8px; }
-  #p-name { font-size: 30px; font-weight: 800; }
+  .pname { font-size: 30px; font-weight: 800; overflow-wrap: anywhere; }
   #p-sub { margin: 4px 0 0; font-size: 14px; }
   .visit { margin: 8px 0 0; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
   .visit a { color: var(--accent); font-weight: 650; white-space: nowrap; }
@@ -277,6 +277,14 @@
   .tongue .who p { margin-top: 6px; }
   .tongue .bends { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; line-height: 1.45; }
   .tongue .quiet { display: flex; align-items: center; gap: 12px; }
+  /* words that can be heard */
+  .hear { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; min-height: 30px; min-width: 30px; margin: -5px 0; padding: 0; border-color: transparent; background: transparent; color: var(--muted); }
+  .hear:hover { color: var(--ink); }
+  .hear.saying { color: var(--accent); }
+  .tongue .utter { all: unset; cursor: pointer; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .tongue .utter:hover { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+  .tongue .utter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .tongue .utter.saying { background: color-mix(in srgb, var(--accent) 28%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent); }
   .tongue .path i { font-style: normal; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 
   @media (max-width: 1240px) { header h1 small { display: none; } }
@@ -296,6 +304,7 @@
     .treeing.sheet main { padding-bottom: min(46vh, 480px); }                     /* so that the last lines can come out from under it */
     .tongue .gate.later { display: none; }
     .tongue .words.said td { padding-top: 2px; padding-bottom: 2px; }
+    .hear { min-height: 36px; min-width: 36px; margin: -8px 0; }
     .treeing #t-sec.picked { position: fixed; z-index: 5; left: 8px; right: 8px; bottom: 8px; max-height: min(46vh, 480px); overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 18px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 -8px 40px rgba(0,0,0,.6); }
   }
   @media (max-width: 700px) {
@@ -366,7 +375,7 @@
     <canvas id="tv" aria-hidden="true"></canvas>
     <div class="pin hidden" id="pin" role="status">
       <button class="x" id="pin-x" aria-label="Close">×</button>
-      <h3 id="pin-title"></h3>
+      <h3><span id="pin-title"></span> <button type="button" class="hear" id="pin-say" aria-label="Hear the name" title="Hear the name" hidden></button></h3>
       <div class="coords" id="pin-coords"></div>
       <dl id="pin-dl"></dl>
       <div class="act" id="pin-act" hidden><button type="button" id="pin-go">Travel from here</button></div>
@@ -417,7 +426,7 @@
     <section id="t-sec" hidden><div class="tongue" id="t-panel"></div><p class="unseen" id="t-say" role="status"></p></section>
     <section>
       <h2 class="hidden">Planet</h2>
-      <div id="p-name">…</div>
+      <div class="pname"><span id="p-name">…</span> <button type="button" class="hear" id="p-say" aria-label="Hear the name of this world" title="Hear the name"></button></div>
       <p id="p-sub" class="muted"></p>
       <p id="p-visit" class="visit" hidden></p>
       <p class="intro">Every world here grows from its seed word. Plates drift and collide to raise mountains, winds carry rain until the mountains wring it out, rivers find their way down to the sea, and the climate decides what grows where.</p>
@@ -469,6 +478,7 @@
 <script src="tongues.js"></script>
 <script src="annals.js"></script>
 <script src="roads.js"></script>
+<script src="voice.js"></script>
 <script src="stranger.js"></script>
 <script src="tree.js"></script>
 <script src="journey.js"></script>

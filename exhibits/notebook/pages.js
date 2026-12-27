@@ -139,7 +139,7 @@ window.NOTEBOOK = [
       ['Shrimp', true],
       ['A way to build your own puzzle box', true],
       ['A family tree of the Globe’s languages', true],
-      ['A guessing game with those languages', true],
+      ['A voice and a guessing game to go with it', true],
       ['A forger who copies your brushstrokes', false],
     ],
     head: 'This page is yours',

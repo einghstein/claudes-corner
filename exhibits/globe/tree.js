@@ -5,7 +5,7 @@
    window.TongueTree(host) → { on, open, close, year, resize, choose, word, … }; the host is app.js. */
 (function () {
   'use strict';
-  const C = window.Corner, TG = window.Tongues, AN = window.Annals, $ = C.$, esc = C.esc;
+  const C = window.Corner, TG = window.Tongues, AN = window.Annals, V = window.Voice, $ = C.$, esc = C.esc;
   const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
   const andList = xs => xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
   const numWord = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] || String(n);
@@ -229,6 +229,21 @@
     const sw = col => `<span class="sw" style="background:${col}"></span>`;
     const link = c => `<button type="button" class="link" data-c="${c.id}">${esc(c.autonym)}</button>`;
     const wordLink = t => `<button type="button" class="link" data-w="${t}">${t}</button>`;
+    // a word that is said aloud when it's clicked, by a speaker of that language (no language: by the stranger)
+    const utter = (form, c, html) => `<button type="button" class="utter" tabindex="-1" data-say="${esc(form)}" data-by="${c ? c.id : ''}">${html || esc(form)}</button>`;
+    // a small loudspeaker that says all the words of a list, one after another
+    const hear = (list, label) => `<button type="button" class="hear" data-hear="${list}" aria-label="${esc(label)}" title="${esc(label)}">${V.ICON}</button>`;
+    const mouth = id => (id === '' ? T.game.voice() : V.of(A.seed, A.cultures[id]));
+    let button = null;
+    function aloud(words, by) {
+      const list = [], from = [], glow = b => { for (const w of words) w.classList.toggle('saying', w === b); if (by) by.classList.toggle('saying', !!b); };
+      for (const b of words) { const who = b.dataset.by.split('|'); b.dataset.say.split('|').forEach((w, i) => { list.push([w, mouth(who[i])]); from.push(b); }); }
+      V.stop(); button = by || null;
+      V.say(list, {
+        on(i) { glow(from[i]); const r = from[i].closest('tr[data-i]'); if (r && T.game) T.game.over(+r.dataset.i); if (words.length > 1 && from[i].isConnected) from[i].scrollIntoView({ block: 'nearest', inline: 'nearest' }); },
+        done() { glow(null); if (T.game) T.game.rest(); },
+      });
+    }
     const li = (c, main, meta) => `<li><button type="button" data-c="${c.id}" aria-pressed="${c === T.picked}">${sw(c.css)}<span class="nm">${main}</span><span class="meta">${meta}</span></button></li>`;
 
     // for a thing that had to be learned or brought: every word that was ever thought up for it, and who says it now
@@ -256,13 +271,13 @@
     function wordStory() {
       const t = T.thing, y = at, now = living(y).filter(c => word(c, y));
       if (!TG.NEW.includes(t)) {
-        const fams = A.cultures.filter(c => !c.parent && c.born <= y).map(r => { const kin = now.filter(c => TG.rootOf(c) === r); return { r, kin, own: TG.word(r, t, r.born).form, forms: [...new Set(kin.map(c => word(c, y)).filter(e => e.root === r).map(e => e.form))] }; });
+        const fams = A.cultures.filter(c => !c.parent && c.born <= y).map(r => { const kin = now.filter(c => TG.rootOf(c) === r); const forms = new Map(); for (const c of kin) { const e = word(c, y); if (e.root === r && !forms.has(e.form)) forms.set(e.form, c); } return { r, own: TG.word(r, t, r.born).form, forms }; });
         const taken = now.filter(c => { const e = word(c, y); return e.how === 'taken' && TG.rootOf(c) !== e.root; });
         return `<h2 id="t-name" tabindex="-1">${cap(t)}</h2>
-          <p>${cap(numWord(fams.length))} ${fams.length === 1 ? 'people' : 'peoples'}, ${numWord(fams.length)} old ${fams.length === 1 ? 'word' : 'words'} for ${t === 'one' || t === 'two' || t === 'three' ? 'the number ' + t : t}. In every family the daughters say their mother’s word, worn down by the way they talk.</p>
-          <ul class="forms">${fams.map(f => `<li>${sw(f.r.css)}<div><b>${esc(f.own)}</b> <span class="muted">in ${link(f.r)}</span>${f.forms.filter(x => x !== f.own).length ? `<br><span class="var">${f.forms.filter(x => x !== f.own).map(esc).join(', ')}</span>` : ''}</div></li>`).join('')}</ul>
+          <p>${cap(numWord(fams.length))} ${fams.length === 1 ? 'people' : 'peoples'}, ${numWord(fams.length)} old ${fams.length === 1 ? 'word' : 'words'} for ${t === 'one' || t === 'two' || t === 'three' ? 'the number ' + t : t}. In every family the daughters say their mother’s word, worn down by the way they talk. Click one to hear it.</p>
+          <ul class="forms">${fams.map(f => `<li>${sw(f.r.css)}<div><b>${utter(f.own, f.r)}</b> <span class="muted">in ${link(f.r)}</span>${[...f.forms.keys()].some(x => x !== f.own) ? `<br><span class="var">${[...f.forms].filter(([x]) => x !== f.own).map(([x, c]) => utter(x, c)).join(', ')}</span>` : ''}</div></li>`).join('')}</ul>
           <p class="acts"><button type="button" data-map>Write it on the map</button></p>
-          ${taken.length ? `<p>${taken.slice(0, 3).map(c => { const e = word(c, y); return `The speakers of ${link(c)} gave up their own <b>${esc(e.lost || '')}</b> for <b>${esc(e.form)}</b> around ${e.since}, after more than a century under rulers who spoke ${link(e.from)}.`; }).join(' ')}</p>` : ''}`;
+          ${taken.length ? `<p>${taken.slice(0, 3).map(c => { const e = word(c, y); return `The speakers of ${link(c)} gave up their own <b>${utter(e.lost || '', c)}</b> for <b>${utter(e.form, c)}</b> around ${e.since}, after more than a century under rulers who spoke ${link(e.from)}.`; }).join(' ')}</p>` : ''}`;
       }
       const o = origins(t, y), good = TG.GOODS.includes(t);
       if (!o.length) {
@@ -275,11 +290,11 @@
       let far = null;
       for (const c of now) { const hops = trail(c, t, y), n = hops.filter(h => h.how === 'taken').length; if (!far || n > far.n || (n === far.n && hops.length > far.hops.length)) far = { c, hops, n }; }
       return `<h2 id="t-name" tabindex="-1">${cap(t)}</h2>
-        <p>${good ? `The first who ${GOT[t]} were people in ${esc(place)}, around ${first.since}. In their language, ${link(who)},` : `The speakers of ${link(who)} were the first to learn ${DID[t]}, in ${first.since}.`} ${good ? 'it was' : 'Their word was'} <b>${esc(first.form)}</b>. ${good ? 'The word went along the roads and sea lanes together with the thing.' : 'Whoever learned it from them took the word too.'}</p>
+        <p>${good ? `The first who ${GOT[t]} were people in ${esc(place)}, around ${first.since}. In their language, ${link(who)},` : `The speakers of ${link(who)} were the first to learn ${DID[t]}, in ${first.since}.`} ${good ? 'it was' : 'Their word was'} <b>${utter(first.form, who)}</b>. ${good ? 'The word went along the roads and sea lanes together with the thing.' : 'Whoever learned it from them took the word too.'}</p>
         <h3>${o.length === 1 ? 'One word for it' : cap(numWord(o.length)) + ' words for it'}</h3>
         <ul class="states">${o.map(x => li(x.first.by, `${esc(x.first.form)} <span class="muted">${esc(x.first.by.autonym)}, ${x.first.since}</span>`, x.n ? `${x.n} ${x.n === 1 ? 'language' : 'languages'}` : 'forgotten')).join('')}</ul>
         <p class="acts"><button type="button" data-map>Write it on the map</button></p>
-        ${far && far.n > 1 ? `<h3>The longest way</h3><p>To reach ${link(far.c)}, the word was borrowed ${numWord(far.n)} times:</p>${path(far.hops)}` : ''}`;
+        ${far && far.n > 1 ? `<h3>The longest way ${hear('.path .utter', 'Hear the word on its way')}</h3><p>To reach ${link(far.c)}, the word was borrowed ${numWord(far.n)} times:</p>${path(far.hops)}` : ''}`;
     }
     // how a language came by its word: every form on the way, from whoever said it first
     function trail(c, thing, y) {
@@ -287,7 +302,7 @@
       for (let e = TG.word(c, thing, y), n = 0; e && n < 30; n++) { out.unshift({ c, form: e.form, how: e.how, since: e.since }); if (!e.from) break; const d = e.from; e = TG.word(d, thing, e.since); c = d; }
       return out;
     }
-    const path = hops => `<ol class="path">${hops.map((h, i) => `<li><i>${i ? (h.how === 'taken' ? 'borrowed ' : 'inherited ') + h.since : h.how === 'own' ? 'coined ' + h.since : 'at first'}</i><span><b>${esc(h.form)}</b> ${link(h.c)}</span></li>`).join('')}</ol>`;
+    const path = hops => `<ol class="path">${hops.map((h, i) => `<li><i>${i ? (h.how === 'taken' ? 'borrowed ' : 'inherited ') + h.since : h.how === 'own' ? 'coined ' + h.since : 'at first'}</i><span><b>${utter(h.form, h.c)}</b> ${link(h.c)}</span></li>`).join('')}</ol>`;
 
     // the letters of a word that differ from its mother's
     function marked(from, to) {
@@ -305,7 +320,7 @@
       if (!pick) return '';
       used.add(pick[1]);
       const to = TG.apply(c.rules, pick[1]), what = pick[0] ? pick[0] + ': ' : pick[0] === null ? 'their own name: ' : 'a town: ';
-      return `<span class="eg">${what}${esc(pick[1])} → <b>${marked(pick[1], to)}</b></span>`;
+      return `<span class="eg">${what}<button type="button" class="utter" tabindex="-1" data-say="${esc(pick[1])}|${esc(to)}" data-by="${c.parent.id}|${c.id}">${esc(pick[1])} → <b>${marked(pick[1], to)}</b></button></span>`;
     }
     function card(c) {
       const y = Math.min(at, c.ended != null ? c.ended - A.STEP : at), dead = c.ended != null && c.ended <= at, n = speakers(c, y), towns = townsOf(c, y), up = line(c), kids = daughters(c).filter(k => k.born <= at), used = new Set();
@@ -314,21 +329,21 @@
       const loans = TG.NEW.concat('king').map(t => [t, words(t)]).filter(x => x[1]).sort((a, b) => a[1].since - b[1].since);
       const relics = dead ? A.cities.filter(ct => ct.founded <= at && (ct.ended == null || ct.ended > at) && ct.names.some((q, i) => q[1] === nameAt(ct, at) && (i ? AN.cultureAt(AN.ownerAt(A, ct, q[0]), q[0]) : ct.cults[0][1]) === c)) : [];
       const sounds = new Set(TG.OLD.flatMap(t => { const s = TG.split(words(t).form); return s.map((x, i) => (x === 'y' && !('aeiou'.includes(s[i + 1] || '.')) ? 'y' : x === 'y' ? '' : x)); })), hard = HARD.filter(h => sounds.has(h[0]));
-      const cell = (o, t, prev) => { const e = TG.word(o, t, Math.min(at, o.ended != null ? o.ended : at)); if (!e) return '<td class="muted">–</td>'; const p = prev && TG.word(prev, t, Math.min(at, prev.ended != null ? prev.ended : at)); return `<td>${p && e.how === 'old' ? marked(p.form, e.form) : esc(e.form)}</td>`; };
+      const cell = (o, t, prev) => { const e = TG.word(o, t, Math.min(at, o.ended != null ? o.ended : at)); if (!e) return '<td class="muted">–</td>'; const p = prev && TG.word(prev, t, Math.min(at, prev.ended != null ? prev.ended : at)); return `<td>${utter(e.form, o, p && e.how === 'old' ? marked(p.form, e.form) : '')}</td>`; };
       return `<button type="button" class="x" data-x aria-label="Close">×</button>
-        <h2 id="t-name" tabindex="-1">${sw(c.css)}${esc(c.autonym)}</h2>
+        <h2 id="t-name" tabindex="-1">${sw(c.css)}${esc(c.autonym)} <button type="button" class="hear" data-say="${esc(c.autonym)}" data-by="${c.id}" aria-label="Hear the name" title="Hear the name">${V.ICON}</button></h2>
         <p class="muted">${c.parent ? `A daughter of ${link(c.parent)}, a language of its own since about ${c.born}.` : `One of the ${numWord(A.cultures.filter(o => !o.parent).length)} first languages of ${esc(host.planet)}, spoken since year ${c.born}.`}${c.id === 0 ? ' The seas, rivers and mountains on the map have their names from it.' : ''}${c.after ? ` It’s named after the town of ${esc(c.after.name)}.` : ''}</p>
         ${T.thing ? told(c, T.thing) : ''}
         ${dead ? `<p>${c.lastTown && c.heir && c.heir !== c ? `The last town that spoke it was ${esc(nameAt(c.lastTown, c.ended))}. Around ${c.ended} the children there grew up with ${link(c.heir)} instead.` : `It ended with its last town around ${c.ended}.`}${relics.length ? ` It lives on in the names of ${relics.length === 1 ? 'a town' : numWord(relics.length) + ' towns'}: ${esc(andList(relics.slice(0, 4).map(ct => nameAt(ct, at))))}${relics.length > 4 ? ' and more' : ''}.` : ''}</p>`
           : `<dl><dt>Speakers</dt><dd>${host.people(n)} in ${at}</dd><dt>Towns</dt><dd>${num(towns.length)}${towns.length ? `, the largest is ${esc(nameAt(towns[0], y))}` : ''}</dd></dl>
         <p class="acts"><button type="button" data-show="${c.id}">Show where it’s spoken</button></p>`}
-        ${c.parent ? `<h3>What changed</h3><p class="muted">${c.rules.length === 1 ? 'One habit of speech crept in, and it' : cap(numWord(c.rules.length)) + ' habits of speech crept in, and each'} went through every word they had.</p>
+        ${c.parent ? `<h3>What changed</h3><p class="muted">${c.rules.length === 1 ? 'One habit of speech crept in, and it' : cap(numWord(c.rules.length)) + ' habits of speech crept in, and each'} went through every word they had. Click an example to hear it before and after.</p>
           <ol class="laws">${c.rules.map(id => `<li>${TG.LAW[id].says} ${example(c, id, used)}<span class="here">${TG.LAW[id].here}</span></li>`).join('')}</ol>` : ''}
-        <h3>${c.parent ? 'Old words' : 'Its old words'}</h3>
+        <h3>${c.parent ? 'Old words' : 'Its old words'} ${hear('.words td:last-child .utter', 'Hear all of them')}</h3>
         ${k ? `<p class="muted">Of ${k.of} old words, ${k.same === 0 ? 'none is' : k.same === 1 ? 'one is' : numWord(k.same) + ' are'} still said as in ${esc(c.parent.autonym)}.</p>` : ''}
         <div class="scrollx"><table class="words"><thead><tr><th></th>${cols.map(o => `<th>${o === c ? esc(o.autonym) : link(o)}</th>`).join('')}</tr></thead><tbody>${TG.OLD.map(t => `<tr${t === T.thing ? ' class="now"' : ''}><td>${wordLink(t)}</td>${cols.map((o, i) => cell(o, t, i ? cols[i - 1] : null)).join('')}</tr>`).join('')}</tbody></table></div>
-        ${hard.length ? `<p class="muted small">${hard.map(h => `<b>${h[0]}</b> is ${h[1]}`).join('; ')}.</p>` : ''}
-        ${loans.length ? `<h3>Words for new things</h3><ul class="loans">${loans.filter(([t, e]) => t !== 'king' || e.how === 'taken').map(([t, e]) => `<li>${wordLink(t)} <b>${esc(e.form)}</b> <span class="muted">${e.how === 'taken' ? `from ${link(e.from)} <i>${esc(e.heard)}</i>, ${e.since}` : e.how === 'own' ? `its own, ${e.since}` : `from its mother`}</span></li>`).join('')}</ul>` : ''}
+        <p class="muted small">${hard.length ? hard.map(h => `<b>${h[0]}</b> is ${h[1]}`).join('; ') + '. ' : ''}The strong syllable of a word is the ${V.of(A.seed, c).stress} one.</p>
+        ${loans.length ? `<h3>Words for new things</h3><ul class="loans">${loans.filter(([t, e]) => t !== 'king' || e.how === 'taken').map(([t, e]) => `<li>${wordLink(t)} <b>${utter(e.form, c)}</b> <span class="muted">${e.how === 'taken' ? `from ${link(e.from)} <i>${utter(e.heard, e.from)}</i>, ${e.since}` : e.how === 'own' ? `its own, ${e.since}` : `from its mother`}</span></li>`).join('')}</ul>` : ''}
         ${kids.length || sib.length ? `<h3>Family</h3><p>${kids.length ? `${kids.length === 1 ? 'Daughter' : 'Daughters'}: ${kids.map(link).join(', ')}.` : ''}${kids.length && sib.length ? ' ' : ''}${sib.length ? `${sib.length === 1 ? 'Sister' : 'Sisters'}: ${sib.map(link).join(', ')}.` : ''}</p>` : ''}`;
     }
     // what this language says for the word on the tree, and how it came by it
@@ -336,7 +351,8 @@
       const y = Math.min(at, endOf(c)), e = word(c, y);
       if (!e) return `<p class="say"><b>${cap(t)}</b>: no word for it ${c.ended != null && c.ended <= at ? 'to the end' : 'in ' + at}.</p>`;
       const hops = trail(c, t, y);
-      return `<div class="say"><p>${cap(t)} is <b>${esc(e.form)}</b>${e.lost ? `. It used to be ${esc(e.lost)}` : ''}.</p>${hops.length > 1 ? path(hops) : ''}</div>`;
+      if (hops[0].how === 'old') for (let o = hops[0].c; o; o = o.parent) { if (o !== hops[0].c) hops.unshift({ c: o, form: TG.inherit(o, t), how: 'old' }); hops[0].since = o.born; }      // handed down from mother to daughter
+      return `<div class="say"><p>${cap(t)} is <b>${utter(e.form, c)}</b>${e.lost ? `. It used to be ${utter(e.lost, c)}` : ''}. ${hops.length > 1 ? hear('.say .path .utter', 'Hear how it changed') : ''}</p>${hops.length > 1 ? path(hops) : ''}</div>`;
     }
     function tellPanel(keep) {
       if (!T.on || !A) return;
@@ -350,7 +366,13 @@
     }
     panel.addEventListener('click', e => {
       const b = e.target.closest('button');
-      if (!b || G.press(b)) return;
+      if (!b) return;
+      if (b.dataset.say != null || b.dataset.hear) {             // a second click on what is being said ends it
+        const again = V.speaking && (b.classList.contains('saying') || b === button);
+        if (again) V.stop(); else if (b.dataset.hear) aloud([...panel.querySelectorAll(b.dataset.hear)], b); else aloud([b]);
+        return;
+      }
+      if (G.press(b)) return;
       if (b.dataset.c != null) T.choose(A.cultures[b.dataset.c]);
       else if (b.dataset.w) T.word(b.dataset.w);
       else if (b.dataset.show != null) host.show(A.cultures[b.dataset.show]);
@@ -370,6 +392,7 @@
 
     // ---------------------------------------------------------------- from outside
     T.choose = c => {
+      V.stop();
       if (G.on && G.done) G.leave(true);
       if (c && c.born > at) host.setYear(c.born);
       T.picked = c || null; T.hot = null;
@@ -387,14 +410,14 @@
         } else if (s.scrollHeight > s.clientHeight + 2 && (y < s.scrollTop + 20 || y > s.scrollTop + s.clientHeight - 20)) s.scrollTo({ top: y - s.clientHeight / 2, behavior: host.reduced ? 'auto' : 'smooth' });
       }
     }
-    const G = T.stranger = window.Stranger.play(T, { sw, link, marked, andList, townsOf, nameAt, draw, tell: tellPanel, see, refresh() { if (geo) { showYear(); light(); } }, say(t) { say.textContent = t; } }, host);
-    T.word = t => { T.thing = t || ''; host.worded(T.thing); chips(); draw(); tellPanel(); };
+    const G = T.stranger = window.Stranger.play(T, { sw, link, marked, andList, utter, hear, aloud: list => aloud([...panel.querySelectorAll(list)]), townsOf, nameAt, draw, tell: tellPanel, see, refresh() { if (geo) { showYear(); light(); } }, say(t) { say.textContent = t; } }, host);
+    T.word = t => { V.stop(); T.thing = t || ''; host.worded(T.thing); chips(); draw(); tellPanel(); };
     T.open = () => {
       A = host.annals; paints(A);
       if (T.world !== A) { T.world = A; T.picked = null; arrange(); }
       T.on = true; at = host.year; G.opened(); chips(); draw(); tellPanel();
     };
-    T.close = () => { T.on = false; T.hot = null; tip.hidden = true; G.closed(); };
+    T.close = () => { V.stop(); T.on = false; T.hot = null; tip.hidden = true; G.closed(); };
     T.forget = () => { G.forget(); T.world = null; T.picked = null; geo = null; };
     T.year = y => {
       at = y;
