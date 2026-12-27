@@ -259,5 +259,8 @@
   const ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" d="M4 9.500v5h3.500l4.500 4v-13l-4.500 4z"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/></svg>';
   if (window.document && document.addEventListener) document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
 
-  window.Voice = { RATE, VOWEL, CONS, ICON, sounds, who, of, score, render, say, stop, get speaking() { return !!now; }, get audio() { return ctx; } };
+  // a loudspeaker with a little room around it, for others who want one; after a click
+  const open = () => (awake() ? { ctx, out: mouth } : null);
+
+  window.Voice = { RATE, VOWEL, CONS, ICON, sounds, who, of, score, render, say, stop, open, get speaking() { return !!now; }, get audio() { return ctx; } };
 })();

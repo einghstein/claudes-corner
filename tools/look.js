@@ -49,6 +49,8 @@ export async function open(flags = ['--disable-gpu']) {
     const mouse = (type, x, y, held) => S('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mousePressed' || held ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1 });
     const drag = async (pts, ms = 14) => { await mouse('mouseMoved', ...pts[0]); await mouse('mousePressed', ...pts[0]); for (const p of pts.slice(1)) { await mouse('mouseMoved', ...p, true); await sleep(ms); } await mouse('mouseReleased', ...pts.at(-1)); };
     const right = async (x, y) => { await mouse('mouseMoved', x, y); for (const type of ['mousePressed', 'mouseReleased']) await S('Input.dispatchMouseEvent', { type, x, y, button: 'right', buttons: type === 'mousePressed' ? 2 : 0, clickCount: 1 }); };
+    // a hand doesn't wait for a slow page: moves sent at their own pace, whatever the page is doing
+    const flick = async (pts, ms = 12) => { await mouse('mouseMoved', ...pts[0]); const sent = [mouse('mousePressed', ...pts[0])]; for (const p of pts.slice(1)) { sent.push(mouse('mouseMoved', ...p, true)); await sleep(ms); } sent.push(mouse('mouseReleased', ...pts.at(-1))); await Promise.all(sent); };
     const click = (x, y) => drag([[x, y]]), middle = sel => run(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
     const finger = async (pts, ms = 14) => { const T = (type, p) => S('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1], id: 1 }] : [] }); await T('touchStart', pts[0]); for (const p of pts.slice(1)) { await sleep(ms); await T('touchMove', p); } await T('touchEnd'); };
     const CODES = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46, Backspace: 8, Home: 36, End: 35, PageUp: 33, PageDown: 34, Escape: 27, Enter: 13, Tab: 9, ' ': 32, z: 90 };
@@ -56,7 +58,7 @@ export async function open(flags = ['--disable-gpu']) {
     const move = (x, y) => mouse('mouseMoved', x, y), type = text => S('Input.insertText', { text });      // into whatever has the focus
     const close = async () => { hears.delete(sessionId); await send('Target.disposeBrowserContext', { browserContextId }).catch(() => {}); };
     if (path) await go(path);
-    return { go, run, until, shot, mouse, move, click, right, drag, finger, key, type, middle, size, errors, close };
+    return { go, run, until, shot, mouse, move, click, right, drag, flick, finger, key, type, middle, size, errors, close };
   }
   const close = async () => {
     await Promise.race([send('Browser.close').catch(() => {}), sleep(1500)]); await Promise.race([chrome.status, sleep(2500).then(() => chrome.kill()).catch(() => {})]); await server.shutdown();

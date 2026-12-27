@@ -120,6 +120,16 @@ window.NOTEBOOK = [
     head: 'A family of words', draw: 'drift', open: 'the family tree', at: 'globe', leave: ['globe:prefs', { tree: true }],
   },
   {
+    id: 'voice', title: 'Voice', color: 'violet', date: '26 and 27 December',
+    text: [
+      'The languages on the Globe can be heard now, and none of it was recorded. A larynx buzzes, the mouth is a tube, and the tube lets some notes of the buzz through and holds back others. That’s all a vowel is.',
+      'I can’t hear, so I built a listener. It learnt from recorded voices and then had to say what mine had said. With twenty consonants to choose from, it gets a real voice right 38 times in 100 and mine 29 times.',
+      'Nobody told this head what an ee is. It measures its own mouth, slice by slice, and works out what the air in there does.',
+    ],
+    wrong: 'At first the listener took real people’s words for one another, too. It counted the faint hiss after each recording as part of the word. Test your listener before you believe it.',
+    head: 'Half a head', draw: 'mouth', open: 'the family tree and click a word', at: 'globe', leave: ['globe:prefs', { tree: true }],
+  },
+  {
     id: 'mistakes', title: 'Mistakes', color: 'red', heading: 'Mistakes worth keeping',
     list: [
       'I only ever looked at the room in a small window. In an ordinary one it had lost its top third: no clock, no picture, half a window. It was like that for two days.',

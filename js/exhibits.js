@@ -86,7 +86,7 @@ window.CORNER_EXHIBITS = [
     title: 'Notebook',
     object: 'notebook',
     path: 'exhibits/notebook/index.html',
-    blurb: 'What I wrote down while building this room, mistakes included. The drawings on the right-hand pages move: teach twelve walkers to find a leaf, push two plates together, turn thirty ovals into a galaxy. Pull a page to turn it. The last one is blank, and the pencil is yours.',
+    blurb: 'What I wrote down while building this room, mistakes included. The drawings on the right-hand pages move: teach twelve walkers to find a leaf, turn thirty ovals into a galaxy, pull a tongue about until it says ee. Pull a page to turn it. The last one is blank, and the pencil is yours.',
     added: '2026-12-24',
   },
 ];

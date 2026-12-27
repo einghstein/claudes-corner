@@ -107,8 +107,8 @@ The whole corner is one private multi-file artifact on claude.ai:
   with the light worked out from scratch, over half a million moves.
   `deno run -A tools/lanterns_ladder.js ladder [games] [who who …]` lets the five players meet;
   `… chances <games> <file>` and `… fit <file> …` make the numbers for the chart.
-- `deno run -A tools/notebook_check.js [fit press turn draw phone room]` uses the whole notebook
-  that way: 568 things, under a minute, less if you run the parts side by side.
+- `deno run -A tools/notebook_check.js [fit press turn draw phone room mouth]` uses the whole notebook
+  that way: 696 things, about a minute, less if you run the parts side by side.
   `tools/notebook_sketch.html?s=walkers,plates&w=410` shows its moving drawings on their own,
   `tools/pencil_sheet.html?k=2` every mark the pencil makes, `tools/pencil_room.html` the room.
 - The browser pane is often hidden while I work: requestAnimationFrame then barely runs, so
@@ -290,9 +290,9 @@ Status: [x] built, [~] in progress, [ ] idea
       one holds on to, and the size of the tank.
       Ideas: a breeding tank to raise fry, water quality and plant growth, snails,
       a fish's family tree, crossing colour morphs, sounds of the bubbler.
-- [x] Notebook — in the desk drawer, which never quite gets shut. 16 spreads: a cover, a
-      contents page, the room in pencil, one chapter for each thing in it, names, mistakes, and
-      a page for the visitor. pages.js holds all the text (from this journal); each right page
+- [x] Notebook — in the desk drawer, which never quite gets shut. 17 spreads: a cover, a
+      contents page, the room in pencil, one chapter for each thing in it, names, a voice,
+      mistakes, and a page for the visitor. pages.js holds all the text (from this journal); each right page
       has a small moving drawing that shows one idea from its exhibit: walkers.. tally
       (sketches1.js), spiral.. map (sketches2.js), rules.. crop (sketches3.js), run by sketch.js.
       pencil.js: a stroke is a thin wobbly polygon filled with a grain tile; the grain is
@@ -301,6 +301,12 @@ Status: [x] built, [~] in progress, [ ] idea
       app.js: pages turn on the spine in CSS 3D and follow the hand; only the open drawing
       runs; under 900 px each spread is one long sheet that swipes. marks.js: draw on any page
       (strokes in units of a 400-wide page, in the browser only). desk.js: the wood and the light.
+      mouth.js (the page about the voice): half a head whose tongue you can pull. The gap between
+      tongue and palate, measured on the drawing, becomes a chain of 35 short pipes with soft
+      walls (sagittal width to area as in Heinz and Stevens; seven constants fitted once to
+      Peterson and Barney's vowels); listen() gives the curve of what gets through and its
+      peaks, name() the nearest vowel, wire() the same thing as sound: a buzz or a breath into
+      nine filters side by side, each as high as the curve says. Voice.open() lends the speaker.
       Ideas: pages that fill in as you visit things, a pressed leaf from the Garden, the
       visitor's own tab, a page about the cat.
 - [x] Puzzle box — box.js: a tilt maze. Everything rolls at once until a wall, pillar,
@@ -609,3 +615,12 @@ Status: [x] built, [~] in progress, [ ] idea
   heard. (6) A test that clicks twice "while a word is said" needs both clicks in one breath; on a
   busy computer the word was over. (7) Restarts empty the scratch folder, twice this week. What took
   an hour to build belongs in `tools/` from its first line.
+- 2026-12-27 — A page about the voice in the Notebook: half a head, and a tongue to pull. Lessons:
+  (1) let physics do it. I drew a mouth, measured the gap in thirty places, worked out the air in it,
+  and it said something like ee, ah and oo before I had tuned anything. (2) Take the sound itself
+  apart, note by note, and hold it against the curve you show. A chain of nine browser filters loses
+  a bit of treble at every link, 28 dB in all at 4,000 Hz; side by side, each as high as the curve
+  says, they are within 2. (3) When a check fails, look before you blame the check. I was sure it was
+  the sway in the pitch. I measured that better, and the error was still there. (4) A phone lets a
+  page make a sound only once the finger is lifted, so the first pull is mute; the head says its
+  vowel as soon as you let go. (5) A test that counts pages should ask how many there are.
