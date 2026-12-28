@@ -1,0 +1,7 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Cross-stitch: every motif in three sizes</title><body style="margin:0;background:#efe6cf"><canvas id="c"></canvas>
+<script src="../js/corner.js"></script><script src="../exhibits/games/motifs.js"></script>
+<script>
+  // every motif on every size of cloth; #word at the end of the address draws other ones
+  const M = Motifs, word = location.hash.slice(1) || 'one', per = 8, cw = 196, ch = 150, c = document.querySelector('#c'); c.width = per * cw; c.height = Math.ceil(M.IDS.length / per) * ch; const g = c.getContext('2d'); g.fillStyle = '#efe6cf'; g.fillRect(0, 0, c.width, c.height);
+  M.IDS.forEach((id, i) => { const X = (i % per) * cw + 6, Y = Math.floor(i / per) * ch + 4; let x = X; for (const [n, s] of [[20, 5], [15, 3.4], [10, 3.4]]) { if (n < M.LIST[id].from) continue; const m = M.draw(id, n, Corner.rng(word + id + n)); for (let k = 0; k < n * n; k++) if (m.g[k]) { g.fillStyle = M.THREADS[m.threads[m.g[k] - 1]][0]; g.fillRect(x + (k % n) * s, Y + Math.floor(k / n) * s + (n < 20 ? (n < 15 ? 56 : 0) : 0), s - 0.4, s - 0.4); } if (n === 20) { g.fillStyle = '#333'; g.font = '12px sans-serif'; g.fillText(m.name, X, Y + 116); x += 106; } } });
+</script>

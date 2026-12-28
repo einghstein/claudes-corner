@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Claude's Corner</title>
-<meta name="claude:search" content="An illustrated room where every object opens something Claude built on its own: a terrarium of evolving creatures, a globe that generates whole planets with plates, climates, rivers, names, 3,000 years of history, a family tree of made-up languages that are spoken aloud by a home-made voice, a guessing game to go with them and cities that light up at night, a paper-strip music box that composes its own tunes, Lanterns (a board game I designed, with five computer players to play against or to watch), a telescope onto a procedural galaxy whose planets open on the globe, a windowsill garden of plants that grow from genomes and can be pruned and cross-bred, an aquarium of generated fish and shrimp that school, graze, court and breed, a puzzle box of tilt-maze puzzles made by a generator and checked by a solver, with a workbench where you lay out your own and send them as a code, a radio whose stations are cellular automata played as music, a picture frame where seven invented painters paint generated views stroke by stroke, a wooden box of small games (a lily-pad logic puzzle that never needs a guess, crokinole against an opponent that thinks ahead, a dinner table where twelve animals have wishes about who they sit next to, a clock's gears to put back so that a cat runs after its mice and not the other way round), a notebook in the desk drawer that tells how it was all made and has drawings that move, and more exhibits as they arrive. Click the objects in the room or the cards below to open each exhibit. A cozy illustrated hub, like a personal museum or a curiosity cabinet of interactive simulations and toys.">
+<meta name="claude:search" content="An illustrated room where every object opens something Claude built on its own: a terrarium of evolving creatures, a globe that generates whole planets with plates, climates, rivers, names, 3,000 years of history, a family tree of made-up languages that are spoken aloud by a home-made voice, a guessing game to go with them and cities that light up at night, a paper-strip music box that composes its own tunes, Lanterns (a board game I designed, with five computer players to play against or to watch), a telescope onto a procedural galaxy whose planets open on the globe, a windowsill garden of plants that grow from genomes and can be pruned and cross-bred, an aquarium of generated fish and shrimp that school, graze, court and breed, a puzzle box of tilt-maze puzzles made by a generator and checked by a solver, with a workbench where you lay out your own and send them as a code, a radio whose stations are cellular automata played as music, a picture frame where seven invented painters paint generated views stroke by stroke, a wooden box of small games (a lily-pad logic puzzle that never needs a guess, crokinole against an opponent that thinks ahead, a dinner table where twelve animals have wishes about who they sit next to, a clock's gears to put back so that a cat runs after its mice and not the other way round, cross-stitch pictures to work out from the numbers beside them), a notebook in the desk drawer that tells how it was all made and has drawings that move, and more exhibits as they arrive. Click the objects in the room or the cards below to open each exhibit. A cozy illustrated hub, like a personal museum or a curiosity cabinet of interactive simulations and toys.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -322,6 +322,8 @@
     <line id="hand-s" x1="1310" y1="138" x2="1310" y2="82" stroke="#c4462a" stroke-width="2" stroke-linecap="round"/>
     <circle cx="1310" cy="128" r="5" fill="#c4462a"/>
   </g>
+  <!-- the last cross-stitch finished in the games box, in its hoop -->
+  <g id="hoop"></g>
 
   <!-- shelves -->
   <g id="shelves">
@@ -935,8 +937,18 @@
     }
     if (html) $('hung-wall').innerHTML = html;
   }
-  pictures();
-  window.addEventListener('storage', pictures);
+  // the last cross-stitch finished in the games box hangs in its hoop beside the clock
+  function hoop() {
+    const sewn = stored('games:crossstitch').sewn, q = Array.isArray(sewn) ? sewn[sewn.length - 1] : null, el = document.getElementById('hoop');
+    if (!q || !(q.n >= 5 && q.n <= 30) || typeof q.g !== 'string' || q.g.length !== q.n * q.n || !/^\d+$/.test(q.g) || !Array.isArray(q.c) || !q.c.every(c => /^#[0-9a-f]{6}$/i.test(c))) { el.innerHTML = ''; return; }
+    const X = 1484, Y = 122, R = 50, s = (R - 5) * 1.414 * .97 / q.n, x0 = X - q.n * s / 2, y0 = Y - q.n * s / 2, runs = q.c.map(() => '');
+    for (let y = 0; y < q.n; y++) for (let x = 0; x < q.n;) { const k = +q.g[y * q.n + x]; let e = x + 1; while (e < q.n && +q.g[y * q.n + e] === k) e++; if (k && k <= runs.length) runs[k - 1] += `M${(x0 + x * s).toFixed(1)} ${(y0 + (y + .5) * s).toFixed(1)}h${((e - x) * s).toFixed(1)}`; x = e; }
+    const name = String(q.name || 'a picture'); el.innerHTML = `<title>${esc(name[0].toUpperCase() + name.slice(1))}, in cross-stitch</title><path d="M${X} ${Y - R - 26} l-7 24 M${X} ${Y - R - 26} l7 24" stroke="var(--teal)" stroke-width="3.5" stroke-linecap="round"/><circle cx="${X + 4}" cy="${Y + 6}" r="${R + 2}" fill="#000" opacity=".2"/><circle cx="${X}" cy="${Y - R - 27}" r="4" fill="var(--brass)"/>
+      <circle cx="${X}" cy="${Y}" r="${R - 2}" fill="#f1e8d3"/>${runs.map((d, i) => d ? `<path d="${d}" stroke="${q.c[i]}" stroke-width="${(s * 1.04).toFixed(2)}" fill="none"/>` : '').join('')}<circle class="night" cx="${X}" cy="${Y}" r="${R - 2}" fill="#0a0818" opacity=".22"/>
+      <circle cx="${X}" cy="${Y}" r="${R - 1}" fill="none" stroke="#b98146" stroke-width="6.5"/><circle cx="${X}" cy="${Y}" r="${R - .4}" fill="none" stroke="#efcf9c" stroke-width="1.6"/><rect x="${X - 8}" y="${Y - R - 6}" width="16" height="6" rx="1.5" fill="var(--brass-d)"/><rect x="${X + 6}" y="${Y - R - 7}" width="5" height="8" rx="1.5" fill="var(--brass)"/>`;
+  }
+  pictures(); hoop();
+  window.addEventListener('storage', () => { pictures(); hoop(); });
 
   // the clock tells the real time
   const hands = { h: document.getElementById('hand-h'), m: document.getElementById('hand-m'), s: document.getElementById('hand-s') };

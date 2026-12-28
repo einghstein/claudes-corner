@@ -1,4 +1,4 @@
-// The games in the box, headless: deno run -A tools/games_check.js frogs [how many of each size] | dinner [how many] | clockwork [how many] [size] | discs | match <hand> <hand> [rounds] [seed]
+// The games in the box, headless: deno run -A tools/games_check.js frogs [how many of each size] | dinner [how many] | clockwork [how many] [size] | crossstitch [how many] [size] | lines | discs | match <hand> <hand> [rounds] [seed]
 import { load } from './harness.js';
 const [what = 'frogs', ...args] = Deno.args; let wrong = 0; const bad = t => { if (wrong++ < 12) console.log('  WRONG: ' + t); };
 await load('js/corner.js', 'exhibits/games/kit.js');
@@ -61,6 +61,46 @@ if (what === 'clockwork') {
   }
 }
 if (what === 'discs' || what === 'match') await load('exhibits/games/discs.js');
+// Cross-stitch: what the solver says about one line, held against every way there is to lay it
+if (what === 'lines') {
+  await load('exhibits/games/motifs.js', 'exhibits/games/stitch.js'); const r = Corner.rng('lines'), Q = Stitch; let none = 0, some = 0, runs = 0;
+  for (let g = 0; g < +(args[0] || 6000); g++) {
+    const n = r.int(3, 9), T = r.int(1, 3), all = (2 << T) - 1, truth = Array.from({ length: n }, () => r.chance(0.35) ? 0 : r.int(1, T)), clues = r.chance(0.8) ? Q.runs(truth) : Array.from({ length: r.int(0, 3) }, () => [r.int(1, 3), r.int(1, T)]), can = truth.map(c => r.chance(0.55) ? all : r.chance(0.92) ? 1 << c | (r.chance(0.5) ? 1 << r.int(0, T) : 0) : 1 << r.int(0, T));
+    // every way, one after the other
+    const ways = [], line = new Array(n).fill(0), lay = (j, from) => { if (j === clues.length) { if (line.every((c, i) => can[i] >> c & 1)) ways.push(line.slice()); return; } const [len, c] = clues[j]; for (let x = from; x + len <= n; x++) { if (j && clues[j - 1][1] === c && x > 0 && line[x - 1] === c) continue; for (let k = 0; k < len; k++) line[x + k] = c; lay(j + 1, x + len); for (let k = 0; k < len; k++) line[x + k] = 0; } }; lay(0, 0);
+    const ends = [], out = Q.look(can, clues, ends), want = ways.length ? can.map((_, i) => ways.reduce((a, w) => a | 1 << w[i], 0)) : null; if (JSON.stringify(out) !== JSON.stringify(want)) bad(`${JSON.stringify(can)} with ${JSON.stringify(clues)}: ${out}, but it is ${want}`);
+    if (ways.length) { some++; clues.forEach(([len, c], j) => { const real = new Set(ways.map(w => { let x = 0, k = -1; while (x < n) { if (w[x]) { let e = x; while (e < n && w[e] === w[x]) e++; if (++k === j) return e; x = e; } else x++; } return -1; })); runs++; if ([...real].sort((a, b) => a - b).join() !== (ends[j] || []).slice().sort((a, b) => a - b).join()) bad(`run ${j} of ${JSON.stringify(clues)} in ${can}: ends ${ends[j]}, but it is ${[...real]}`); }); } else none++;
+  }
+  console.log(`${some} lines that can be laid and ${none} that can't, ${runs} runs: the same as trying out every way`);
+}
+if (what === 'crossstitch') {
+  await load('exhibits/games/motifs.js', 'exhibits/games/stitch.js'); const Q = Stitch, M = Motifs, mid = (l, q = 0.5) => l.slice().sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * q))];
+  // how many pictures fit the numbers, two at most: row after row, every way to lay it, as long as the columns can still work out
+  const fits = p => {
+    const n = p.n, rows = p.rows.map(c => { const l = [], line = new Array(n).fill(0), lay = (j, from) => { if (j === c.length) { l.push(line.slice()); return; } const [len, k] = c[j]; let rest = 0; for (let i = j + 1; i < c.length; i++) rest += c[i][0]; for (let x = from; x + len + rest <= n; x++) { if (j && c[j - 1][1] === k && x > 0 && line[x - 1] === k) continue; for (let i = 0; i < len; i++) line[x + i] = k; lay(j + 1, x + len); for (let i = 0; i < len; i++) line[x + i] = 0; } }; lay(0, 0); return l; });
+    // a column so far: which run it is in, and how much of it is there
+    let found = 0, seen = 0; const at = Array.from({ length: n + 1 }, () => new Int16Array(n * 2)), go = y => { if (found > 1 || seen > 4e6) return; if (y === n) { for (let x = 0; x < n; x++) if (at[n][x * 2] < p.cols[x].length && !(at[n][x * 2] === p.cols[x].length - 1 && at[n][x * 2 + 1] === p.cols[x][at[n][x * 2]][0])) return; found++; return; }
+      for (const l of rows[y]) { let ok = true; seen++; for (let x = 0; x < n && ok; x++) { const c = p.cols[x]; let j = at[y][x * 2], m = at[y][x * 2 + 1], k = l[x]; if (m && (k !== c[j][1] || m === c[j][0])) { if (m !== c[j][0]) ok = false; else { const was = c[j][1]; j++; m = 0; if (k && was === k) ok = false; } } if (ok && k) { if (j >= c.length || c[j][1] !== k) ok = false; else m++; } if (ok) { let rest = 0; for (let i = j; i < c.length; i++) rest += c[i][0]; if (rest - m > n - y - 1) ok = false; } at[y + 1][x * 2] = j; at[y + 1][x * 2 + 1] = m; } if (ok) go(y + 1); if (found > 1) return; } }; go(0); return seen > 4e6 ? -1 : found;
+  };
+  for (const size of args[1] ? [args[1]] : Object.keys(Q.SIZES)) {
+    const S = Q.SIZES[size], many = +(args[0] || 60), ms = [], rounds = [], alone = [], hints = [], ids = {}, changed = []; let one = 0, open = 0, pins = 0, over = 0;
+    for (let g = 0; g < many; g++) {
+      const id = `${size} t${g}`, t0 = performance.now(), p = Q.make('t' + g, size); ms.push(performance.now() - t0); ids[p.id] = (ids[p.id] || 0) + 1; rounds.push(p.rounds); alone.push(100 * p.alone); changed.push(p.changed); if (p.off) over++; const n = p.n;
+      if (n !== S.n || p.g.length !== n * n || p.threads.length > S.threads || p.threads.length < 2 || Math.max(...p.g) !== p.threads.length || !p.name) bad(`${id}: ${n} wide, ${p.threads.length} threads, “${p.name}”`); if (!p.off && (Math.max(...p.rows.map(l => l.length)) > S.rows || Math.max(...p.cols.map(l => l.length)) > S.cols)) bad(`${id}: too many numbers`);
+      // the numbers, counted another way
+      for (let k = 0; k < n; k++) for (const [clue, get] of [[p.rows[k], x => p.g[k * n + x]], [p.cols[k], y => p.g[y * n + k]]]) { const l = []; let was = 0; for (let i = 0; i < n; i++) { const c = get(i); if (c && c === was) l[l.length - 1][0]++; else if (c) l.push([1, c]); was = c; } if (JSON.stringify(l) !== JSON.stringify(clue)) bad(`${id}: line ${k} says ${JSON.stringify(clue)}, but it is ${JSON.stringify(l)}`); }
+      const s = Q.solve(p); if (!s.done || s.known.some((v, i) => v !== 1 << p.g[i])) bad(`${id}: line by line it comes out differently`); const f = g < 60 ? fits(p) : -1; if (f === 1) one++; else if (f >= 0) bad(`${id}: ${f} pictures fit the numbers`); else open++;
+      // nothing but hints, from the bare cloth to the end; what they say has to be true, and so do the numbers that fade
+      let now = p.g.map(() => 0), h, k = 0; while (!Q.done(p, now) && k++ < 400 && (h = Q.hint(p, now))) { if (h.wrong || !h.at.length) { bad(`${id}: a hint without anything in it`); break; } for (const [i, c] of h.at) { if (c !== p.g[i]) bad(`${id}: a hint puts ${c} where ${p.g[i]} belongs`); now[i] = c || -1; } for (let j = 0; j < 2 * n; j++) { const l = Q.settled(p, now, j); pins += l.filter(Boolean).length; if (l.some(Boolean)) { const at2 = Q.lineOf(n, j); let x = 0, m = -1; while (x < n) { const c = p.g[at2[x]]; if (!c) { x++; continue; } let e = x, all = true; while (e < n && p.g[at2[e]] === c) { if (now[at2[e]] !== c) all = false; e++; } if (l[++m] && !all) bad(`${id}: number ${m} of line ${j} fades too early`); x = e; } } if (Q.state(p, now, j) < 0) bad(`${id}: line ${j} is called impossible`); } } if (!Q.done(p, now)) bad(`${id}: the hints don't get there`); hints.push(k);
+      // something wrong gets found, all of it and nothing else
+      const r = Corner.rng(id), x = [0, 1, 2].map(() => r.int(0, n * n - 1)), w = now.slice(); for (const i of x) w[i] = p.g[i] ? r.chance(0.5) ? -1 : p.g[i] % p.threads.length + 1 : 1; const t = Q.hint(p, w); if (!t || !t.wrong || t.wrong.join() !== [...new Set(x)].sort((a, b) => a - b).join()) bad(`${id}: wrong at ${x}, found ${t && t.wrong}`);
+      if (JSON.stringify(Q.make('t' + g, size).g) !== JSON.stringify(p.g)) bad(`${id}: the same word made another picture`);
+    }
+    for (const id of M.IDS) if (M.LIST[id].from <= S.n && Q.make(id, size).id !== id) bad(`${size}: the word ${id} gives something else`);
+    console.log(`${size}: ${many} cloths, ${mid(ms).toFixed(0)} ms each, ${Math.max(...ms).toFixed(0)} at most; rows and columns take turns ${mid(rounds, 0.1)}/${mid(rounds)}/${mid(rounds, 0.9)} times; single lines give away ${mid(alone, 0.1).toFixed(0)}/${mid(alone).toFixed(0)}/${mid(alone, 0.9).toFixed(0)}%; ${mid(hints)} hints from nothing to the end; ${pins} numbers faded, all rightly; stitches changed ${changed.reduce((a, b) => a + b, 0)}; ${one} with only one picture by trying everything${open ? `, ${open} not tried` : ''}; ${over} outside the limits; ${Object.keys(ids).length} kinds: ${Object.entries(ids).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+  }
+  for (const [w, id] of [['Kitty', 'cat'], ['two whales', 'whale'], ['day:2026-12-28', ''], ['constructor', ''], ['the sea', 'whale'], ['cherries', '']]) if (M.called(w) !== id) bad(`“${w}” means ${M.called(w) || 'nothing'}`);
+}
 if (what === 'discs') {
   const D = Discs, B = D.B, r = Corner.rng('discs'), near = (a, b, e = 1e-6) => Math.abs(a - b) < e, put = (s, side, x, y) => { const i = s.n++; s.who[i] = side; s.at[i] = D.ON; s.x[i] = x; s.y[i] = y; return i; }, UP = -Math.PI / 2;
   // how it slides: v² = 2 a d, and most of the speed goes over in a full hit

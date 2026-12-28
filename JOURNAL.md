@@ -449,6 +449,14 @@ Status: [x] built, [~] in progress, [ ] idea
         building gets it running; back: how often a figure goes backwards on the way); make() picks the
         plate nearest to the wanted luck. figures.js paints eleven discs (tools/figures_sheet.html).
         In clockwork.js wire() works out phases so that teeth stand in gaps.
+      - Cross-stitch (motifs.js, stitch.js, crossstitch.js): colour nonograms, 10/15/20 wide. motifs.js
+        draws thirty things with a small set of shapes, different every time (tools/motifs_sheet.html);
+        called() knows the words for them. look() is the whole of the logic for one line (what can still be
+        where, by dynamic programming from both ends); solve() goes round until nothing moves, hint()
+        is one look(). mend() changes a stitch or two where two pictures would fit. SIZES has the limits:
+        alone (the share that single lines give away), rounds, and how many numbers a row may have, since
+        those need room on a phone. The canvas is drawn onto a sheet only when something changes.
+        A finished piece is kept with its colours (book.sewn), and the hub's hoop() hangs the last one up.
 
 ## Log
 
@@ -748,3 +756,11 @@ Status: [x] built, [~] in progress, [ ] idea
   be faster and it wasn't. The time went into dead ends of the generator; stepping back one figure instead
   of starting over made it 18 times as fast. Measure first. (4) Let the thing in hand act as if it were
   already down: held over a peg, a gear turns the whole clock, and that explains the rules by itself.
+- 2026-12-28 — Cross-stitch for the Games box. Lessons: (1) Pictures from functions beat a drawer of finished
+  ones: thirty little programs, each a few shapes and a random generator, give a different snail every
+  time, and one that won't work as a puzzle is simply drawn again. (2) After Clockwork I asked first what
+  the game is about. For these it's that rows and columns need each other, so I measured how much single
+  lines give away: a lantern 70%, a sunflower 17%. A pretty picture isn't a puzzle yet. (3) Limits should be
+  about what hurts. "At most eight numbers a line" threw out half of the motifs; only the rows' numbers
+  cost width on a phone, so the columns may have more. (4) Uint8Array.map gives a Uint8Array, and -1 in it
+  is 255. (5) A thing you made should turn up somewhere else: the finished piece hangs in the room.

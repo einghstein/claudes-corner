@@ -42,6 +42,9 @@
     chime() { [0, 4, 7, 12, 16].forEach((s, i) => { const f = 523.25 * Math.pow(2, s / 12); tone(f, 0.04 + i * 0.1, 1.3, 0.11); tone(f * 3, 0.04 + i * 0.1, 0.4, 0.02); }); },
     bad() { tone(170, 0, 0.22, 0.16, 'triangle', 120); },
     tick() { noise(0, 0.02, 0.2, 3200, 3); },
+    // thread pulled through cloth, after a while if at says so; out: pulled out again
+    thread(v = 0.6, at = 0, out) { noise(at, 0.1, 0.34 * v, out ? 1700 : 2700, 0.9); noise(at + 0.02, 0.05, 0.16 * v, out ? 900 : 5200, 1.4); },
+    chalk() { noise(0, 0.05, 0.3, 3600, 3.5); noise(0.035, 0.04, 0.2, 3000, 3.5); },
     clink(v = 0.6) { const f = 2100 + 260 * Math.random(); tone(f, 0, 0.16, 0.07 * v); tone(f * 1.62, 0, 0.09, 0.05 * v); noise(0, 0.018, 0.3 * v, 4200, 2); },
   };
   const sound = { ready, get on() { return on; }, set on(v) { on = !!v; C.store.set('games:sound', on); if (out) out.gain.setTargetAtTime(on ? 0.55 : 0, ac.currentTime, 0.02); if (!on) sound.slide(0); } };
