@@ -15,7 +15,9 @@
 
   window.LanternWatch = function (env) {
     const { prefs } = env;
-    let g = null;                                   // { seed, who: [0, a, b], moves, movers, odds, turn, counted }
+    // { seed, seats: [a, b], who: [0, orange, blue], fair, took, moves, movers, odds, turn, counted }. Under the fair
+    // start b may take over a's first lantern. Then (took) the two change colours, and who is the other way round.
+    let g = null;
     let at = 0, on = false, playing = false, one = false, th = null, timer = 0, hoverAt = -1, tookAt = 0;
     const tally = C.store.get('lanterns:watched', {}) || {};
 
@@ -26,15 +28,17 @@
     const of = p => name(p) + '’s';
     const pct = v => Math.round(v * 100) + '%';
     const pair = () => [g.who[1], g.who[2]].sort((a, b) => P.order.indexOf(b) - P.order.indexOf(a));
+    const book = () => pair().join(' ') + (twins() && g.fair ? ' fair' : '');   // where their games are counted
 
     // ---------------------------------------------------------------- the game
     function open(seed, who, saved) {
       halt();
       on = true;
-      g = { seed, who: [0, ...who], moves: [], movers: [], odds: [], turn: null, counted: false };
+      g = { seed, seats: who.slice(), who: [0, ...who], fair: saved ? !!saved.fair : prefs.fair, took: false, moves: [], movers: [], odds: [], turn: null, counted: false };
       at = 0;
       if (saved && Array.isArray(saved.moves)) {
-        g.moves = saved.moves.slice(); g.movers = env.show(seed, g.moves).movers.slice(); g.moves.length = g.movers.length;
+        if (g.fair && saved.took && saved.moves.length) change();
+        g.moves = saved.moves.slice(); g.movers = env.show(seed, g.moves, g.fair, g.took).movers.slice(); g.moves.length = g.movers.length;
         g.odds = (saved.odds || []).slice(0, g.moves.length + 1); g.counted = !!saved.counted;
         at = C.clamp(saved.at == null ? g.moves.length : saved.at, 0, g.moves.length);
       }
@@ -44,10 +48,13 @@
       save();
       next();
     }
+    function change() { g.took = true; g.who = [0, g.seats[1], g.seats[0]]; }
+    // a first lantern that may still change hands
+    const offered = () => g.fair && !g.took && g.moves.length === 1 && at === 1;
     function close() { halt(); on = false; g = null; $('#banner').hidden = true; }
     function halt() { clearTimeout(timer); if (th) th.stop(); th = null; one = false; }
-    function save() { C.store.set('lanterns:watch', { seed: g.seed, who: g.who.slice(1), moves: g.moves, odds: g.odds, at, counted: g.counted }); }
-    function show(k) { at = k; env.show(g.seed, g.moves.slice(0, k)); $('#banner').hidden = true; refresh(); }
+    function save() { C.store.set('lanterns:watch', { seed: g.seed, who: g.seats, fair: g.fair, took: g.took, moves: g.moves, odds: g.odds, at, counted: g.counted }); }
+    function show(k) { at = k; env.show(g.seed, g.moves.slice(0, k), g.fair, g.took); $('#banner').hidden = true; refresh(); }
     const atTip = () => at === g.moves.length;
     const overAt = () => atTip() && env.game.s.over;
 
@@ -66,9 +73,14 @@
     function step(m, known) {
       if (!on) return;
       const mover = env.game.s.toMove;
+      if (g.fair && !g.took && at === 1) env.dye();
       if (!known) { g.moves.length = at; g.movers.length = at; g.odds.length = at + 1; g.moves.push(m); g.movers.push(mover); }
       at++; one = false; tookAt = performance.now();
       env.hang(m);
+      save(); refresh(); next();
+    }
+    function takeOver() {
+      change(); env.game.took = true; env.dye(); one = false; tookAt = performance.now();
       save(); refresh(); next();
     }
     function judge() {
@@ -82,9 +94,9 @@
       const s = env.game.s, me = s.toMove, last = g.movers.lastIndexOf(other(me));
       let told = 0;
       th = P.think(P.ALL[g.who[me]], s, last < 0 ? -1 : g.moves[last], {
-        least: Math.max(120, wait()),
+        least: Math.max(120, wait()), fair: g.fair && !g.moves.length,
         step() { const t = performance.now(); if (t - told > 160) { told = t; status(); } },
-        done(m) { th = null; if (m >= 0) step(m, false); },
+        done(m, t) { th = null; if (offered() && P.wants(P.ALL[g.who[me]], t)) takeOver(); else if (m >= 0) step(m, false); },
       });
       refresh();
     }
@@ -104,17 +116,17 @@
       playing = false;
       reckon();
       if (!g.counted) {
-        const key = pair().join(' '), t = tally[key] || (tally[key] = [0, 0]);
-        t[twins() ? w - 1 : pair().indexOf(g.who[w])]++;
+        const key = book(), t = tally[key] || (tally[key] = [0, 0]);
+        t[twins() ? ((w === 1) !== g.took ? 0 : 1) : pair().indexOf(g.who[w])]++;
         C.store.set('lanterns:watched', tally);
         g.counted = true; save();
       }
-      const tie = c[1] === c[2] ? ', and a tie goes to whoever went first' : '', b = $('#banner');
+      const tie = c[1] === c[2] ? `, and a tie goes to whoever ${g.fair ? 'had the first lantern' : 'went first'}` : '', b = $('#banner');
       b.innerHTML = `<h2>${C.esc(name(w))} wins</h2><p>${c[w]} lantern${c[w] === 1 ? '' : 's'} burning to ${c[other(w)]}${tie}.</p>
         <div class="row"><button class="primary" id="w-another">New garden</button><button id="w-swap">Swap sides</button></div>`;
       b.hidden = false;
-      $('#w-another').addEventListener('click', () => env.again(C.seedWord(), g.who.slice(1)));
-      $('#w-swap').addEventListener('click', () => env.again(g.seed, [g.who[2], g.who[1]]));
+      $('#w-another').addEventListener('click', () => env.again(C.seedWord(), g.seats));
+      $('#w-swap').addEventListener('click', () => env.again(g.seed, [g.seats[1], g.seats[0]]));
       refresh();
     }
     // the move that changed the most, in words, and shown once more
@@ -155,6 +167,7 @@
     function told(k) {                              // what move k did, in words
       if (!k) return '';
       const e = env.event, p = g.movers[k - 1], q = other(p);
+      if (k === 1 && g.took) return `${name(q)} hung a ${KIND[g.moves[0] & 1]} lantern, and ${name(p)} took it over.`;
       let t = `${name(p)} hung a ${KIND[g.moves[k - 1] & 1]} lantern`;
       if (!e) return t + '.';
       if (e.out[q]) t += ` and put out ${NUM[e.out[q]] || e.out[q]} of ${of(q)}`;
@@ -168,11 +181,12 @@
       const s = env.game.s, me = s.toMove;
       let now = '';
       if (th && !th.judge) {
-        now = `${name(me)} ${P.ALL[g.who[me]].busy}`;
+        const p = P.ALL[g.who[me]];
+        now = `${name(me)} ${P.doing(p, g.fair && !g.moves.length, offered())}`;
         if (th.iters) now += ` ${C.fmt(th.iters)} games so far.`;
       } else if (overAt()) now = g.odds.length > at ? story() : '';
       else if (!playing) now = 'Paused.';
-      const first = at ? `Move ${at}. ${told(at)}` : `An empty garden. ${name(1)} goes first.`;
+      const first = at ? `Move ${at}. ${told(at)}` : `An empty garden. ${name(g.took ? 2 : 1)} goes first.`;
       const html = `${C.esc(first)} <span class="muted">${C.esc(now) || '&nbsp;'}</span>`;
       if ($('#status').innerHTML !== html) $('#status').innerHTML = html;
       env.say(overAt() ? `${first} ${name(L.winner(s))} wins.` : first);
@@ -195,8 +209,8 @@
       $('#w-on').disabled = overAt();
       $('#w-take').hidden = s.over; $('#w-turn').hidden = !(s.over && g.turn);
       if (g.turn) $('#w-turn').textContent = `See move ${g.turn.k}`;
-      const t = tally[pair().join(' ')];
-      $('#record').textContent = !t ? '' : twins() ? `So far, whoever went first has won ${t[0]} of ${t[0] + t[1]}.` : `So far: ${P.ALL[pair()[0]].name} ${t[0]}, ${P.ALL[pair()[1]].name} ${t[1]}.`;
+      const t = tally[book()];
+      $('#record').textContent = !t ? '' : twins() ? `So far, whoever ${g.fair ? 'hung the first lantern' : 'went first'} has won ${t[0]} of ${t[0] + t[1]}.` : `So far: ${P.ALL[pair()[0]].name} ${t[0]}, ${P.ALL[pair()[1]].name} ${t[1]}.`;
       chart();
     }
 
@@ -242,11 +256,11 @@
     $('#w-back').addEventListener('click', back);
     $('#w-on').addEventListener('click', forward);
     $('#w-turn').addEventListener('click', seeTurn);
-    $('#w-take').addEventListener('click', () => { const s = env.game.s; if (!s.over) env.take(g.seed, s.toMove, g.moves.slice(0, at), g.who[other(s.toMove)]); });
+    $('#w-take').addEventListener('click', () => { const s = env.game.s; if (!s.over) env.take(g.seed, s.toMove, g.moves.slice(0, at), g.who[other(s.toMove)], g.fair, g.took && at > 0); });
     for (const p of [1, 2]) {
       const sel = $('#pick-' + p);
       sel.innerHTML = P.order.map(id => `<option value="${id}">${P.ALL[id].name}</option>`).join('');
-      sel.addEventListener('change', () => { const who = g.who.slice(1); who[p - 1] = sel.value; env.again(g.seed, who); });
+      sel.addEventListener('change', () => { const who = g.seats.slice(); who[(g.took ? 3 - p : p) - 1] = sel.value; env.again(g.seed, who); });
     }
     document.addEventListener('keydown', e => {
       if (!on || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -263,6 +277,8 @@
 
     return {
       open, close, go, toggle, forward, back, refresh, next,
+      // the fair start was switched on or off
+      fair() { if (g.moves.length < 2) env.again(g.seed, g.seats); else $('#tip').textContent = 'From the next game on.'; },
       get on() { return on; }, get game() { return g; }, get at() { return at; }, get playing() { return playing; },
       get thinking() { return th && !th.judge ? th : null; },
       name: p => name(p),

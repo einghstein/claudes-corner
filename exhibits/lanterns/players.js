@@ -8,9 +8,9 @@
 
   // in the order of their strength, measured with tools/lanterns_ladder.js
   const ALL = {
-    copycat: { name: 'Copycat', about: 'Answers with the mirror image.', busy: 'is counting squares…', quick: copycat },
+    copycat: { name: 'Copycat', about: 'Answers with the mirror image.', busy: 'is counting squares…', quick: copycat, takes: false, eyes: 'is thinking of a copy…' },
     gentle: { name: 'Gentle', about: 'Looks a little, plays what it likes.', busy: 'is looking around…', iters: 350, sample: true },
-    moth: { name: 'Moth', about: 'Puts out what it can. Never looks ahead.', busy: 'is looking for something to put out…', quick: moth },
+    moth: { name: 'Moth', about: 'Puts out what it can. Never looks ahead.', busy: 'is looking for something to put out…', quick: moth, takes: true, eyes: 'is drawn to the light…' },
     thoughtful: { name: 'Thoughtful', about: 'Plays 3,500 games in its head each move.', busy: 'is thinking…', iters: 3500 },
     fierce: { name: 'Fierce', about: 'Plays games in its head for 2.6 seconds.', busy: 'is thinking…', ms: 2600 },
   };
@@ -59,6 +59,9 @@
     return stats[0].move;
   }
 
+  // looking for an even first lantern takes more games than an ordinary move
+  const CUT = 6;
+
   // a message channel runs the next slice right away, without the 4 ms floor of nested timeouts
   const queue = [];
   let channel = null;
@@ -69,11 +72,13 @@
 
   // Let player p think about s, in short slices so the page stays alive. `last` is the other
   // side's last move, `least` how long to take at the very least. Calls step(th) as it goes on
-  // and done(move, th) at the end; th.stop() makes it forget the whole thing.
-  function think(p, s, last, { least = 0, step, done }) {
+  // and done(move, th) at the end; th.stop() makes it forget the whole thing. With `fair` this is
+  // a first lantern that the other side may take over: then those who look ahead want an even one.
+  function think(p, s, last, { least = 0, fair, step, done }) {
     let alive = true;
+    const cut = fair && evens(p), most = p.iters * (cut ? CUT : 1);
     const t0 = performance.now();
-    const th = { by: s.toMove, counts: new Float32Array(s.N), iters: 0, best: -1, rate: 0.5, stop() { alive = false; } };
+    const th = { by: s.toMove, counts: new Float32Array(s.N), iters: 0, best: -1, rate: 0.5, share: 0.5, stop() { alive = false; } };
     const finish = move => setTimeout(() => { if (alive) { alive = false; done(move, th); } }, Math.max(0, least - (performance.now() - t0)));
     if (p.quick) {
       const q = p.quick(s, last, Math.random);
@@ -81,18 +86,18 @@
       finish(q.move);
       return th;
     }
-    const S = AI.createSearch(s);
+    const S = cut ? AI.createCut(s, owned) : AI.createSearch(s);
     const slice = () => {
       if (!alive) return;
-      S.runFor(14, p.iters);
+      S.runFor(14, most || Infinity);
       const st = S.stats();
       th.counts.fill(0);
       for (const x of st) th.counts[x.move >> 1] += x.n;
       th.best = st.length ? st[0].move : -1;
       th.rate = st.length ? st[0].rate : 0.5;
-      th.iters = S.iterations;
+      th.iters = S.iterations; th.share = S.share ? S.share() : 0.5;
       if (step) step(th);
-      if (p.iters ? S.iterations < p.iters : performance.now() - t0 < p.ms) soon(slice);
+      if (most ? S.iterations < most : performance.now() - t0 < p.ms) soon(slice);
       else finish(choose(st, p, Math.random));
     };
     setTimeout(slice, 40);
@@ -110,5 +115,22 @@
     return 1 / (1 + Math.exp(-(FIT[0] + FIT[1] * ply + (FIT[2] + FIT[3] * ply) * x + (toMove === 1 ? 1 : -1) * (FIT[4] + FIT[5] * ply))));
   }
 
-  window.LanternPlayers = { ALL, order: Object.keys(ALL), choose, think, chance };
+  // How often the owner of a first lantern goes on to win, by the share of a search's games that they
+  // win and by how many games that search was: the more of them, the more a small lead means. Fitted
+  // to 1,800 games between two Thoughtful players and 270 between two Fierce ones that began with a
+  // lantern hung anywhere at all.
+  function owned(share, games) {
+    const r = Math.min(0.99, Math.max(0.01, share)), d = Math.log10(Math.min(40000, Math.max(100, games))) - 2;
+    return 1 / (1 + Math.exp(Math.min(0.76, 0.29 + 0.33 * d) - (0.59 + 1.45 * d) * Math.log(r / (1 - r))));
+  }
+  // Would p take the first lantern over? The Moth can't resist a light and the Copycat needs one to
+  // copy. The rest go by what they have just thought about it.
+  const wants = (p, th) => (p.takes == null ? owned(th.share, th.iters) > 0.5 : p.takes);
+
+  // who looks for an even first lantern, and what to say of p while it thinks: about the first one of all, or
+  // about one it may take over
+  const evens = p => !p.quick && !p.sample;
+  const doing = (p, first, offered) => (first && evens(p) ? 'is looking for an even start…' : offered ? p.eyes || 'is wondering whether to take it over…' : p.busy);
+
+  window.LanternPlayers = { ALL, order: Object.keys(ALL), choose, think, chance, owned, wants, evens, doing, CUT };
 })();

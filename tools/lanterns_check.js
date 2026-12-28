@@ -1,5 +1,6 @@
 // Self-play for Lanterns: deno run -A tools/lanterns_check.js [games] [itersA] [itersB] [supply] [size] [tie] [bonus] [shared]
 // and whether the light is always right: deno run -A tools/lanterns_check.js light [games]
+// and whether the copy of the rules in C (lanterns_fast.c) plays the same: … port <the program> [games]
 import { load } from './harness.js';
 await load('js/corner.js', 'exhibits/lanterns/game.js', 'exhibits/lanterns/ai.js');
 const L = globalThis.Lanterns, AI = globalThis.LanternAI, C = globalThis.Corner;
@@ -21,6 +22,18 @@ if (Deno.args[0] === 'light') {
   }
   console.log(`${moves} moves, ${outs} lanterns put out: ${bad ? 'WRONG' : 'the light was right after every one'}`);
   Deno.exit(bad ? 1 : 0);
+}
+if (Deno.args[0] === 'port') {
+  // random games here and there: every square, all the light and whose turn it is, after every move
+  const N = +(Deno.args[2] || 20000), r = C.rng('port'), buf = new Int16Array(400), lines = [], mine = [];
+  for (let g = 0; g < N; g++) {
+    const stones = L.garden(r, 7, 7), s = L.create({ stones, shared: true, tie: 'first', supply: 12 }), played = []; let h = 2166136261;
+    while (!s.over) { const n = L.legalMoves(s, buf), m = buf[(r() * n) | 0]; played.push(m); L.play(s, m); for (let i = 0; i < 49; i++) h = Math.imul(h ^ (s.cell[i] + 4 * s.lit[1][i] + 64 * s.lit[2][i]), 16777619); h = Math.imul(h ^ (s.toMove + (s.over ? 4 : 0)), 16777619); }
+    lines.push(`${stones.join(' ')} | ${played.join(' ')}`); mine.push(`${h >>> 0} ${L.winner(s)}`);
+  }
+  const p = new Deno.Command(Deno.args[1], { args: ['check'], stdin: 'piped', stdout: 'piped' }).spawn(), w = p.stdin.getWriter(); const out = p.output(); await w.write(new TextEncoder().encode(lines.join('\n') + '\n')); await w.close();
+  const theirs = new TextDecoder().decode((await out).stdout).trim().split('\n'); let bad = 0; mine.forEach((m, i) => { if (m !== theirs[i] && bad++ < 3) console.log(`game ${i}: ${m} here, ${theirs[i]} there: ${lines[i]}`); });
+  console.log(`${N} games: ${bad ? bad + ' WRONG' : 'the same after every move'}`); Deno.exit(bad ? 1 : 0);
 }
 const games = +(Deno.args[0] || 20), itA = +(Deno.args[1] || 2000), itB = +(Deno.args[2] || itA);
 const supply = +(Deno.args[3] || 12), size = +(Deno.args[4] || 7), tie = Deno.args[5] || 'second', bonus = +(Deno.args[6] || 0), shared = Deno.args[7] === 'shared';

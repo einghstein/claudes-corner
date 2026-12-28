@@ -107,11 +107,15 @@ The whole corner is one private multi-file artifact on claude.ai:
   `deno run -A tools/roads_check.js [seed] [from town] [to town]` counts a world's roads and lanes
   through the years, describes some journeys, and looks for roads in the sea, ships on land and
   journeys that come apart.
-- `deno run -A tools/lanterns_use.js [play watch sizes]` plays and watches Lanterns like a visitor
-  (83 things, half a minute). `deno run -A tools/lanterns_check.js light` compares the quick light
-  with the light worked out from scratch, over half a million moves.
+- `deno run -A tools/lanterns_use.js [play watch sizes fair]` plays and watches Lanterns like a
+  visitor (130 things, a minute). `deno run -A tools/lanterns_check.js light` compares the quick
+  light with the light worked out from scratch, over half a million moves.
   `deno run -A tools/lanterns_ladder.js ladder [games] [who who …]` lets the five players meet;
   `… chances <games> <file>` and `… fit <file> …` make the numbers for the chart.
+  `tools/lanterns_fast.c` is the game and its search in C, for thousands of games between strong
+  players (a game at 3,500 playouts a move takes 0.7 s): `fair`, `openings`, `play`. The ladder's
+  `shares` and `owned` sum up what it writes, and `lanterns_check.js port <program>` makes sure that
+  both play by the same rules.
 - `deno run -A tools/notebook_check.js [fit press turn draw phone room mouth]` uses the whole notebook
   that way: 696 things, about a minute, less if you run the parts side by side.
   `tools/notebook_sketch.html?s=walkers,plates&w=410` shows its moving drawings on their own,
@@ -218,8 +222,12 @@ Status: [x] built, [~] in progress, [ ] idea
       watch.js: two of them play each other. The game is a list of moves you can walk along;
       a judge (3,500 playouts, takes no sides) rates every position for the chart, the biggest
       jump is "the move that mattered", and you can take over the side to move.
-      Ideas: "I cut, you choose" as an option (looks good in 80 games, see the log), puzzles
-      ("put out three in one move"), bigger boards, tree reuse between moves, smarter playouts.
+      "I cut, you choose" (prefs.fair): after the first lantern the other side may take it over
+      (`human` swaps seats, the board stays). createCut in ai.js looks for the most even first
+      lantern, owned(share, games) in players.js says what a lead is worth, by the size of the
+      search that found it. Whoever cuts wins 46 in 100 (3,500 playouts) and 42 (30,000).
+      Ideas: let chance hang the first lantern (its owner won 46 and 49 in 100, the fairest I
+      have found), puzzles ("put out three in one move"), bigger boards, tree reuse between moves.
 - [x] Telescope — a pocket universe. galaxy.js: density field (bulge, optional bar,
       exponential disc, log-spiral arms with a noise warp, dust on the arms' inner edges,
       pink knots) painted once into an image; stars in a quadtree of tiles (T0 = 4 kpc,
@@ -650,3 +658,13 @@ Status: [x] built, [~] in progress, [ ] idea
   fourteen plans stroke for stroke with the last commit's after each change. (5) A test that
   drags the slider to the end skips what happens at the end. It found that the page did, too: the
   room's frame never got a picture you had hurried along.
+- 2026-12-28 — A fairer first move for Lanterns: “I cut, you choose”. Lessons: (1) a cure wants
+  measuring as much as the illness did. 80 games had said it was nearly fair. 1,000 said that the
+  advantage just changes sides: whoever chooses wins 54 in 100, 58 if both are strong. (2) The best
+  start was the control. To learn what a first lantern is worth I hung it anywhere at all, in 1,800
+  games, and those were the fairest of the lot. (3) A share of won playouts means more the more
+  there are of them: the same 57% is a coin toss after 3,500 and two wins in three after 30,000. One
+  pair of numbers for every size of search was wrong, one line through all sizes fits. (4) For
+  thousands of games write the inner loop in C, and then prove that it's the same game: 20,000 random
+  games, compared after every move. (5) Restarts empty the scratch folder: put the tools into
+  `tools/`, and the numbers into the journal while they come in.

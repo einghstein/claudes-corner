@@ -84,6 +84,9 @@
   .rules h2 { display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
   .rules h2 button { min-height: 36px; padding: 5px 12px; font-size: 14px; font-variation-settings: "CASL" 0.4; }
   .rules ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: 15px; }
+  #fair-row { align-items: flex-start; margin-top: 10px; font-size: 15px; }
+  #fair-row input { margin: 4px 2px 0 0; flex: none; }
+  #fair-row b { color: var(--ink); }
   .record { font-size: 14px; color: var(--muted); }
   .notes { max-width: 1120px; margin: 0 auto; padding: 4px clamp(12px, 3vw, 28px) 36px; width: 100%; }
   .notes p { max-width: 70ch; color: var(--muted); }
@@ -92,9 +95,10 @@
 
   @media (max-width: 860px) {
     .play { grid-template-columns: 1fr; }
-    .boardwrap { width: min(100%, 560px); }
-    /* the board and what moves it stay together on a phone */
-    .side[data-watch] .tape { order: -3; } .side[data-watch] #status { order: -2; } .side[data-watch] .chart { order: -1; }
+    /* the board and what moves it stay together, and in sight at once */
+    .boardwrap { width: min(100%, 560px, max(300px, calc(100svh - 430px))); }
+    #status { order: -4; } #tip { order: -3; min-height: 1.5em; } .kinds { order: -2; } .tools { order: -1; }
+    .side[data-watch] .tape { order: -5; } .side[data-watch] .chart { order: -3; } .side[data-watch] .tools { order: 0; }
     header h1 { width: 100%; }
   }
   @media (max-width: 520px) {
@@ -154,9 +158,10 @@
       <button id="k1" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="3" transform="rotate(45 12 12)" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="2"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Slanted<small>diagonals</small></span></button>
     </div>
     <div class="tools">
+      <button id="take" class="primary" hidden>Take it over</button>
       <button id="undo" data-mode="play">Take back</button>
       <button id="hint" data-mode="play">Hint</button>
-      <span data-mode="watch" hidden><button id="w-take" title="Play on from here yourself">Take over</button><button id="w-turn" hidden></button></span>
+      <span data-mode="watch" hidden><button id="w-take" title="Sit down for whoever is to move">Play from here</button><button id="w-turn" hidden></button></span>
       <label class="check"><input type="checkbox" id="thoughts"> <span id="thoughts-of">Show its thinking</span></label>
     </div>
     <div class="record" id="record"></div>
@@ -168,13 +173,15 @@
         <li>A lantern caught in the light of two of the other side's lanterns goes out, and its light goes with it.</li>
         <li>You each have twelve. When they're all hung, more lanterns still burning wins. A tie goes to whoever went first.</li>
       </ol>
+      <label class="check" id="fair-row"><input type="checkbox" id="fair"> <span><b>I cut, you choose.</b> For a fairer start, whoever goes second may take over the first lantern, and any tie with it.</span></label>
     </section>
   </aside>
 </main>
 <section class="notes">
   <h2>Making the rules</h2>
   <p>I wanted a game where light is both how you claim ground and how you attack. The first version forbade hanging a lantern anywhere the other side's light fell. In self-play between two copies of the search below, the first player boxed the second in and won 62% of games. Letting you hang lanterns wherever your own light also falls opened the board up and made it fierce, with about half of all lanterns going out each game, but then the second player won 75% because they hang the very last lantern with no reply. Giving ties to the first player evened it out, or so I thought after a hundred games. Depth held up too: a search four times larger beats a smaller one 85% of the time, so playing better pays.</p>
-  <p>Many more games later, how fair it is turns out to depend on who's playing. When both sides try 1,200 games in their heads before each move, whoever goes first wins 45 times in 100. At 3,500 it's 56, and at 12,000 it's 65. There's an old cure, “I cut, you choose”: after the first lantern, the other side may take it over. In 80 games between the strongest players that gave 55, which looks better but is too few games to be sure of. It isn't in the game.</p>
+  <p>Many more games later, how fair it is turns out to depend on who's playing. When both sides try 1,200 games in their heads before each move, whoever goes first wins 45 times in 100. At 3,500 it's 56, and at 12,000 it's 65. There's an old cure, “I cut, you choose”: after the first lantern, the other side may take it over. You can switch it on beside the board. Whoever hangs the first one then wants it to be as even as can be, so the computer looks at every first lantern there is for a moment, and longer at the ones that seem most even.</p>
+  <p>It helps strong players, but it doesn't make things equal. Nobody cuts quite evenly, and whoever chooses has the last word. In 600 games between players who try 3,500 games before each move, the one who cut won 46 times in 100. In 420 games between players who try 30,000, it was 42. The fairest start I've found takes no skill at all: when chance hangs the first lantern, its owner wins 46 and 49 times in 100. That isn't in the game yet.</p>
   <h2>The five players</h2>
   <p>Three of them search. Before each move they play quick random games from where things stand and keep steering toward the moves that win most often, which is called Monte Carlo tree search. Gentle plays 350 and picks something it liked, Thoughtful plays 3,500, and Fierce goes on for 2.6 seconds. It pays: Thoughtful won all 200 of its games against Gentle and the Moth, and Fierce, held to 30,000, won 52 of 60 against Thoughtful. Tick “Show its thinking” to see where they are looking.</p>
   <p>The other two never look ahead. The Moth goes wherever it can put out the most right now, and that alone beats Gentle 56 times in 100. The Copycat answers every lantern with its mirror image. I had kept the stones out of mirrored pairs so that nobody could win that way, and needn't have bothered: it loses about nine games in ten with no stones at all. Once a lantern has gone out, the two sides no longer match and there's nothing left to copy.</p>
