@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><title>The guests, in three moods and two sizes</title>
+<body style="margin:0;background:#7a4d30"><canvas id="c" width="1500" height="800"></canvas>
+<script src="../js/corner.js"></script><script src="../exhibits/games/guests.js"></script>
+<script>
+const g = document.getElementById('c').getContext('2d'); g.fillStyle = '#7a4d30'; g.fillRect(0, 0, 1500, 800); g.fillStyle = '#e9dcc9'; g.fillRect(0, 540, 1500, 260);
+Guests.ids.forEach((id, i) => { const x = 65 + i * 124; [0.2, 1, -1].forEach((mood, k) => Guests.draw(g, id, x, 90 + k * 170, 40, { mood, look: [[0, 0], [1, 0], [-1, 0.6]][k], t: 1 + i })); Guests.draw(g, id, x, 610, 22, { mood: 0.2, t: 2 }); Guests.draw(g, id, x, 700, 15, { mood: 0.2, shut: 1, t: 2 }); g.fillStyle = '#2b1d14'; g.font = '600 15px Recursive, sans-serif'; g.textAlign = 'center'; g.fillText(id, x, 770); });
+window.ready = true;
+</script>

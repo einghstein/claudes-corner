@@ -433,6 +433,15 @@ Status: [x] built, [~] in progress, [ ] idea
         think() is a generator (7 ms a frame): 100 to 1,000 candidate shots, the best replayed with a
         shaky hand, then refined. HANDS: gentle/steady/sharp sink an open twenty 33/50/77%. The
         visitor's cue sways, more the longer it's held (games.run.calm = true for tests, .pace to hurry).
+      - Dinner table (seats.js, wishes.js, guests.js, dinner.js): 6/8/10 guests, chairs numbered
+        clockwise, twelve kinds of wishes (TYPES). quick() narrows down who can sit where with bit
+        masks (one wish; singles; groups of two and three); follow() is the same but remembers which
+        wishes are to blame. make() builds a party the way it's solved: an opening of 3 or 4 wishes that
+        settles somebody (never without a word about the clock or the stove: the room is its own mirror
+        image), then 1 to 3 per step, then strikes out what isn't needed. step() finds the smallest
+        set of wishes that settles somebody: that's the hint. 40/140/260 ms. guests.js draws twelve
+        animals in any mood and size (tools/guests_sheet.html), free to be used elsewhere.
+        host.bubble() in app.js is a speech bubble any game can use.
 
 ## Log
 
@@ -714,3 +723,12 @@ Status: [x] built, [~] in progress, [ ] idea
   hundred points, as people do, a beginner who hits nothing loses the whole match in one round, 0 to
   125, even to the gentlest box. A test that expected a second round told me. Now it's three rounds.
   (6) Self-play for tuning prints as it goes, or a time limit eats all of it.
+- 2026-12-28 — Dinner table for the Games box. Lessons: (1) "Only one answer" isn't yet a puzzle. My first
+  parties had one, with not a wish too many, and the first step needed up to thirteen wishes at once.
+  Building a party in the order it will be solved gives the steps their size. (2) A solver that
+  explains itself is slow, one that only says yes or no can be a hundred times faster. Have both,
+  and test them against each other. (3) Symmetry is a gift: with only window and door mentioned, left
+  and right are the same, so four of five throws could never have settled anybody. (4) Two methods of
+  the same name in one object, and the second silently wins: no guest could be dragged, while every
+  test that called the game directly passed. Only the test with a real mouse saw it. (5) Faces that
+  show how somebody feels explain a rule better than a list of rules does.

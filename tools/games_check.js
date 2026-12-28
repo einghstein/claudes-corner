@@ -1,4 +1,4 @@
-// The games in the box, headless: deno run -A tools/games_check.js frogs [how many of each size] | discs | match <hand> <hand> [rounds] [seed]
+// The games in the box, headless: deno run -A tools/games_check.js frogs [how many of each size] | dinner [how many] | discs | match <hand> <hand> [rounds] [seed]
 import { load } from './harness.js';
 const [what = 'frogs', ...args] = Deno.args; let wrong = 0; const bad = t => { if (wrong++ < 12) console.log('  WRONG: ' + t); };
 await load('js/corner.js', 'exhibits/games/kit.js');
@@ -17,7 +17,25 @@ if (what === 'frogs') {
       if (!know.every(k => k)) bad(`${size} t${g}: thinking gets stuck`); if (JSON.stringify([...Pond.make('t' + g, size).frog]) !== JSON.stringify([...p.frog])) bad(`${size} t${g}: the same word made another pond`);
     }
     ms.sort((a, b) => a - b); const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
-    console.log(`${size}: ${many} ponds, ${S.n} pads, ${S.frogs} frogs; ${mean(ms).toFixed(0)} ms each, ${ms[ms.length - 1].toFixed(0)} at most, ${mean(tries).toFixed(0)} tries; ${mean(open).toFixed(1)} pads open at first; steps by rule 1, 2, 3 and by counting what is left: ${[1, 2, 3, 0].map(k => (used[k] / many).toFixed(1)).join(', ')}; neighbours ${JSON.stringify(nbs)}; shortest side ${shortest.toFixed(2)}`);
+    console.log(`${size}: ${many} ponds, ${S.n} pads, ${S.frogs} frogs; ${mean(ms).toFixed(0)} ms each, ${ms[ms.length - 1].toFixed(0)} at most, ${mean(open).toFixed(1)} pads open at first; steps by rule 1, 2, 3 and by counting what is left: ${[1, 2, 3, 0].map(k => (used[k] / many).toFixed(1)).join(', ')}; neighbours ${JSON.stringify(nbs)}; shortest side ${shortest.toFixed(2)}`);
+  }
+}
+if (what === 'dinner') {
+  await load('exhibits/games/seats.js'); const many = +(args[0] || 40), mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  for (const size of args[1] ? [args[1]] : Object.keys(Seats.SIZES)) {
+    const S = Seats.SIZES[size], ms = [], wishes = [], quiet = [], types = {}, steps = [], from = []; let hints = 0, spare = 0;
+    for (let g = 0; g < many; g++) {
+      const t0 = performance.now(), p = Seats.make('t' + g, size); ms.push(performance.now() - t0); const id = `${size} t${g}`; wishes.push(p.wishes.length); quiet.push(p.quiet); steps.push(p.steps); for (const q of p.wishes) types[q.t] = (types[q.t] || 0) + 1;
+      if (new Set(p.truth).size !== S.n || new Set(p.who).size !== S.n) bad(`${id}: somebody sits on a lap`); p.wishes.forEach((q, i) => { if (Seats.judge(p, i, p.truth) !== 1) bad(`${id}: wish ${i} (${q.t}) doesn't come true`); if (Seats.judge(p, i, p.truth.map(() => -1)) !== 0) bad(`${id}: wish ${i} (${q.t}) is settled before anybody sits`); });
+      { const f = Seats.follow(Seats.open(S.n, p.wishes), S.think); if (f.bad >= 0 || f.can.some((m, i) => m !== 1 << p.truth[i])) bad(`${id}: the thinking that tells stories ends elsewhere`); }
+      const c = Seats.count(p, 3); if (c.k !== 1 || c.last.join() !== p.truth.join()) bad(`${id}: ${c.k} seatings fit`); for (let i = 0; i < p.wishes.length; i++) if (Seats.works(S.n, p.wishes.filter((_, j) => j !== i), S.think)) spare++;
+      if (JSON.stringify(Seats.make('t' + g, size)) !== JSON.stringify(p)) bad(`${id}: the same word made another party`);
+      // follow the hints from an empty table to a full one, with a mistake now and then
+      const r = Corner.rng(id), seat = p.truth.map(() => -1); for (let k = 0; k < 60; k++) { if (seat.every((x, i) => x === p.truth[i])) break; if (k % 4 === 1) { const free = p.truth.map((_, x) => x).filter(x => !seat.includes(x)), up = seat.map((x, i) => x < 0 ? i : -1).filter(i => i >= 0); if (up.length > 1) seat[r.pick(up)] = r.pick(free); } const h = Seats.hint(p, seat); if (!h) { bad(`${id}: no hint at ${seat}`); break; } hints++; from.push(h.from.length);
+        if (h.wrong) { if (seat[h.guest] !== h.chair || p.truth[h.guest] === h.chair) bad(`${id}: it calls a right one wrong`); seat[h.guest] = -1; } else { if (p.truth[h.guest] !== h.chair) bad(`${id}: a hint puts guest ${h.guest} on ${h.chair}`); const o = seat.indexOf(h.chair); if (o >= 0) seat[o] = -1; seat[h.guest] = h.chair; } } if (seat.join() !== p.truth.join()) bad(`${id}: the hints don't get there`);
+    }
+    ms.sort((a, b) => a - b); const n = Object.values(types).reduce((a, b) => a + b, 0); from.sort((a, b) => a - b);
+    console.log(`${size}: ${many} parties of ${S.n}; ${mean(ms).toFixed(0)} ms each, ${ms[ms.length - 1].toFixed(0)} at most; ${mean(wishes).toFixed(1)} wishes (${Math.min(...wishes)} to ${Math.max(...wishes)}), ${mean(quiet).toFixed(1)} guests without one, ${(spare / many).toFixed(1)} that only help; the opening takes ${mean(steps.map(l => l[0])).toFixed(1)} of them together, the hardest later step ${mean(steps.map(l => Math.max(...l.slice(1)))).toFixed(1)}, all steps ${mean(steps.map(l => l.reduce((a, b) => a + b, 0))).toFixed(1)}; behind a hint ${mean(from).toFixed(1)}, ${from[from.length - 1]} at most`); console.log('  ' + Object.entries(types).sort((a, b) => b[1] - a[1]).map(([t, k]) => `${t} ${(100 * k / n).toFixed(0)}%`).join(', '));
   }
 }
 if (what === 'discs' || what === 'match') await load('exhibits/games/discs.js');

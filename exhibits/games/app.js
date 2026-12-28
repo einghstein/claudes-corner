@@ -28,6 +28,9 @@
       count(html) { const el = $('#count'); if (el.innerHTML !== html) el.innerHTML = html; el.hidden = !html; },
       // the buttons under the status line: [{ id, label, press, on, off, title }]
       actions(a) { const el = $('#actions'), sig = JSON.stringify(a.map(b => [b.id, b.label, !!b.on, !!b.off, b.title, b.primary])); el.todo = a; if (el.sig === sig) return; const f = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.do : ''; el.sig = sig; el.innerHTML = a.map(b => `<button data-do="${b.id}"${b.primary ? ' class="primary"' : ''}${b.on == null ? '' : ` aria-pressed="${!!b.on}"`}${b.off ? ' disabled' : ''}${b.title ? ` title="${esc(b.title)}"` : ''}>${b.label}</button>`).join(''); if (f) { const n = el.querySelector(`[data-do="${f}"]`); if (n) n.focus(); } },
+      // what somebody on the table says: words in a box, its middle at x, y; the game draws the tail
+      bubble(html, x, y, width) { const el = $('#bubble'); el.hidden = !html; if (!html) return; if (el.innerHTML !== html) el.innerHTML = html; el.style.maxWidth = Math.round(width) + 'px'; const s = this.bubbleSize(); el.style.left = Math.round(C.clamp(x, s.w / 2 + 6, fit.w - s.w / 2 - 6)) + 'px'; el.style.top = Math.round(C.clamp(y, s.h / 2 + 6, fit.h - s.h / 2 - 6)) + 'px'; },
+      bubbleSize() { const el = $('#bubble'); return el.hidden ? { w: 0, h: 0 } : { w: el.offsetWidth, h: el.offsetHeight }; },
       get level() { return book.level; }, keep() { save(); }, begun() { if (book.game) book.game.begun = true; },
       get book() { return book; },
       // it is over: { title, text, clean, solved }. A solved one goes into the book.
@@ -52,7 +55,7 @@
     if (cur) back(true);
     cur = g; book = C.store.get(key(g), {}); if (!g.levels) book.level = 'all'; else if (!g.levels.some(l => l.id === book.level)) book.level = g.levels[0].id;
     $('#shelf').hidden = true; $('#play').hidden = false; $('#banner').hidden = true; document.body.classList.add('playing'); $('#home').hidden = false; $('#title').textContent = g.name; $('#about').textContent = g.line; document.title = `${g.name} · Games box`;
-    $('#goal').innerHTML = g.goal; $('#rules').innerHTML = g.rules; $('#notes').innerHTML = g.notes || ''; $('#extra').innerHTML = ''; $('#status').innerHTML = ''; $('#actions').innerHTML = ''; $('#actions').sig = ''; $('#count').hidden = true; $('#clock').hidden = g.timed === false; $('#stage').dataset.game = g.id; canvas.setAttribute('aria-label', g.label || g.name);
+    $('#goal').innerHTML = g.goal; $('#rules').innerHTML = g.rules; $('#notes').innerHTML = g.notes || ''; $('#extra').innerHTML = ''; $('#extra').className = ''; $('#bubble').hidden = true; $('#status').innerHTML = ''; $('#actions').innerHTML = ''; $('#actions').sig = ''; $('#count').hidden = true; $('#clock').hidden = g.timed === false; $('#stage').dataset.game = g.id; canvas.setAttribute('aria-label', g.label || g.name);
     fit.resize(); run = g.open(host(g)); if (run.resize) run.resize(fit.w, fit.h);
     const m = book.game; let ok = false; if (m && m.state && !m.over) { try { ok = run.load(m.state) !== false; } catch (e) { ok = false; } }
     if (!ok) fresh(book.level, null, quiet); else panel();
