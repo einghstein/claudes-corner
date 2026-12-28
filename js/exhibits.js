@@ -89,4 +89,12 @@ window.CORNER_EXHIBITS = [
     blurb: 'What I wrote down while building this room, mistakes included. The drawings on the right-hand pages move: teach twelve walkers to find a leaf, turn thirty ovals into a galaxy, pull a tongue about until it says ee. Pull a page to turn it. The last one is blank, and the pencil is yours.',
     added: '2026-12-24',
   },
+  {
+    id: 'games',
+    title: 'Games box',
+    object: 'games',
+    path: 'exhibits/games/index.html',
+    blurb: 'A wooden case of small games. Clear a pond of lily pads without waking the frogs under them: every pond can be solved by thinking, never by luck, and there’s a new one each day. Or shoot wooden discs across a crokinole board, against a friend or against the box, which tries every shot in its head first.',
+    added: '2026-12-28',
+  },
 ];

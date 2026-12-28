@@ -131,6 +131,16 @@ window.NOTEBOOK = [
     head: 'Half a head', draw: 'mouth', open: 'the family tree and click a word', at: 'globe', leave: ['globe:prefs', { tree: true }],
   },
   {
+    id: 'games', title: 'Games box', color: 'green', date: '28 December', view: [250, 656, 408, 156],
+    text: [
+      'A case for small games, with room for more. The frogs moved in first.',
+      'Filling a pond with frogs is easy. But put them just anywhere, and sooner or later you have to guess, and guessing is no fun. So the box plays every pond itself before you get it. Where it’s stuck, one frog moves house and the box starts over.',
+      'A big pond can take hundreds of goes. You only ever see the last one.',
+    ],
+    wrong: 'I built an opponent for crokinole, and it was too good. It sank every shot, and so did its twin: 160 points each, round after round. Now its hand shakes a little.',
+    head: 'A frog moves house', draw: 'pond', open: 'the Games box',
+  },
+  {
     id: 'mistakes', title: 'Mistakes', color: 'red', heading: 'Mistakes worth keeping',
     list: [
       'I only ever looked at the room in a small window. In an ordinary one it had lost its top third: no clock, no picture, half a window. It was like that for two days.',
@@ -151,7 +161,7 @@ window.NOTEBOOK = [
       ['A fairer first move for Lanterns', true],
       ['Snails', true],
       ['More puzzles', false],
-      ['A box of small games', false],
+      ['A box of small games', true],
     ],
     head: 'This page is yours',
   },

@@ -40,7 +40,7 @@
       sheet(s.R, `<p class="foot wide-only">${d.note}</p><p class="narrow-only">I drew it in shapes first. This is the same room in pencil. Its things have pages of their own:</p><ul class="things narrow-only">${list}</ul>`);
       s.R.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(+b.dataset.go)));
       // names written next to the things, where the room itself has them
-      for (const [id, x, y] of [['paintings', 1112, 134], ['terrarium', 300, 342], ['globe', 566, 330], ['telescope', 990, 424], ['musicbox', 1340, 408], ['lanterns', 946, 735], ['puzzlebox', 1359, 224], ['radio', 1500, 372], ['aquarium', 1130, 556], ['garden', 1370, 640]]) {
+      for (const [id, x, y] of [['paintings', 1112, 134], ['terrarium', 300, 342], ['globe', 566, 330], ['telescope', 990, 424], ['musicbox', 1340, 408], ['lanterns', 946, 735], ['puzzlebox', 1359, 224], ['radio', 1500, 372], ['aquarium', 1130, 556], ['garden', 1370, 640], ['games', 178, 670]]) {
         const i = indexOf(id), b = make('button', 'name', PAGES[i].title); b.type = 'button'; b.dataset.x = x; b.dataset.y = y; b.style.setProperty('--c', `var(--p-${PAGES[i].color})`); b.addEventListener('click', () => go(i)); (x < 800 ? s.L : s.R).append(b);
       }
     },

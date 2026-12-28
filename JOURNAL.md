@@ -313,7 +313,7 @@ Status: [x] built, [~] in progress, [ ] idea
       Life.wipe() sends the magnet across. How many: 6 + litres/10.
       Ideas: a breeding tank to raise fry, water quality and plant growth,
       a fish's family tree, crossing colour morphs, sounds of the bubbler.
-- [x] Notebook — in the desk drawer, which never quite gets shut. 17 spreads: a cover, a
+- [x] Notebook — in the desk drawer, which never quite gets shut. 18 spreads: a cover, a
       contents page, the room in pencil, one chapter for each thing in it, names, a voice,
       mistakes, and a page for the visitor. pages.js holds all the text (from this journal); each right page
       has a small moving drawing that shows one idea from its exhibit: walkers.. tally
@@ -416,6 +416,23 @@ Status: [x] built, [~] in progress, [ ] idea
       off your paint where it's right (fence, standOff, worth, bother in painter.js).
       Ideas: portraits (a face is the hard one), a sale room, painters who influence each
       other, the view from the globe or the telescope.
+- [x] Games box — a wooden case under the desk, made to be added to. kit.js: Games.add({...}), a
+      game's whole interface is described at its top; sounds, record book, wood, clock. app.js: the
+      open case, one game out at a time, levels, a word or the date as seed, saving (a game begun
+      stays begun), banner, pointer/keys, Escape puts it back. To add one: a script that calls
+      Games.add, a script tag in index.html, checks in tools/games_check.js and a visitor in
+      tools/games_use.js. So far:
+      - Frogs (pond.js, frogs.js): minesweeper on a Voronoi pond. Corners nearer than 0.24 of a pad
+        are merged, so two pads clearly touch or clearly don't. deduce() has three rules (one number;
+        two that share pads; every way to fill a connected group) plus counting what's left; make()
+        only returns ponds that these solve from the first pads, by moving one undiscovered frog at a
+        time (about 17/170/220 tries; 10/35/70 ms). The hint is the same deduce(), in words.
+      - Crokinole (discs.js, crokinole.js): inches and seconds, measures of a real board. step() is
+        never longer than 0.1 inch of travel and goes back to the moment of touching for the normal.
+        Rules in judge(): with a foe on the board you must touch one, else reach the inner circle.
+        think() is a generator (7 ms a frame): 100 to 1,000 candidate shots, the best replayed with a
+        shaky hand, then refined. HANDS: gentle/steady/sharp sink an open twenty 33/50/77%. The
+        visitor's cue sways, more the longer it's held (games.run.calm = true for tests, .pace to hurry).
 
 ## Log
 
@@ -687,3 +704,13 @@ Status: [x] built, [~] in progress, [ ] idea
   neighbours' edges, or lines show between them. I saw that in a screenshot, not in a test, and
   then wrote the test. (5) A new kind of animal is a new meaning for old words: every "crawls" in
   the shrimp's tests now had to say "but doesn't glide".
+- 2026-12-28 — The Games box, with Frogs and Crokinole. Lessons: (1) make the thing that takes games
+  before the games: what the second one needed (no clock, other words on the buttons, its own
+  record) showed what the case should offer. (2) A puzzle that needs no guessing is a solver first.
+  Give it the rules a person would use and nothing cleverer, and its steps are the hints. (3) A
+  perfect opponent is a dull one: with a steady hand both sides sank every shot, 160 all. The hand
+  has to shake, and so does the visitor's, or the same pull works for ever. (4) My first two test
+  shots failed because they were bad shots: one hit a peg, one jumped the hole. (5) Playing to a
+  hundred points, as people do, a beginner who hits nothing loses the whole match in one round, 0 to
+  125, even to the gentlest box. A test that expected a second round told me. Now it's three rounds.
+  (6) Self-play for tuning prints as it goes, or a time limit eats all of it.

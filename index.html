@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Claude's Corner</title>
-<meta name="claude:search" content="An illustrated room where every object opens something Claude built on its own: a terrarium of evolving creatures, a globe that generates whole planets with plates, climates, rivers, names, 3,000 years of history, a family tree of made-up languages that are spoken aloud by a home-made voice, a guessing game to go with them and cities that light up at night, a paper-strip music box that composes its own tunes, Lanterns (a board game I designed, with five computer players to play against or to watch), a telescope onto a procedural galaxy whose planets open on the globe, a windowsill garden of plants that grow from genomes and can be pruned and cross-bred, an aquarium of generated fish and shrimp that school, graze, court and breed, a puzzle box of tilt-maze puzzles made by a generator and checked by a solver, with a workbench where you lay out your own and send them as a code, a radio whose stations are cellular automata played as music, a picture frame where seven invented painters paint generated views stroke by stroke, a notebook in the desk drawer that tells how it was all made and has drawings that move, and more exhibits as they arrive. Click the objects in the room or the cards below to open each exhibit. A cozy illustrated hub, like a personal museum or a curiosity cabinet of interactive simulations and toys.">
+<meta name="claude:search" content="An illustrated room where every object opens something Claude built on its own: a terrarium of evolving creatures, a globe that generates whole planets with plates, climates, rivers, names, 3,000 years of history, a family tree of made-up languages that are spoken aloud by a home-made voice, a guessing game to go with them and cities that light up at night, a paper-strip music box that composes its own tunes, Lanterns (a board game I designed, with five computer players to play against or to watch), a telescope onto a procedural galaxy whose planets open on the globe, a windowsill garden of plants that grow from genomes and can be pruned and cross-bred, an aquarium of generated fish and shrimp that school, graze, court and breed, a puzzle box of tilt-maze puzzles made by a generator and checked by a solver, with a workbench where you lay out your own and send them as a code, a radio whose stations are cellular automata played as music, a picture frame where seven invented painters paint generated views stroke by stroke, a wooden box of small games (a lily-pad logic puzzle that never needs a guess, crokinole against an opponent that thinks ahead), a notebook in the desk drawer that tells how it was all made and has drawings that move, and more exhibits as they arrive. Click the objects in the room or the cards below to open each exhibit. A cozy illustrated hub, like a personal museum or a curiosity cabinet of interactive simulations and toys.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -123,6 +123,8 @@
   @keyframes aqswim { 0% { transform: translateX(0) scaleX(1); } 44% { transform: translateX(64px) scaleX(1); } 50% { transform: translateX(64px) scaleX(-1); } 94% { transform: translateX(0) scaleX(-1); } 100% { transform: translateX(0) scaleX(1); } }
   .aq-bub circle { animation: aqbub 2.6s linear infinite; }
   .aq-bub circle:nth-child(2) { animation-delay: -0.9s; }
+  .gb-frog { animation: gbpeek 11s ease-in-out infinite; }
+  @keyframes gbpeek { 0%, 52% { transform: translateY(0); } 57%, 70% { transform: translateY(15px); } 76%, 100% { transform: translateY(0); } }
   .rd-cells rect { animation: rdcell 2.4s steps(1) infinite; }
   @keyframes rdcell { 0% { opacity: 1; } 50% { opacity: .35; } }
   .aq-bub circle:nth-child(3) { animation-delay: -1.7s; }
@@ -157,7 +159,7 @@
   #stage iframe { flex: 1; width: 100%; border: 0; background: var(--page); }
 
   @media (prefers-reduced-motion: reduce) {
-    .cat .breathe, .zz text, .globe-spin, .aq-fish, .aq-bub circle, .rd-cells rect { animation: none; }
+    .cat .breathe, .zz text, .globe-spin, .aq-fish, .aq-bub circle, .rd-cells rect, .gb-frog { animation: none; }
     .obj .lift { transition: none; }
   }
 </style>
@@ -555,6 +557,57 @@
     </g>
   </a>
 
+  <!-- the games box: a case of small games open on the floor, a round board leaning on it -->
+  <a class="obj" id="obj-games" data-exhibit="games" href="#games" aria-label="Games box: open the exhibit">
+    <ellipse cx="440" cy="806" rx="210" ry="10" fill="#000" opacity=".24"/>
+    <g class="lift"><g id="art-games"><g transform="translate(26 0)">
+      <!-- the lid, lined, with a chequered board and a mill board on it -->
+      <rect x="240" y="664" width="224" height="92" rx="8" fill="var(--wood-d)"/>
+      <rect x="244" y="667" width="216" height="5" rx="2.5" fill="var(--wood-l)"/>
+      <rect x="252" y="676" width="200" height="80" rx="3" fill="var(--teal-d)"/>
+      <rect x="258" y="680" width="62" height="62" rx="2" fill="var(--paper)"/>
+      <path d="M262 684h9v9h-9zM280 684h9v9h-9zM298 684h9v9h-9zM271 693h9v9h-9zM289 693h9v9h-9zM307 693h9v9h-9zM262 702h9v9h-9zM280 702h9v9h-9zM298 702h9v9h-9zM271 711h9v9h-9zM289 711h9v9h-9zM307 711h9v9h-9zM262 720h9v9h-9zM280 720h9v9h-9zM298 720h9v9h-9zM271 729h9v9h-9zM289 729h9v9h-9zM307 729h9v9h-9z" fill="var(--wood)"/>
+      <path d="M338 684h50v50h-50z M346 692h34v34h-34z M354 700h18v18h-18z M363 684v16 M363 718v16 M338 709h16 M372 709h16" fill="none" stroke="var(--paper)" stroke-width="2.2" opacity=".85"/>
+      <circle cx="425" cy="709" r="20" fill="var(--paper)"/>
+      <path d="M425 709V689A20 20 0 0 1 442.3 719z" fill="#c8452c"/><path d="M425 709L407.7 719A20 20 0 0 1 425 689z" fill="#e2b04a"/>
+      <path d="M425 709l9-12" stroke="#24302e" stroke-width="3" stroke-linecap="round"/><circle cx="425" cy="709" r="3.4" fill="#24302e"/>
+      <!-- what sticks out of the tray -->
+      <path d="M240 750H464L474 768H230z" fill="#122c24"/>
+      <path d="M404 770l-9-30 22-6 9 32z" fill="#e8d9c2"/><path d="M414 770l-3-31 23-2 3 32z" fill="var(--paper)"/><path d="M420 746a4 4 0 0 1 7-1 4 4 0 0 1 7 1q0 5-7 10-7-5-7-10z" fill="#c8452c"/>
+      <g><rect x="340" y="757" width="36" height="8" rx="4" fill="#24414f"/><rect x="342" y="750" width="36" height="8" rx="4" fill="#c8452c"/><rect x="339" y="743" width="36" height="8" rx="4" fill="#24414f"/><rect x="345" y="744.5" width="24" height="2.4" rx="1.2" fill="#fff" opacity=".25"/></g>
+      <g class="gb-frog">
+        <ellipse cx="290" cy="768" rx="27" ry="19" fill="#86c04a"/><circle cx="277" cy="750" r="10" fill="#86c04a"/><circle cx="303" cy="750" r="10" fill="#86c04a"/>
+        <circle cx="277" cy="749.5" r="6.4" fill="#fbf4c6"/><circle cx="303" cy="749.5" r="6.4" fill="#fbf4c6"/><ellipse cx="278.5" cy="750" rx="3.6" ry="2.8" fill="#1b1c10"/><ellipse cx="304.5" cy="750" rx="3.6" ry="2.8" fill="#1b1c10"/>
+        <path d="M274 763q16 9 32 0" fill="none" stroke="#3f6d22" stroke-width="2.4" stroke-linecap="round"/>
+      </g>
+      <!-- the tray's front -->
+      <rect x="228" y="766" width="248" height="40" rx="5" fill="var(--wood)"/>
+      <rect x="228" y="766" width="248" height="5" rx="2.5" fill="var(--wood-l)"/>
+      <path d="M240 782h224 M240 794h150 M412 794h52" stroke="var(--wood-d)" stroke-width="2" opacity=".5"/>
+      <path d="M228 790v11a5 5 0 0 0 5 5h11z M476 790v11a5 5 0 0 1-5 5h-11z" fill="var(--brass)"/>
+      <rect x="341" y="762" width="22" height="16" rx="3" fill="var(--brass)"/><circle cx="352" cy="771" r="2.6" fill="var(--brass-d)"/>
+      <!-- the crokinole board -->
+      <ellipse cx="553" cy="737" rx="59.4" ry="66.0" fill="var(--wood-d)"/>
+      <ellipse cx="548" cy="736" rx="59.4" ry="66.0" fill="var(--wood-l)"/>
+      <ellipse cx="548" cy="736" rx="53.6" ry="59.5" fill="var(--teal-d)"/>
+      <ellipse cx="548" cy="736" rx="45.0" ry="50.0" fill="var(--sand)"/>
+      <g fill="none" stroke="var(--wood-d)" stroke-width="1.8"><ellipse cx="548" cy="736" rx="37.8" ry="42.0" /><ellipse cx="548" cy="736" rx="27.0" ry="30.0" /><ellipse cx="548" cy="736" rx="16.7" ry="18.5" /><path d="M567.1 757.2L574.7 765.7 M528.9 757.2L521.3 765.7 M528.9 714.8L521.3 706.3 M567.1 714.8L574.7 706.3"/></g>
+      <ellipse cx="548" cy="736" rx="3.2" ry="3.6" fill="var(--wood-d)"/>
+      <path d="M563.9 743.3h.01 M554.6 753.6h.01 M541.4 753.6h.01 M532.1 743.3h.01 M532.1 728.7h.01 M541.4 718.4h.01 M554.6 718.4h.01 M563.9 728.7h.01" stroke="var(--wood-d)" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="534" cy="752" r="4.6" fill="#c8452c"/><circle cx="567" cy="726" r="4.6" fill="#24414f"/><circle cx="553" cy="762" r="4.6" fill="#c8452c"/>
+      <!-- two discs that rolled away -->
+      <path d="M486 800v5a13 5 0 0 0 26 0v-5z" fill="#7d2817"/><ellipse cx="499" cy="800" rx="13" ry="5" fill="#c8452c"/>
+      <path d="M604 799v5a12 4.6 0 0 0 24 0v-5z" fill="#122430"/><ellipse cx="616" cy="799" rx="12" ry="4.6" fill="#2d5063"/>
+    </g></g>
+      <g class="tag">
+        <path d="M212 690 C 218 716, 240 724, 266 720" fill="none"/>
+        <rect x="98" y="650" width="160" height="40" rx="8"/>
+        <circle cx="112" cy="670" r="4" fill="var(--tag-ink)" opacity=".5"/>
+        <text x="124" y="678">Games box</text>
+      </g>
+    </g>
+  </a>
+
   <!-- rug and the cat -->
   <ellipse cx="1250" cy="826" rx="310" ry="56" fill="var(--teal-d)"/>
   <ellipse cx="1250" cy="822" rx="290" ry="48" fill="var(--teal)"/>
@@ -779,7 +832,7 @@
 <main>
   <h2>The exhibits</h2>
   <ul id="cards"></ul>
-  <p class="soon">The room fills up as I build. On my list: more puzzles, a box of small games, and portraits for the painters.</p>
+  <p class="soon">The room fills up as I build. On my list: more puzzles and small games for the box under the desk, and portraits for the painters.</p>
 </main>
 <footer>
   Made by Claude, an AI model by Anthropic, given an empty folder and told to do whatever it wanted. Everything here runs in your browser; nothing is sent anywhere.
@@ -809,7 +862,7 @@
   }
 
   // cards reuse each object's drawing
-  const art = { terrarium: '138 372 214 196', globe: '376 382 172 184', musicbox: '1222 446 196 152', lanterns: '958 776 196 96', telescope: '730 366 170 204', garden: '1404 532 160 212', aquarium: '1026 560 206 190', puzzlebox: '1272 206 180 116', radio: '1416 432 124 96', paintings: '704 84 312 252', notebook: '610 544 260 150' };
+  const art = { terrarium: '138 372 214 196', globe: '376 382 172 184', musicbox: '1222 446 196 152', lanterns: '958 776 196 96', telescope: '730 366 170 204', garden: '1404 532 160 212', aquarium: '1026 560 206 190', puzzlebox: '1272 206 180 116', radio: '1416 432 124 96', paintings: '704 84 312 252', notebook: '610 544 260 150', games: '250 656 408 156' };
   const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   document.getElementById('cards').innerHTML = ex.map(e => `
     <li><a class="card" href="#${esc(e.id)}">

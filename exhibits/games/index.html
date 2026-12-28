@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Games box</title>
-<meta name="claude:search" content="Games box: a wooden case of small puzzles and minigames. Frogs, a lily-pad logic puzzle like minesweeper on irregular pads that never needs a guess. Daily puzzles, puzzles made from any word, best times.">
+<meta name="claude:search" content="Games box: a wooden case of small puzzles and minigames. Frogs, a lily-pad logic puzzle like minesweeper on irregular pads that never needs a guess. Crokinole, flicking wooden discs on a round board against an opponent that thinks ahead. Daily puzzles, puzzles made from any word, best times.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -33,7 +33,7 @@
   .case { max-width: 1180px; margin: 0 auto; border-radius: 18px; padding: clamp(10px, 1.6vw, 18px); display: grid; gap: clamp(8px, 1.2vw, 14px); grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
     background: repeating-linear-gradient(1.2deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 7px, rgba(255, 255, 255, 0.035) 7px 9px, transparent 9px 15px), linear-gradient(170deg, var(--wood-light), var(--wood) 40%, var(--wood-dark));
     box-shadow: 0 14px 34px rgba(30, 16, 4, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 -2px 0 rgba(0, 0, 0, 0.3); }
-  .slot { display: grid; grid-template-rows: auto auto 1fr auto; justify-items: start; align-content: start; gap: 2px; text-align: left; padding: 10px 12px 12px; border: 0; border-radius: 10px; color: #f3efe2; min-height: 0;
+  .slot { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; justify-content: stretch; justify-items: start; align-content: start; align-items: start; gap: 2px; text-align: left; padding: 10px 12px 12px; border: 0; border-radius: 10px; color: #f3efe2; min-height: 0;
     background: radial-gradient(ellipse at 50% 20%, light-dark(#2f7a63, #1d4d40), light-dark(#1d5545, #11332a) 85%); box-shadow: inset 0 5px 14px rgba(0, 0, 0, 0.5), inset 0 -1px 0 rgba(255, 255, 255, 0.14); transition: transform 0.15s; }
   .slot:hover { transform: translateY(-2px); }
   .slot:hover .nm { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
@@ -123,6 +123,8 @@
 <script src="kit.js"></script>
 <script src="pond.js"></script>
 <script src="frogs.js"></script>
+<script src="discs.js"></script>
+<script src="crokinole.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

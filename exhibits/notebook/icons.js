@@ -20,6 +20,7 @@
     paintings(P, c) { P.poly(box(5, 7, 30, 26), { ...S, w: 3, color: c, key: 1 }); P.stroke([[8, 28], [16, 17], [22, 24], [27, 19], [33, 28]], { ...S, w: 1.8, color: c, key: 5 }); P.dot(27, 13.5, 2.2, c, 0.95); },
     names(P, c) { const q = P.through([[6, 17], [12, 7], [28, 7], [34, 17], [28, 26], [18, 27], [10, 34], [11, 25]], true, 3); P.stroke(q, { ...S, color: c, key: 1, rough: 0.3 }); P.text('a', 20, 22, { size: 15, weight: 800, color: c, align: 'center' }); },
     voice(P, c) { const q = P.through([[4, 20], [13, 11], [20, 14], [27, 11], [36, 20], [27, 29], [13, 29]], true, 3); P.stroke(q, { ...S, color: c, key: 1, rough: 0.2 }); P.hatch([[8, 20], [20, 16.5], [32, 20], [20, 24.5]], { color: c, gap: 2, p: 0.95, key: 2, w: 2 }); },
+    games(P, c) { const q = ring(P, 20, 25, 14, 9); P.hatch(q, { color: c, gap: 3, p: 0.6, key: 1, w: 1.4 }); P.stroke(q, { ...S, color: c, key: 2, rough: 0.3 }); for (const d of [-1, 1]) { P.eraseDisc(20 + d * 8, 13, 5.4); P.circle(20 + d * 8, 13, 5, { ...S, color: c, key: 4 + d }); P.dot(20 + d * 8, 13, 1.8, 'lead', 0.95); } },
     mistakes(P, c) { P.line(8, 9, 32, 32, { ...S, w: 3.2, color: c, key: 1 }); P.line(32, 8, 8, 32, { ...S, w: 3.2, color: c, key: 2 }); },
     yours(P, c) { const q = [[8, 32], [10, 25], [28, 7], [33, 12], [15, 30]]; P.erase(q); P.poly(q, { ...S, w: 1.9, color: c, key: 1, over: 0.4 }); P.hatch([[13, 26], [28, 10], [31, 13], [16, 28]], { color: c, gap: 2.8, p: 0.7, key: 7, w: 1.4, angle: 0.8 }); P.line(25, 10, 30, 15, { ...S, w: 1.7, color: c, key: 8 }); },
   };

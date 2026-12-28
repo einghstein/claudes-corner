@@ -23,7 +23,7 @@ const TROUBLE = `(() => { const n = notebook, s = n.spreads[n.at], out = [], B =
 
 const jobs = {
   fit: () => Promise.all([[1024, 768], [1366, 768], [1366, 594], [1920, 950], [900, 700], [2560, 1300], [375, 812], [320, 640]].map(async ([w, h], k) => { const p = await book('inside', { w, h, touch: w < 800, theme: k % 2 ? 'dark' : 'light' }); for (let i = 1; i <= LAST; i++) { await show(p, i); await sleep(60); const t = await p.run(TROUBLE); ok(`${w}x${h} page ${i}`, !t.length, t.join('; ')); } fine(p, `${w}x${h}`); await p.close(); })),
-  press: () => Promise.all([[3, 4, 5], [6, 7, 8], [9, 10, 11], [12, 13], [14, 15]].flatMap(l => [[l, 1366, 768], [l, 375, 812]]).map(async ([list, w, h]) => {
+  press: () => Promise.all([[3, 4, 5], [6, 7, 8], [9, 10, 11], [12, 13], [14, 15, 16]].flatMap(l => [[l, 1366, 768], [l, 375, 812]]).map(async ([list, w, h]) => {
     const p = await book('inside', { w, h, touch: w < 800, reduced: list[0] === 6 }); let seed = 7 + list[0]; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, check = async (i, what) => { const t = await p.run(TROUBLE); ok(`page ${i} at ${w} after ${what}`, !t.length, t.join('; ')); };
     for (const i of list) {
       await show(p, i); await sleep(100); const n = await p.run(`notebook.spreads[${i}].R.querySelectorAll('.tools button, .tools input').length`);

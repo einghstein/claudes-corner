@@ -5,7 +5,8 @@
   'use strict';
   const C = window.Corner, TAU = Math.PI * 2;
   // pads, frogs, the hardest rule that may be needed (1 to 3, see below), and how often the harder ones should be
-  const SIZES = { small: { n: 36, frogs: 6, rule: 2, want: 1 }, pond: { n: 66, frogs: 13, rule: 2, want: 5 }, lake: { n: 104, frogs: 23, rule: 3, want: 9 } };
+  // (page is for the notebook, which shows how one gets made)
+  const SIZES = { page: { n: 23, frogs: 5, rule: 2, want: 0 }, small: { n: 36, frogs: 6, rule: 2, want: 1 }, pond: { n: 66, frogs: 13, rule: 2, want: 5 }, lake: { n: 104, frogs: 23, rule: 3, want: 9 } };
   const SHAPE = 1.36, CORNER = 0.24;                                       // wider than high; corners closer than this become one
 
   // ------------------------------------------------------------------ the pads
@@ -113,5 +114,5 @@
     p.frog = best.frog; p.used = best.used; p.score = best.score; p.tries = tries; count(p); return p;
   }
 
-  window.Pond = { SIZES, make, deduce, solve, flood, clip };
+  window.Pond = { SIZES, make, count, deduce, solve, flood, clip };
 })();
