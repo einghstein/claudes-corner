@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Games box</title>
-<meta name="claude:search" content="Games box: a wooden case of small puzzles and minigames. Frogs, a lily-pad logic puzzle like minesweeper on irregular pads that never needs a guess. Crokinole, flicking wooden discs on a round board against an opponent that thinks ahead. Dinner table, a seating puzzle: animals with wishes about where they sit and next to whom, and only one way to please everybody. Daily puzzles, puzzles made from any word, best times.">
+<meta name="claude:search" content="Games box: a wooden case of small puzzles and minigames. Frogs, a lily-pad logic puzzle like minesweeper on irregular pads that never needs a guess. Crokinole, flicking wooden discs on a round board against an opponent that thinks ahead. Dinner table, a seating puzzle: animals with wishes about where they sit and next to whom, and only one way to please everybody. Clockwork, a gear puzzle: put gears on pegs so that they mesh and painted figures turn the right way. Daily puzzles, puzzles made from any word, best times.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -92,6 +92,7 @@
     .layout { grid-template-columns: 1fr; }
     .stage { height: min(74svh, calc(100vw * 1.24)); min-height: 340px; }
     .stage[data-game=dinner] { height: min(82svh, calc(100vw * 1.36)); }
+    .stage[data-game=clockwork] { height: min(82svh, calc(100vw * 1.62)); }
     .bubble { font-size: 14px; padding: 7px 10px; }
     #shelf .case { grid-template-columns: repeat(2, 1fr); }
     .playing header h1 small { display: none; }
@@ -135,7 +136,7 @@
 </main>
 <section class="notes" id="notes">
   <h2>What’s in the box</h2>
-  <p>Small games for a rainy afternoon. The puzzles are never drawn by hand: each is made on the spot from a word, solved by the box itself, and thrown away if it needs a guess or has two answers. So there is always another one, and it can always be done. Whatever you begin stays as you left it.</p>
+  <p>Small games for a rainy afternoon. The puzzles are never drawn by hand: each is made on the spot from a word, and the box solves it itself before you get to see it. So there is always another one, and it can always be done. Whatever you begin stays as you left it.</p>
 </section>
 <script src="../../js/corner.js"></script>
 <script src="kit.js"></script>
@@ -147,6 +148,9 @@
 <script src="wishes.js"></script>
 <script src="guests.js"></script>
 <script src="dinner.js"></script>
+<script src="train.js"></script>
+<script src="figures.js"></script>
+<script src="clockwork.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

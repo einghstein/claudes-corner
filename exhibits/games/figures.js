@@ -1,0 +1,88 @@
+/* Figures — the painted discs that Clockwork turns: a cat after its mice, a train, ducks on a pond. Everybody on them looks the
+   way they should go, so a disc that turns the wrong way shows at once. A disc has a radius of 16.5 units. disc(g, id) paints it
+   round 0, 0 for turning clockwise; mirror it (g.scale(-1, 1)) for the other way. The middle is left for the arrow.
+   Exposes window.Figures. */
+(function () {
+  'use strict';
+  const TAU = Math.PI * 2, R = 16.5;
+  // small brushes: an ellipse, a shape, a line. A point of four numbers is a curve: over a, b to x, y
+  const o = (g, x, y, rx, ry, c, a = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry == null ? rx : ry, a, 0, TAU); g.fill(); };
+  const way = (g, pts) => { g.beginPath(); pts.forEach((q, i) => { if (!i) g.moveTo(q[0], q[1]); else if (q.length > 2) g.quadraticCurveTo(q[0], q[1], q[2], q[3]); else g.lineTo(q[0], q[1]); }); };
+  const p = (g, c, ...pts) => { way(g, pts); g.closePath(); g.fillStyle = c; g.fill(); };
+  const l = (g, c, w, ...pts) => { way(g, pts); g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); };
+  const box = (g, x, y, w, h, c, r = 0.3) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = c; g.fill(); };
+  // n of them round the disc, standing at a distance from the middle: x is the way they go, up is out. From: where the first one is
+  const round = (g, at, angles, fn) => angles.forEach((a, i) => { g.save(); g.rotate(a * TAU); g.translate(0, -at); fn(i); g.restore(); });
+  const ground = (g, a, b, c) => { const q = g.createRadialGradient(0, 0, 3, 0, 0, R); q.addColorStop(0, a); q.addColorStop(0.55, b); q.addColorStop(1, c); g.fillStyle = q; g.fillRect(-R, -R, 2 * R, 2 * R); };
+  const waves = (g, c, rs) => { for (const r of rs) { const n = Math.round(r * 1.7); g.strokeStyle = c; g.lineWidth = 0.4; g.beginPath(); for (let i = 0; i <= n * 8; i++) { const a = i / (n * 8) * TAU, q = r + 0.35 * Math.sin(a * n); g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } g.stroke(); } };
+  const stars = (g, n) => { for (let i = 0; i < n; i++) { const a = i * 2.39996, r = 6 + (i * 7.3) % 10; o(g, Math.cos(a) * r, Math.sin(a) * r, i % 4 ? 0.16 : 0.3, null, i % 3 ? '#fff' : '#ffe9a8'); } };
+
+  // ------------------------------------------------------------------ who goes round: all to the right, feet at 0
+  function cat(g) {
+    l(g, '#e08a3c', 1.15, [-3.2, -3.6], [-5.4, -3.6, -6.3, -7]); for (const [a, b] of [[-2.7, -5], [-1.6, -2.7], [1.6, 2.6], [2.6, 5.1]]) l(g, '#cf7428', 1.15, [a, -2.6], [b, -0.55]);
+    o(g, 0, -3.3, 4, 1.85, '#f0a050'); for (const x of [-2.1, -0.7, 0.7]) l(g, '#cf7428', 0.6, [x + 0.1, -4.9], [x - 0.3, -3.5]); p(g, '#f0a050', [2.7, -5.8], [2.8, -8.2], [4.4, -6.6]); p(g, '#f0a050', [4.2, -6.8], [5.6, -8.2], [5.9, -5.8]); o(g, 4.3, -5.1, 1.95, 1.75, '#f0a050'); o(g, 5.4, -4.5, 0.95, 0.7, '#fbe7cb'); o(g, 4.9, -5.5, 0.34, 0.42, '#2a1c10'); o(g, 6.1, -4.8, 0.32, 0.24, '#b0404e');
+  }
+  function mouse(g, c = '#8f8a94') {
+    l(g, '#d9a0a0', 0.4, [-1.6, -0.9], [-3, -2.4, -4.6, -0.9]); o(g, -0.7, -0.35, 0.6, 0.3, '#d9a0a0'); o(g, 1, -0.35, 0.6, 0.3, '#d9a0a0'); o(g, 0, -1.5, 2, 1.3, c); p(g, c, [0.8, -2.6], [2.2, -2.5, 3.3, -1.2], [1.6, -0.3, 0.8, -0.5]); o(g, 0.7, -2.8, 0.95, 0.95, c); o(g, 0.7, -2.8, 0.58, 0.58, '#ecc4c4'); o(g, 3.2, -1.2, 0.27, 0.27, '#6d2f3a'); o(g, 2, -1.7, 0.24, 0.24, '#1c1410');
+  }
+  function wheels(g, xs, r = 1.15) { for (const x of xs) { o(g, x, -r, r, r, '#22303a'); o(g, x, -r, r * 0.45, null, '#e6b844'); } }
+  function engine(g) {
+    for (const [x, y, r] of [[1.4, -8.4, 0.85], [-0.6, -8.9, 1.1], [-3, -8.9, 1.35]]) o(g, x, y, r, r * 0.82, 'rgba(255,255,255,0.9)');
+    box(g, -1.4, -4.7, 5.6, 3.1, '#2f7a5c', 0.7); box(g, 0.6, -4.7, 0.5, 3.1, '#e6b844', 0); box(g, 2.5, -4.7, 0.5, 3.1, '#e6b844', 0); box(g, -4, -6.6, 3, 5, '#c8452c'); box(g, -4.5, -7.3, 4, 0.95, '#7a2417', 0.35); box(g, -3.3, -5.8, 1.6, 1.7, '#fdeeb4'); box(g, 2.6, -7, 1.15, 2.5, '#22303a', 0.1); box(g, 2.2, -7.5, 1.95, 0.8, '#22303a', 0.2); o(g, 0.6, -4.8, 0.9, 0.8, '#e6b844'); p(g, '#c8452c', [3.9, -2.3], [5.6, -0.6], [3.9, -0.6]); box(g, -4, -2, 8.2, 0.7, '#22303a', 0.1); wheels(g, [-2.7, 0.5, 3], 1.2);
+  }
+  function wagon(g, c, d, load) {
+    box(g, 2.5, -2.1, 1.5, 0.5, '#22303a', 0.1); if (load) for (const [x, y] of [[-1.7, -4.8], [-0.1, -5.1], [1.5, -4.8]]) o(g, x, y, 1.05, 0.95, load); box(g, -2.9, -4.7, 5.8, 3, c, 0.35); box(g, -2.9, -3.5, 5.8, 0.55, d, 0); if (!load) for (const x of [-2.1, -0.45, 1.2]) box(g, x, -4.3, 1, 1, '#fdeeb4', 0.2); box(g, -3, -2, 6, 0.6, '#22303a', 0.1); wheels(g, [-1.7, 1.7], 1);
+  }
+  function duck(g, c = '#fbf7ea', d = '#d9d0b8', beak = '#ee8f24') {
+    p(g, c, [-2.4, -3.4], [-3.6, -3.6, -4.9, -4.9], [-4.6, -2.4, -2.6, -1.2]); o(g, -0.2, -2.2, 3.5, 1.95, c); p(g, c, [1.3, -3], [1.4, -5, 2, -6.2], [4, -6], [3.6, -4, 3, -1.6]); o(g, 3, -6.3, 1.5, 1.35, c); p(g, beak, [4.2, -6.9], [5.4, -6.6, 6.3, -5.9], [5.2, -5.4, 4.1, -5.6]); o(g, -0.8, -2.7, 2.1, 1.05, d, -0.12); o(g, 3.4, -6.7, 0.3, 0.34, '#1d1a14'); o(g, 0, -0.35, 4.2, 0.45, 'rgba(255,255,255,0.55)');
+  }
+  function ship(g) {
+    l(g, '#5b3417', 0.5, [0.1, -2.6], [0.1, -9.2]); p(g, '#c8452c', [0.1, -9.6], [2.4, -9], [0.1, -8.3]); p(g, '#fffaf0', [0.5, -8.2], [3.8, -6, 4.7, -3.3], [0.5, -3.3]); p(g, '#f3dcae', [-0.4, -7.6], [-3.1, -5.6, -3.7, -3.3], [-0.4, -3.3]); p(g, '#9a5a30', [-4.8, -2.9], [5.4, -2.9], [4.6, -0.9, 3.4, -0.2], [-3.4, -0.2], [-4.6, -1, -4.8, -2.9]); p(g, '#fffaf0', [-4.8, -2.9], [5.4, -2.9], [5.1, -2.1], [-4.7, -2.1]);
+  }
+  function whale(g) {
+    l(g, '#eaf7fd', 0.55, [1.6, -4], [1.6, -5.6], [1.4, -6.8, 0.2, -6.5]); l(g, '#eaf7fd', 0.55, [1.6, -5.4], [1.9, -6.8, 3.1, -6.4]); p(g, '#3f6f98', [-2.8, -2.6], [-4.8, -2.8, -5.6, -4.9], [-6.6, -4.4], [-6, -2.8], [-7.2, -2.2], [-6.2, -1.2, -2.8, -0.5]); p(g, '#3f6f98', [-3.6, -2], [-2, -4.4, 1, -4.2], [4.6, -4, 4.8, -1.6], [4.6, -0.2, 2, -0.2], [-2.4, -0.2]); p(g, '#cfe3ee', [4.8, -1.5], [2, -0.9, -1.6, -0.6], [-1.4, -0.2], [2.6, -0.2], [4.6, -0.3, 4.8, -1.5]); o(g, 3.2, -2.3, 0.33, 0.36, '#0f1e2b');
+  }
+  function horse(g, c, d, saddle) {
+    l(g, d, 0.95, [-2.6, -4.4], [-4.8, -5, -5.4, -2.2]); for (const q of [[[1.7, -3.2], [3.9, -2.6], [4.6, -0.9]], [[1, -3], [2.3, -1.9], [1.9, -0.4]], [[-1.9, -3.4], [-3.6, -2.2], [-4.9, -0.8]], [[-1.2, -3], [-1.8, -1.6], [-3, -0.4]]]) l(g, c, 0.95, ...q); o(g, 0, -4.1, 3, 1.6, c);
+    p(g, c, [1, -5], [2.4, -7, 3.2, -8.3], [4.7, -7.6], [4, -5.6, 2.8, -3.2]); o(g, 4.7, -7.4, 1.65, 0.85, c, 0.55); p(g, c, [3, -8.2], [3.3, -9.3], [4.1, -8.2]); l(g, d, 0.9, [3, -8.2], [1.7, -7, 1, -5.2]); o(g, 4.6, -7.7, 0.24, 0.27, '#22160c'); p(g, saddle, [-1.3, -5.7], [0, -5.2, 1.2, -5.8], [1.5, -3.7], [-1.4, -3.7]); l(g, '#f2cf67', 0.55, [0, -9.4], [0, -5.4]); l(g, '#f2cf67', 0.55, [0, -2.5], [0, 0.6]);
+  }
+  function rocket(g) {
+    p(g, '#ff8c2e', [-3.4, -5.6], [-6.4, -5, -8.2, -4], [-6.4, -3, -3.4, -2.4]); p(g, '#ffe28a', [-3.4, -4.9], [-5.6, -4, -3.4, -3.1]); p(g, '#c8452c', [-3.4, -5.4], [-4.8, -7.6], [-2.4, -7.2], [0.2, -5.4]); p(g, '#c8452c', [-3.4, -2.6], [-4.8, -0.4], [-2.4, -0.8], [0.2, -2.6]); p(g, '#f5f2ea', [-3.4, -5.6], [1.6, -6.7, 5.6, -4], [1.6, -1.3, -3.4, -2.4]); p(g, '#c8452c', [3.1, -5.4], [4.6, -4.8, 5.6, -4], [4.6, -3.2, 3.1, -2.6]); o(g, 0.6, -4, 1.15, null, '#33475a'); o(g, 0.6, -4, 0.8, null, '#8fd3f0'); l(g, '#c9c2b2', 0.3, [-1.9, -5.9], [-1.9, -2.1]);
+  }
+  function comet(g) { p(g, 'rgba(255,240,180,0.35)', [0.6, -5.4], [-5, -5, -8.4, -2.6], [-4.6, -3, 0.6, -2.6]); p(g, 'rgba(255,240,180,0.55)', [0.6, -4.9], [-3.4, -4.4, -5.6, -3], [-3, -3.2, 0.6, -3.1]); g.fillStyle = '#ffeaa0'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU - 0.3, r = i % 2 ? 0.95 : 2.1; g[i ? 'lineTo' : 'moveTo'](0.8 + Math.cos(a) * r, -4 + Math.sin(a) * r); } g.fill(); }
+  function planet(g) { l(g, '#e9cf9a', 0.55, [-3.4, -3.2], [-0.4, -5.6, 3.4, -5.4]); o(g, 0, -4.2, 2, null, '#d58a5a'); l(g, '#b86a3f', 0.45, [-1.7, -4.7], [0, -4.1, 1.8, -4.9]); l(g, '#e9cf9a', 0.55, [-3.4, -3.2], [1, -2.6, 3.4, -5.4]); }
+  function snail(g, c, d) {
+    p(g, '#e3c08c', [-5.4, 0], [-3, -1.8, 0, -1.6], [2.6, -1.4, 3.2, -2.6], [3.4, -4.4, 4.9, -4.2], [6, -3.8, 5.6, -2], [5.2, 0, 3.4, 0]); l(g, '#e3c08c', 0.42, [4.3, -3.9], [4, -6]); l(g, '#e3c08c', 0.42, [5.1, -3.9], [5.7, -5.8]); o(g, 4, -6.1, 0.42, null, '#3a2412'); o(g, 5.75, -5.9, 0.42, null, '#3a2412'); o(g, -0.7, -3.9, 3, 2.85, c); g.strokeStyle = d; g.lineWidth = 0.6; g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * TAU * 1.9 + 0.7, r = 2.3 * (1 - i / 46); g[i ? 'lineTo' : 'moveTo'](-0.7 + Math.cos(a) * r, -3.9 + Math.sin(a) * r * 0.95); } g.stroke(); l(g, '#7c4a2a', 0.35, [4.6, -1.7], [5.1, -1.5, 5.4, -1.9]);
+  }
+  function bee(g) {
+    g.fillStyle = 'rgba(60,40,10,0.5)'; for (let i = 0; i < 4; i++) o(g, -4.6 - i * 1.25, -3.4 + Math.sin(i * 1.5) * 1.1, 0.26, null, 'rgba(50,40,10,0.5)'); p(g, '#2b2114', [-2.4, -4], [-4, -3.5], [-2.4, -3]); g.save(); g.beginPath(); g.ellipse(0, -3.5, 2.9, 2.05, 0, 0, TAU); g.fillStyle = '#ffcf3a'; g.fill(); g.clip(); g.fillStyle = '#2b2114'; g.fillRect(-1.9, -6, 0.95, 5); g.fillRect(-0.1, -6, 0.95, 5); g.restore(); o(g, 2.5, -3.7, 1.35, 1.3, '#2b2114'); o(g, 3, -4.1, 0.42, 0.48, '#fff'); o(g, 3.1, -4.05, 0.2, 0.26, '#111'); l(g, '#2b2114', 0.3, [2.9, -4.8], [3.3, -6.2, 4.3, -6.2]); o(g, -0.9, -6.3, 1.15, 2, 'rgba(255,255,255,0.85)', -0.5); o(g, 0.8, -6.4, 1.1, 1.9, 'rgba(255,255,255,0.85)', 0.12);
+  }
+  function fish(g, c, d) {
+    p(g, d, [-2.4, -3.6], [-3.6, -6.4, -6, -6.6], [-4.6, -3.6], [-6, -0.8], [-3.6, -0.9, -2.4, -3.6]); p(g, d, [-1.2, -5.2], [0, -7.4, 1.8, -7.2], [1.6, -5]); p(g, d, [-0.4, -2], [-0.6, -0.4, 0.8, -0.2], [1.2, -2]); p(g, c, [-3, -3.6], [-0.4, -6.6, 2.4, -5.4], [4.8, -4.2, 4.6, -3.2], [3, -0.8, 0, -1.4], [-2, -1.8, -3, -3.6]); for (const x of [-0.6, 0.9]) l(g, d, 0.4, [x, -4.9], [x + 0.8, -3.5, x, -2.2]); o(g, 3, -4, 0.75, null, '#fff'); o(g, 3.2, -4, 0.38, null, '#141414'); g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 0.28; for (const [x, y, r] of [[6, -5.4, 0.55], [7, -7, 0.38]]) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); }
+  }
+  function penguin(g) {
+    o(g, -4.6, -1.2, 1.05, 0.5, '#f0982a', -0.25); o(g, -4.4, -2, 1.05, 0.5, '#f0982a', 0.2); o(g, -0.4, -2.3, 4.2, 1.95, '#26323e', -0.07); o(g, 0.2, -1.35, 3.6, 1.15, '#fbfaf4', -0.05); o(g, 3.7, -3.7, 1.8, 1.6, '#26323e'); o(g, 4.4, -3.4, 1.05, 1.05, '#fbfaf4'); p(g, '#f0982a', [5.2, -4], [7, -3.2], [5.1, -2.7]); o(g, 4.5, -3.8, 0.32, 0.36, '#10161c'); p(g, '#1a232c', [0.8, -3.2], [-1.6, -5.4, -3.8, -5.2], [-2.2, -3.6, -0.6, -2.4]); l(g, 'rgba(255,255,255,0.9)', 0.4, [-6.4, -0.1], [-9.4, -0.6]); l(g, 'rgba(255,255,255,0.9)', 0.4, [-6.6, -1.6], [-8.8, -2]);
+  }
+  function witch(g) {
+    p(g, '#e2b04a', [-3.8, -3.1], [-6.4, -4.6, -8, -4], [-7.2, -2.6], [-8, -1.2], [-6, -0.9, -3.8, -2.1]); l(g, '#a86c3a', 0.6, [-4, -2.6], [6.4, -3.2]); box(g, -4.4, -3.3, 0.75, 1.5, '#a5412c', 0.2); p(g, '#7a4fa8', [-1.7, -1.9], [-2.6, -4.4, -0.2, -6.3], [1.7, -6.1], [2.4, -4.4, 1.9, -2.4]); l(g, '#7a4fa8', 0.9, [1, -5], [2.8, -4.2, 3.6, -3.1]); l(g, '#3a2850', 0.8, [1, -2.3], [2.1, -1.1], [3, -1.2]); o(g, 1.1, -7, 1.35, 1.3, '#a9d07c'); p(g, '#a9d07c', [2.2, -7.3], [3.5, -6.7], [2.2, -6.4]); o(g, 1.7, -7.3, 0.22, 0.26, '#1a1024'); p(g, '#e2703a', [-0.1, -7.9], [-1.8, -6.6, -2.4, -5], [-1, -5.6], [0.4, -6.6]); p(g, '#2e2142', [-1.1, -7.6], [3.3, -8.3], [3.1, -8.8], [2, -8.7], [0.4, -10.4, -1.8, -10], [-0.6, -9.4, -0.2, -8.3], [-1.2, -8]); 
+  }
+  function bat(g) { p(g, '#120c1e', [0, -5], [0.7, -5.9], [1, -5], [2.4, -6.6, 4.8, -5.6], [3.4, -4.6, 3.4, -3.6], [2.3, -4.1, 1.5, -3], [0.5, -2.4, -0.5, -3], [-1.4, -4.1, -2.5, -3.6], [-2.5, -4.6, -3.9, -5.6], [-1.6, -6.6, 0, -5]); o(g, 0.8, -4.5, 0.2, null, '#ffd45a'); }
+
+  // ------------------------------------------------------------------ the discs: what is on them, and what to say about it
+  const ALL = {
+    cat: { go: 'the cat is after the mice', back: 'The cat runs backwards', name: 'the cat', draw(g) { ground(g, '#b8d982', '#8fc05e', '#6ba047'); for (let i = 0; i < 26; i++) { const a = i * 2.39996, r = 7 + (i * 5.1) % 9; o(g, Math.cos(a) * r, Math.sin(a) * r, 0.42, null, ['#fff', '#ffe27a', '#f6b0b8'][i % 3]); } round(g, 7.2, [0.03, 0.27, 0.45, 0.63], i => i ? mouse(g, ['', '#8f8a94', '#a58a6e', '#cfc8bd'][i]) : cat(g)); } },
+    train: { go: 'the train is running', back: 'The train goes backwards', name: 'the train', draw(g) { ground(g, '#e6d3a0', '#d6bd80', '#a9c472'); for (let i = 0; i < 34; i++) { g.save(); g.rotate(i / 34 * TAU); box(g, -0.32, -8.3, 0.64, 2.3, '#8a5b34', 0.1); g.restore(); } g.strokeStyle = '#5a6067'; g.lineWidth = 0.42; for (const r of [6.6, 7.6]) { g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); } round(g, 12.6, [0.52, 0.6, 0.68], i => { box(g, -0.35, -1.2, 0.7, 1.4, '#7a4a26', 0.1); p(g, i % 2 ? '#3f8a4c' : '#4f9d58', [-1.7, -1], [0, -4.2], [1.7, -1]); }); round(g, 7.2, [0.06, -0.12, -0.27, -0.42], i => [engine, x => wagon(x, '#d99a34', '#a86f18', '#3a3a42'), x => wagon(x, '#3f78b0', '#28537f', ''), x => wagon(x, '#c8452c', '#8f2c1a', '#7fb04a')][i](g)); } },
+    ducks: { go: 'the ducks are swimming', back: 'The ducks swim backwards', name: 'the ducks', many: true, draw(g) { ground(g, '#a6dbe8', '#6cb9d6', '#4193bc'); waves(g, 'rgba(255,255,255,0.4)', [8, 11, 14]); round(g, 14.6, [0.36, 0.41, 0.86], () => { for (const d of [-0.9, 0, 0.9]) { l(g, '#3f7d3e', 0.4, [d, 1.5], [d * 1.5, -1.6]); o(g, d * 1.45, -0.9, 0.36, 0.95, '#7a4a26', d * 0.2); } }); round(g, 7.4, [0.05], () => duck(g)); round(g, 7.8, [-0.15, -0.28, -0.41], () => { g.scale(0.62, 0.62); duck(g, '#ffd94f', '#edb92c'); }); } },
+    ship: { go: 'the ship is sailing', back: 'The ship sails backwards', name: 'the ship', draw(g) { ground(g, '#8fd0dc', '#4aa3c2', '#2b7ba6'); waves(g, 'rgba(255,255,255,0.45)', [7.6, 10.4, 13.2, 15.6]); round(g, 6.9, [0.04], () => ship(g)); round(g, 7.3, [0.54], () => whale(g)); round(g, 12.4, [0.28, 0.82], () => { for (const d of [0, 2.4]) l(g, '#fff', 0.45, [d - 1.1, d ? -1 : 0], [d - 0.5, d ? -1.9 : -0.9, d, d ? -0.8 : 0.2], [d + 0.5, d ? -1.9 : -0.9, d + 1.1, d ? -1 : 0]); }); } },
+    horses: { go: 'the horses are galloping', back: 'The horses gallop backwards', name: 'the horses', many: true, draw(g) { for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#fbf1d8' : '#e3897a'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R + 1, i / 16 * TAU, (i + 1) / 16 * TAU); g.closePath(); g.fill(); } round(g, 6.9, [0.02, 0.27, 0.52, 0.77], i => horse(g, ['#fffdf6', '#5b3a26', '#b9763f', '#8d97a3'][i], ['#e6b844', '#1f130b', '#5b3417', '#3f474f'][i], ['#2f7a9c', '#c8452c', '#2f7a5c', '#d99a34'][i])); } },
+    rocket: { go: 'the rocket is flying', back: 'The rocket flies backwards', name: 'the rocket', draw(g) { ground(g, '#3a4a86', '#232f63', '#131a40'); stars(g, 46); round(g, 7, [0.04], () => rocket(g)); round(g, 7.4, [0.42], () => comet(g)); round(g, 7.6, [0.7], () => planet(g)); } },
+    snails: { go: 'the snails are racing', back: 'The snails crawl backwards', name: 'the snails', many: true, draw(g) { ground(g, '#dcec9c', '#b5d56a', '#86b440'); g.globalAlpha = 0.55; round(g, 0, Array.from({ length: 11 }, (_, i) => i / 11), () => l(g, '#eef7c8', 0.5, [0, -5], [0.8, -10, 0.2, -16.4])); g.globalAlpha = 1; round(g, 7, [0.02, 0.36, 0.68], i => snail(g, ['#d9743c', '#5f86bd', '#a85a8c'][i], ['#8f3f16', '#2c4c78', '#6b2c56'][i])); } },
+    bees: { go: 'the bees are flying', back: 'The bees fly backwards', name: 'the bees', many: true, draw(g) { ground(g, '#8cc265', '#6fae4f', '#4f8f3c'); for (let i = 0; i < 14; i++) { g.save(); g.rotate(i / 14 * TAU); o(g, 0, -10, 1.95, 5.6, i % 2 ? '#fffdf6' : '#eef0ea'); g.restore(); } o(g, 0, 0, 6.6, null, '#f0b429'); round(g, 7.4, [0.04, 0.3, 0.55, 0.8], () => bee(g)); } },
+    fish: { go: 'the fish are swimming', back: 'The fish swim backwards', name: 'the fish', many: true, draw(g) { ground(g, '#bfeaf0', '#78c9d8', '#3d9cb8'); round(g, 16.4, [0.13, 0.19, 0.47, 0.53, 0.8], i => { for (const d of [-0.8, 0.4]) l(g, i % 2 ? '#2f8a5c' : '#47a36a', 0.75, [d, 0.4], [d - 1.4, 1.6, d + 0.2, 3], [d + 1.4, 4.2, d, 5.4 + (i % 3)]); }); round(g, 7.2, [0.02, 0.35, 0.69], i => fish(g, ['#ff9240', '#ffd44c', '#f26a5a'][i], ['#e0641c', '#e2a21e', '#c03a34'][i])); } },
+    penguins: { go: 'the penguins are sliding', back: 'The penguins slide backwards', name: 'the penguins', many: true, draw(g) { ground(g, '#ffffff', '#dcf0f8', '#a9d4e8'); g.strokeStyle = 'rgba(90,150,185,0.45)'; g.lineWidth = 0.35; for (const r of [7.1, 7.9, 13.6]) { g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); } for (let i = 0; i < 22; i++) { const a = i * 2.39996, r = 9 + (i * 3.7) % 7; o(g, Math.cos(a) * r, Math.sin(a) * r, 0.3, null, 'rgba(120,175,205,0.55)'); } round(g, 7.5, [0.03, 0.36, 0.7], () => penguin(g)); } },
+    witch: { go: 'the witch is flying', back: 'The witch flies backwards', name: 'the witch', draw(g) { ground(g, '#ffd98a', '#8a5a9c', '#33285c'); stars(g, 24); round(g, 16, [0.17, 0.27, 0.36, 0.46, 0.55, 0.65, 0.75, 0.84], i => { const h = 0.7 + (i * 1.7) % 1.7; box(g, -1.7, -1.4, 3.4, h + 1.4, '#1d1636', 0.1); p(g, '#1d1636', [-2, h], [0, h + 1.7], [2, h]); box(g, -0.4, -0.3, 0.8, 0.8, '#ffcf5a', 0.1); }); round(g, 6.6, [0.03], () => { g.scale(0.92, 0.92); witch(g); }); round(g, 4.6, [0.41, 0.66], () => bat(g)); } },
+  };
+  function disc(g, id) { g.save(); g.beginPath(); g.arc(0, 0, R, 0, TAU); g.clip(); ALL[id].draw(g); g.restore(); }
+
+  window.Figures = { R, IDS: Object.keys(ALL), of: id => ALL[id], disc };
+})();

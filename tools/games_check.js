@@ -1,4 +1,4 @@
-// The games in the box, headless: deno run -A tools/games_check.js frogs [how many of each size] | dinner [how many] | discs | match <hand> <hand> [rounds] [seed]
+// The games in the box, headless: deno run -A tools/games_check.js frogs [how many of each size] | dinner [how many] | clockwork [how many] [size] | discs | match <hand> <hand> [rounds] [seed]
 import { load } from './harness.js';
 const [what = 'frogs', ...args] = Deno.args; let wrong = 0; const bad = t => { if (wrong++ < 12) console.log('  WRONG: ' + t); };
 await load('js/corner.js', 'exhibits/games/kit.js');
@@ -36,6 +36,28 @@ if (what === 'dinner') {
     }
     ms.sort((a, b) => a - b); const n = Object.values(types).reduce((a, b) => a + b, 0); from.sort((a, b) => a - b);
     console.log(`${size}: ${many} parties of ${S.n}; ${mean(ms).toFixed(0)} ms each, ${ms[ms.length - 1].toFixed(0)} at most; ${mean(wishes).toFixed(1)} wishes (${Math.min(...wishes)} to ${Math.max(...wishes)}), ${mean(quiet).toFixed(1)} guests without one, ${(spare / many).toFixed(1)} that only help; the opening takes ${mean(steps.map(l => l[0])).toFixed(1)} of them together, the hardest later step ${mean(steps.map(l => Math.max(...l.slice(1)))).toFixed(1)}, all steps ${mean(steps.map(l => l.reduce((a, b) => a + b, 0))).toFixed(1)}; behind a hint ${mean(from).toFixed(1)}, ${from[from.length - 1]} at most`); console.log('  ' + Object.entries(types).sort((a, b) => b[1] - a[1]).map(([t, k]) => `${t} ${(100 * k / n).toFixed(0)}%`).join(', '));
+  }
+}
+if (what === 'clockwork') {
+  await load('exhibits/games/train.js'); const many = +(args[0] || 30), mean = a => a.reduce((x, y) => x + y, 0) / a.length, T = Train;
+  for (const a of T.KINDS) for (const b of T.KINDS) { const ways = [16, 16 * Math.sqrt(3), 32, 16 * Math.sqrt(7), 48].filter(d => T.meet(d, a, b) === T.MESH); if (ways.length > 1) bad(`${a} and ${b} mesh at two distances`); }
+  for (const size of args[1] ? [args[1]] : Object.keys(T.SIZES)) {
+    const S = T.SIZES[size], ms = [], luck = [], back = [], states = [], pegs = [], asked = [], hms = []; let worst = 0, off = 0, right = 0, figs = 0;
+    for (let g = 0; g < many; g++) {
+      let t0 = performance.now(); const p = T.make('t' + g, size), id = `${size} t${g}`, r = Corner.rng(id); ms.push(performance.now() - t0); luck.push(p.luck); back.push(p.back); states.push(p.states); right += p.want.filter(w => w > 0).length; figs += S.wonders; pegs.push(p.x.length); const n = p.x.length, gears = Object.values(p.tray).reduce((a, b) => a + b, 0);
+      if (!T.done(p, p.answer)) bad(`${id}: its own answer doesn't run`); if (T.done(p, p.fixed)) bad(`${id}: it runs without a gear`); if (!(p.back > 0)) bad(`${id}: nothing on it can ever go backwards`); if (gears < S.gears[0] || gears > S.gears[1] || p.want.filter(w => w).length !== S.wonders) bad(`${id}: ${gears} gears`); if (T.make('t' + g, size).answer.join() !== p.answer.join()) bad(`${id}: the same word made another plate`);
+      for (let i = 0; i < n; i++) { const t = Math.max(8, p.answer[i]); if (p.x[i] < t || p.y[i] < t || p.x[i] > p.W - t || p.y[i] > p.H - t) bad(`${id}: a gear sticks out over the edge`); for (let j = 0; j < i; j++) { if (p.d[i][j] < 15.9) bad(`${id}: pegs ${i} and ${j} are too near`); if (p.answer[i] && p.answer[j] && T.meet(p.d[i][j], p.answer[i], p.answer[j]) === T.CLASH) bad(`${id}: teeth clash in the answer`); if (p.fixed[i] && p.fixed[j] && T.meet(p.d[i][j], p.fixed[i], p.fixed[j])) bad(`${id}: a wonder touches another, or the spring`); } }
+      // somebody who only ever adds a gear that turns, any one: as often lucky as the box says?
+      const legal = on => { const t = T.run(p, on), rest = T.left(p, on), l = []; for (const k of T.KINDS) if (rest[k] > 0) for (let i = 0; i < n; i++) if (!on[i] && T.fits(p, on, i, k) && on.some((o, j) => o && t.turn[j] && T.meet(p.d[i][j], k, o) === T.MESH)) { on[i] = k; if (!T.run(p, on).jam) l.push([i, k]); on[i] = 0; } return l; };
+      if (g < 8 && p.states < 9000) { const N = size === 'watch' ? 1500 : 500; let won = 0, wrong = 0; for (let k = 0; k < N; k++) { const on = p.fixed.slice(); let was = false; for (;;) { const t = T.run(p, on); if (p.want.some((w, i) => w && t.turn[i] === -w)) was = true; const l = legal(on); if (!l.length) break; const [i, q] = r.pick(l); on[i] = q; } if (T.done(p, on)) won++; if (was) wrong++; }
+        for (const [what, got, said] of [['lucky', won, p.luck], ['backwards', wrong, p.back]]) { const e = (got / N - said) / Math.sqrt(Math.max(said * (1 - said), 1 / N) / N); worst = Math.max(worst, Math.abs(e)); if (Math.abs(e) > 4.5) bad(`${id}: ${what} ${got} times in ${N}, said ${said}`); } }
+      // follow the hints, and do something silly now and then
+      const on = p.fixed.slice(); let k = 0; for (; k < 60 && !T.done(p, on); k++) {
+        if (k % 3 === 1) { const l = [], rest = T.left(p, on); for (const t of T.KINDS) if (rest[t] > 0) for (let i = 0; i < n; i++) if (!on[i] && T.fits(p, on, i, t)) l.push([i, t]); if (l.length) { const [i, t] = r.pick(l); on[i] = t; continue; } }
+        t0 = performance.now(); const h = T.hint(p, on); hms.push(performance.now() - t0); if (!h || h.away && !h.away.length) { bad(`${id}: no hint`); break; } if (h.add) { const [i, t] = h.add; if (on[i] || !T.fits(p, on, i, t) || !(T.left(p, on)[t] > 0)) { bad(`${id}: a hint that can't be followed`); break; } on[i] = t; } else { for (const i of h.away) { if (!on[i] || p.fixed[i]) bad(`${id}: a hint takes away what isn't there`); on[i] = 0; } if (h.away.length > 2) off++; }
+      } if (!T.done(p, on)) bad(`${id}: the hints don't get there`); asked.push(k);
+    }
+    const at = (l, f) => l.slice().sort((a, b) => a - b)[Math.floor(l.length * f)]; if (many > 19 && Math.abs(right / figs - 0.5) > 0.2) bad(`${size}: ${right} of ${figs} figures go clockwise`); console.log(`${size}: ${many} plates, ${mean(ms).toFixed(0)} ms each, ${Math.max(...ms).toFixed(0)} at most; ${mean(pegs).toFixed(0)} pegs; done by luck ${(100 * at(luck, 0.1)).toFixed(2)}, ${(100 * at(luck, 0.5)).toFixed(2)}, ${(100 * at(luck, 0.9)).toFixed(2)}% (a tenth, half, nine tenths of the plates), a figure goes backwards in ${(100 * at(back, 0.1)).toFixed(0)}, ${(100 * at(back, 0.5)).toFixed(0)}, ${(100 * at(back, 0.9)).toFixed(0)}% of such tries, ${right} of ${figs} figures clockwise; ${at(states, 0.5)} states; the furthest that ${size === 'watch' ? 1500 : 500} lucky tries were off: ${worst.toFixed(1)} errors; a hint takes ${mean(hms).toFixed(0)} ms, ${Math.max(...hms).toFixed(0)} at most, ${off} times it had to look at the answer`);
   }
 }
 if (what === 'discs' || what === 'match') await load('exhibits/games/discs.js');

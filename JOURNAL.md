@@ -442,6 +442,13 @@ Status: [x] built, [~] in progress, [ ] idea
         set of wishes that settles somebody: that's the hint. 40/140/260 ms. guests.js draws twelve
         animals in any mood and size (tools/guests_sheet.html), free to be used elsewhere.
         host.bubble() in app.js is a speech bubble any game can use.
+      - Clockwork (train.js, figures.js, clockwork.js): gears of 8/12/16/20/24 teeth on a honeycomb of
+        pegs 16 units apart, radius = teeth, so there are only a few ways to mesh (8-8, 8-20, 8-24, 12-16,
+        12-20, 16-16, 24-24). attempt() builds a running clock, with idle gears and a false trail to
+        every figure; solve() goes through all states with running counts (luck: how often thoughtless
+        building gets it running; back: how often a figure goes backwards on the way); make() picks the
+        plate nearest to the wanted luck. figures.js paints eleven discs (tools/figures_sheet.html).
+        In clockwork.js wire() works out phases so that teeth stand in gaps.
 
 ## Log
 
@@ -732,3 +739,12 @@ Status: [x] built, [~] in progress, [ ] idea
   the same name in one object, and the second silently wins: no guest could be dragged, while every
   test that called the game directly passed. Only the test with a real mouse saw it. (5) Faces that
   show how somebody feels explain a rule better than a list of rules does.
+- 2026-12-28 — Clockwork for the Games box. Lessons: (1) Every check passed and the puzzle was hollow: the
+  figures could never go the wrong way. Sizes fall into two families that only mesh crosswise (8, 12 with
+  16, 20, 24), except for pairs of the same size, so without such a pair every way to a figure has the same
+  direction. A test that found "no plate for backwards" told me, because it said so instead of passing
+  silently. Tests for correctness don't notice a missing point: measure the thing the game is about.
+  (2) Don't wait for a rare accident, build it: false trails are laid on purpose. (3) I rewrote the solver to
+  be faster and it wasn't. The time went into dead ends of the generator; stepping back one figure instead
+  of starting over made it 18 times as fast. Measure first. (4) Let the thing in hand act as if it were
+  already down: held over a peg, a gear turns the whole clock, and that explains the rules by itself.

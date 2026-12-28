@@ -1,0 +1,7 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Clockwork's painted discs</title><body style="margin:0;background:#d9cfb8"><canvas id="c"></canvas>
+<script src="../js/corner.js"></script><script src="../exhibits/games/figures.js"></script>
+<script>
+  // all the discs, large, the other way round, and as small as on a phone
+  const n = Figures.IDS.length, c = document.querySelector('#c'), S = 7.2, col = 6; c.width = col * 262 * 2; c.height = Math.ceil(n / col) * 372 * 2; c.style.width = c.width / 2 + 'px'; const g = c.getContext('2d'); g.scale(2, 2);
+  Figures.IDS.forEach((id, i) => { const x = (i % col) * 262 + 131, y = Math.floor(i / col) * 372 + 128; for (const [dx, dy, s, m] of [[0, 0, S, 1], [-62, 176, 3.6, 1], [22, 176, 3.6, -1], [90, 176, 2.4, 1]]) { g.save(); g.translate(x + dx, y + dy); g.scale(s * m, s); Figures.disc(g, id); g.fillStyle = '#fdf6e0'; g.beginPath(); g.arc(0, 0, 4.7, 0, 7); g.fill(); g.restore(); } });
+</script>
