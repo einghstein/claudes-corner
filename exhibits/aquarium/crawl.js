@@ -1,6 +1,6 @@
 /* Crawl — how shrimp live: walking over sand, stones, wood and leaves and picking at everything, swimming from one
    to the next, shooting off backwards when startled, crowding round food, shedding their shells, carrying eggs.
-   life.js hands over every animal whose family crawls. Exposes window.Crawl. */
+   life.js hands over every animal whose family crawls, but for the snails: those are in glide.js. Exposes window.Crawl. */
 (function () {
   'use strict';
   const C = window.Corner, TK = window.Tank, TAU = Math.PI * 2, R = Math.random, STAND = window.Shrimp.STAND;
@@ -58,7 +58,7 @@
     const old = T.paths; T.paths = TK.paths(T);
     let sum = 0; T.likes = T.paths.map(o => sum += span(o) > 4 ? span(o) * LIKES[o.kind] : 0);      // the small ones are left alone
     const same = old && old.length === T.paths.length && old.every((o, i) => o.kind === T.paths[i].kind);
-    for (const f of T.fish) if (f.crawls) {
+    for (const f of T.fish) if (f.glides) window.Glide.refit(T, f, old, same); else if (f.crawls) {
       f.goal = null; f.going = false; if (f.mode !== 'graze' && f.mode !== 'fall') f.mode = f.on === WATER ? 'fall' : 'graze';
       if (f.on >= 0) { const now = T.paths[f.on]; if (same && span(now, f.side) > 1) f.u = C.clamp(f.u * now.len / old[f.on].len, now.a[f.side], now.b[f.side]); else { place(T, f); continue; } }
       inside(T, f); hold(T, f, 1);
@@ -77,10 +77,15 @@
     take(T, f, s || onSand(T, x, z, 0, 6)); hold(T, f, 1);
     f.mode = 'graze'; f.going = false; f.nt = R() * 4;
   }
-  // near where it was when the page was closed
-  function resume(T, f) {
+  // the place to hold on to that is nearest to f, if one is near
+  function nearest(T, f) {
     let best = null, bd = 2.2;
     T.paths.forEach((o, j) => { for (const side of o.kind === 'rock' ? [1] : [1, -1]) if (span(o, side) > 1) for (let u = o.a[side]; u <= o.b[side]; u += 1) { TK.onPath(T, o, u, side, 0, T.time, Q); const d = Math.hypot(Q.x - f.x, Q.y - f.y, (o.z - f.z) * 0.7); if (d < bd) { bd = d; best = { on: j, u, side, inset: 0 }; } } });
+    return best;
+  }
+  // near where it was when the page was closed
+  function resume(T, f) {
+    const best = nearest(T, f);
     if (best && f.y > TK.floorY(T, f.x, f.z) + 0.8) take(T, f, best); else take(T, f, buried(T, f.x, f.z) ? onSand(T, f.x, f.z, 3, 12) : { on: SAND, x: f.x, z: f.z });
     hold(T, f, 1);
   }
@@ -361,14 +366,14 @@
   }
 
   // ------------------------------------------------------------------ shells, eggs, birth and death, by the day
-  const crowd = T => { let n = 0; for (const f of T.fish) if (f.crawls && !f.dead) n++; return n; };
+  const crowd = T => { let n = 0; for (const f of T.fish) if (f.crawls && !f.glides && !f.dead) n++; return n; };
   const most = T => 10 + Math.round((T.vol || 160) / 7);
   const ready = (T, f) => !f.male && f.gravid < 0 && f.saddle >= 1 && T.fish.some(o => o.crawls && !o.dead && o.male && o.s === f.s && o.age > adult(T.sp[o.s]));
   // the empty shell stays behind; the shrimp shoots out of it
   function slip(T, f, sp) {
     const her = ready(T, f);
     T.shells.push({ s: f.s, x: f.x, y: f.y, z: f.z, front: f.front + 0.01, yaw: f.yaw, tilt: f.tilt, len: f.len, t: T.day, on: f.on, male: f.male, curl: f.curl });
-    if (T.shells.length > 14) T.shells.shift();
+    if (T.shells.length > 20) T.shells.shift();
     f.moult = shellAge(T, f); f.soft = 1; f.hide = 34 + R() * 20;
     letGo(f); dart(f, -Math.cos(f.yaw), 0.6, -Math.sin(f.yaw) * 0.6, 20, 1); f.calm = 2;
     if (!her) { say(T, 'shed', 2.5, `A ${low(sp.common)} shed its shell. The empty one is still standing there.`, f.s); return; }
@@ -406,7 +411,7 @@
   const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'], words = n => WORDS[n] || String(n);
   function stepShells(T, dt) {
     for (const s of T.shells) if (s.on >= 0 && T.paths[s.on] && T.paths[s.on].kind !== 'rock') { const fl = TK.floorY(T, s.x, s.z); s.y = Math.max(fl, s.y - dt * 1.6); s.front = s.z; s.tilt *= Math.exp(-dt); if (s.y <= fl) s.on = SAND; }    // off the leaves, down to the sand
-    if (T.shells.length && T.day - T.shells[0].t > 0.7) T.shells.shift();
+    if (T.shells.some(s => T.day - s.t > (s.snail ? 4 : 0.7))) T.shells = T.shells.filter(s => T.day - s.t <= (s.snail ? 4 : 0.7));      // that of a snail lies about for days
   }
 
   // ------------------------------------------------------------------ in words
@@ -440,5 +445,5 @@
     if (a[4] >= 0 && a[4] < T.paths.length) { const o = T.paths[a[4]], side = a[6] < 0 ? -1 : 1; if (span(o, side) > 1) { take(T, f, { on: a[4], u: C.clamp(a[5] * o.len, o.a[side], o.b[side]), side, inset: a[7] || 0 }); hold(T, f, 1); } }
   }
 
-  window.Crawl = { SAND, WATER, WAFER, CARRY, refit, init, place, resume, think, startle, live, stepShells, describe, facts, pose, middle, crowd, most, save, restore, dropIn(T, f) { f.mode = 'arrive'; f.on = WATER; f.high = 0; f.vy = -2; f.vx = (R() - 0.5) * 8; f.vz = R() * 6; }, calm(f) { drop(f); if (f.on === WATER || f.mode === 'eat' || f.mode === 'shed') f.mode = f.on === WATER ? 'fall' : 'graze'; } };
+  window.Crawl = { SAND, WATER, WAFER, CARRY, onSand, buried, span, foot, below, nearest, refit, init, place, resume, think, startle, live, stepShells, describe, facts, pose, middle, crowd, most, save, restore, dropIn(T, f) { f.mode = 'arrive'; f.on = WATER; f.high = 0; f.vy = -2; f.vx = (R() - 0.5) * 8; f.vz = R() * 6; }, calm(f) { drop(f); if (f.on === WATER || f.mode === 'eat' || f.mode === 'shed') f.mode = f.on === WATER ? 'fall' : 'graze'; } };
 })();

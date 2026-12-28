@@ -1,14 +1,14 @@
 // Do the shrimp behave? deno run -A tools/shrimp_check.js [seconds of close watching] [days of quick living] [seeds…]
 // Watches a few tanks closely, step by step, then lets the days go by to see what becomes of the colony.
 import { load } from './harness.js';
-await load('js/corner.js', 'exhibits/aquarium/fish.js', 'exhibits/aquarium/shrimp.js', 'exhibits/aquarium/tank.js', 'exhibits/aquarium/crawl.js', 'exhibits/aquarium/life.js');
+await load('js/corner.js', 'exhibits/aquarium/fish.js', 'exhibits/aquarium/shrimp.js', 'exhibits/aquarium/snail.js', 'exhibits/aquarium/tank.js', 'exhibits/aquarium/crawl.js', 'exhibits/aquarium/film.js', 'exhibits/aquarium/glide.js', 'exhibits/aquarium/life.js');
 const secs = +(Deno.args[0] || 240), days = +(Deno.args[1] || 60), seeds = Deno.args.slice(2).length ? Deno.args.slice(2) : ['fern', 'root', 'otter', 'moss'];
 const BIO = ['planted', 'blackwater', 'stream'], dt = 1 / 30; let bad = 0;
 const wrong = (n, text) => { if (n) { bad++; console.log('  WRONG: ' + text); } };
 for (const [i, seed] of seeds.entries()) {
   const T = Life.create(seed, BIO[i % 3]); Life.setSize(T, 100 + i * 12, 42, 38 + i * 2);
-  if (!T.sp.some(s => s.F.crawls)) Life.addSpecies(T, 'shrimp');
-  const k = T.sp.findIndex(s => s.F.crawls), mine = () => T.fish.filter(f => f.crawls), time = {}, ground = {}; let n = 0, nan = 0, out = 0, off = 0, jumps = 0, sunk = 0, ms = 0, fed = 0, atMeal = 0, most = 0, dist = 0, long = 0; const last = new Map(), since = new Map();
+  if (!T.sp.some(s => s.family === 'shrimp')) Life.addSpecies(T, 'shrimp');
+  const k = T.sp.findIndex(s => s.family === 'shrimp'), mine = () => T.fish.filter(f => f.crawls && !f.glides), time = {}, ground = {}; let n = 0, nan = 0, out = 0, off = 0, jumps = 0, sunk = 0, ms = 0, fed = 0, atMeal = 0, most = 0, dist = 0, long = 0; const last = new Map(), since = new Map();
   for (let s = 0; s < secs / dt; s++) {
     if (s === 900) Life.feed(T);
     if (s % 2400 === 2000) Life.tap(T, T.W * Math.random(), 8);

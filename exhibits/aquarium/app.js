@@ -1,7 +1,7 @@
 /* Aquarium — the page: the tank on screen, what clicks and taps do, the panel, the diary, keeping the tank between visits. */
 (function () {
   'use strict';
-  const C = window.Corner, FI = window.Fish, SH = window.Shrimp, TK = window.Tank, CR = window.Crawl, LI = window.Life, $ = C.$, esc = C.esc;
+  const C = window.Corner, FI = window.Fish, SH = window.Shrimp, SN = window.Snail, TK = window.Tank, CR = window.Crawl, GL = window.Glide, FM = window.Film, LI = window.Life, $ = C.$, esc = C.esc;
   const TAU = Math.PI * 2;
   const KEY = 'aquarium:tank';
   const cv = $('#tank'), stage = $('#stage');
@@ -48,17 +48,20 @@
   const EGG = { plant: [44, 70, 62, 0.75], glass: [48, 40, 86, 0.9], rock: [24, 90, 58, 0.95], leaf: [24, 90, 58, 0.95], wood: [24, 90, 58, 0.95], nest: [40, 60, 80, 0.9] };
   function draw() {
     const v = scene.v, items = [];
-    for (const f of T.fish) items.push(f.crawls ? { z: f.front, draw: g => drawShrimp(g, f) } : { z: f.z, draw: g => drawFish(g, f) });
-    for (const s of T.shells) items.push({ z: s.front, draw: g => drawShell(g, s) });
+    for (const f of T.fish) items.push(f.glides ? { z: f.front, draw: g => drawSnail(g, f) } : f.crawls ? { z: f.front, draw: g => drawShrimp(g, f) } : { z: f.z, draw: g => drawFish(g, f) });
+    for (const s of T.shells) items.push({ z: s.front, draw: g => (s.snail ? drawHusk : drawShell)(g, s) });
+    for (const j of T.jelly) items.push({ z: j.z || -0.5, draw: g => drawJelly(g, j) });
+    items.push({ z: -0.6, draw: g => FM.draw(g, T, v) });                // the green on the inside of the front glass, and what crawls there behind it
     for (const p of T.food) items.push({ z: p.z, draw: g => drawFood(g, p) });
     for (const c of T.clutches) items.push({ z: c.z, draw: g => drawEggs(g, c) });
     for (const n of T.nests) items.push({ z: n.z, draw: g => drawNest(g, n) });
     scene.draw(ctx, T, T.time, T.light, items);
     scene.drawOver(ctx, T, T.time, T.light);
+    if (T.wipe) drawWipe(ctx);
     if (sel) {                                                        // a quiet ring round the chosen fish
       const f = T.fish.find(q => q.id === sel);
       if (f) {
-        const m = f.crawls ? CR.middle(f) : f, s = v.f(f.z) * v.px, r = Math.max(14, f.len * s * (f.crawls ? 0.62 : 0.75));
+        const m = f.glides ? GL.middle(T, f) : f.crawls ? CR.middle(f) : f, s = v.f(f.z) * v.px, r = Math.max(14, f.len * s * (f.glides ? 0.85 : f.crawls ? 0.62 : 0.75));
         ctx.strokeStyle = 'rgba(200,240,255,0.55)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]);
         ctx.beginPath(); ctx.arc(v.X(m.x, m.z), v.Y(m.y, m.z), r, 0, TAU); ctx.stroke();
         ctx.setLineDash([]);
@@ -87,6 +90,40 @@
       g.fillStyle = `rgba(0,0,0,${0.2 * alpha})`; g.beginPath(); g.ellipse(x - Math.cos(f.yaw) * len * 0.12, y + 1, len * (0.12 + 0.24 * Math.abs(Math.cos(f.yaw))), Math.max(1, len * 0.04), f.tilt, 0, TAU); g.fill();
     }
     SH.draw(g, sp, Object.assign(CR.pose(T, f), { x, y, len, alpha, glow: f.id === sel, tint: inWater(f.z) }));
+  }
+  function drawSnail(g, f) {
+    const sp = T.sp[f.s], v = scene.v, s = v.f(f.z) * v.px, len = f.len * s, x = v.X(f.x, f.z), y = v.Y(f.y, f.z), alpha = selKind >= 0 && f.s !== selKind ? 0.3 : 1;
+    if (len < 2) return;
+    if (f.on === CR.SAND && f.down < 0.7) { g.fillStyle = `rgba(0,0,0,${0.22 * alpha * (1 - f.down)})`; g.beginPath(); g.ellipse(x - f.fw[0] * len * 0.12, y + 1, len * (0.26 + 0.2 * Math.abs(f.fw[0])), Math.max(1, len * 0.07), 0, 0, TAU); g.fill(); }
+    if (f.down > 0.01) { g.save(); g.beginPath(); g.rect(x - len * 2, y - len * 3, len * 4, len * 3 + 1); g.clip(); }      // the sand hides what is in it
+    SN.draw(g, sp, Object.assign(GL.pose(T, f), { who: f, x, y: y + f.down * len * 0.55, len, alpha, tint: inWater(f.z) }));
+    if (f.down > 0.01) g.restore();
+  }
+  function drawHusk(g, s) {
+    const v = scene.v, k = v.f(s.z) * v.px, fade = 1 - C.smoothstep(3.2, 4, T.day - s.t), c = Math.cos(s.a), q = Math.sin(s.a);
+    if (fade > 0.02) SN.draw(g, T.sp[s.s], { x: v.X(s.x, s.z), y: v.Y(s.y, s.z) - s.len * k * 0.34, len: s.len * k, view: SN.viewOf([c, q * 0.94, -q * 0.34], [0, 0.34, 0.94]), out: 0, empty: true, alpha: fade * (selKind >= 0 && s.s !== selKind ? 0.3 : 1), tint: inWater(s.z) });
+  }
+  // what snails leave: a patch of clear jelly with a dot for every egg, a pink cluster above the water, or one white grain
+  function drawJelly(g, j) {
+    const v = scene.v, s = v.f(j.z) * v.px, x = v.X(j.x, j.z), y = v.Y(j.y, j.z), r = C.rng('jelly:' + j.seed), age = C.clamp((T.day - j.laid) / (j.hatch - j.laid), 0, 1), alpha = selKind >= 0 && j.s !== selKind ? 0.3 : 1;
+    g.save(); g.globalAlpha = alpha; g.translate(x, y); g.rotate(j.kind === 'air' ? 0 : -j.a);
+    if (j.kind === 'sea') { g.fillStyle = 'rgba(250,246,230,0.95)'; g.beginPath(); g.ellipse(0, 0, Math.max(1.1, 0.13 * s), Math.max(0.8, 0.09 * s), 0, 0, TAU); g.fill(); }
+    else if (j.kind === 'air') { for (let i = 0; i < j.n; i++) { const a = r() * TAU, d = Math.sqrt(r()), l = r.float(0, 1); g.fillStyle = `hsl(${C.lerp(350, 14, age)},${62 - 34 * age}%,${62 + 12 * l + 10 * age}%)`; g.beginPath(); g.arc(Math.cos(a) * d * 1.35 * s, Math.sin(a) * d * 0.62 * s, Math.max(1, 0.17 * s), 0, TAU); g.fill(); } }
+    else {
+      g.fillStyle = 'rgba(236,206,140,0.34)'; g.strokeStyle = 'rgba(255,240,205,0.4)'; g.lineWidth = 1; g.beginPath(); g.ellipse(0, 0, 0.62 * s, 0.4 * s, 0, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = `hsla(30,${30 + 30 * age}%,${70 - 48 * age}%,0.9)`; g.beginPath(); for (let i = 0; i < j.n; i++) { const a = i * 2.4, d = Math.sqrt((i + 0.5) / j.n), ex = Math.cos(a) * d * 0.5 * s, ey = Math.sin(a) * d * 0.3 * s, q = Math.max(0.6, (0.045 + 0.03 * age) * s); g.moveTo(ex + q, ey); g.arc(ex, ey, q, 0, TAU); } g.fill();
+    }
+    g.restore();
+  }
+  // the keeper's magnet: a pad outside, and the felt it drags along inside
+  function drawWipe(g) {
+    const w = T.wipe, v = scene.v, s = v.px, x = v.X(w.x, 0), y = v.Y(w.y, 0), W = LI.PAD.w * s, H = LI.PAD.h * s, r = 0.7 * s;
+    g.save(); g.beginPath(); g.rect(v.X(0, 0), 0, T.W * v.px, v.ch); g.clip();
+    g.fillStyle = 'rgba(0,0,0,0.28)'; g.beginPath(); g.roundRect(x - W * 0.46, y - H * 0.44, W, H, r); g.fill();
+    g.fillStyle = '#d8d2c2'; g.beginPath(); g.roundRect(x - W * 0.54, y - H * 0.52, W * 1.08, H * 1.04, r * 1.1); g.fill();
+    const c = g.createLinearGradient(0, y - H / 2, 0, y + H / 2); c.addColorStop(0, '#3f6f86'); c.addColorStop(1, '#274a5c'); g.fillStyle = c; g.beginPath(); g.roundRect(x - W / 2, y - H / 2, W, H, r); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.16)'; for (let i = 0; i < 4; i++) { g.beginPath(); g.roundRect(x - W * 0.24, y - H * (0.27 - 0.16 * i), W * 0.48, H * 0.06, 2); g.fill(); }
+    g.restore();
   }
   function drawShell(g, s) {
     const v = scene.v, k = v.f(s.z) * v.px, fade = 1 - C.smoothstep(0.35, 0.7, T.day - s.t);
@@ -143,8 +180,9 @@
     const v = scene.v;
     let best = null, bd = 1e9;
     for (const f of T.fish) {
-      const s = v.f(f.z) * v.px, len = f.len * s, sp = T.sp[f.s], m = f.crawls ? CR.middle(f) : f, give = (touch ? 12 : 4) + (f.crawls ? 3 : 0);
+      const s = v.f(f.z) * v.px, len = f.len * s, sp = T.sp[f.s], m = f.glides ? GL.middle(T, f) : f.crawls ? CR.middle(f) : f, give = (touch ? 12 : 4) + (f.crawls ? 3 : 0);
       const ex = x - v.X(m.x, m.z), ey = y - v.Y(m.y, m.z);
+      if (f.glides) { const q = Math.hypot(ex, ey) / (len * 0.6 + give); if (q < 1 && q + Math.max(0, f.z) / T.Dz * 0.6 < bd) { bd = q + Math.max(0, f.z) / T.Dz * 0.6; best = f; } continue; }
       const up = f.crawls ? Math.abs(Math.sin(f.tilt)) : 0, rx = len * (f.crawls ? 0.45 - 0.2 * up : 0.62) + give, ry = len * (f.crawls ? 0.2 + 0.25 * up : Math.max(0.22, sp.D * 0.6)) + give;
       const q = (ex * ex) / (rx * rx) + (ey * ey) / (ry * ry);
       if (q < 1) { const score = q + f.z / T.Dz * 0.6; if (score < bd) { bd = score; best = f; } }
@@ -199,12 +237,13 @@
     const B = TK.BIOTOPES[T.biotope];
     $('#biotope').textContent = B.name;
     $('#blurb').textContent = `${cap(B.blurb)}. Tank “${T.seed}”, ${Math.round(LI.litres(T))} litres.`;
-    const fish = T.fish.filter(f => !f.crawls), shrimp = T.fish.filter(f => f.crawls), n = fish.length, small = a => a.filter(f => f.age < LI.matureAge(T.sp[f.s])).length, young = small(fish), tiny = small(shrimp);
-    const kinds = T.species.filter(s => !s.gone).length;
+    const fish = T.fish.filter(f => !f.crawls), shrimp = T.fish.filter(f => f.crawls && !f.glides), snails = T.fish.filter(f => f.glides), n = fish.length, small = a => a.filter(f => f.age < LI.matureAge(T.sp[f.s])).length, young = small(fish), tiny = small(shrimp), wee = small(snails);
     const fed = T.day - T.fedAt, hunger = n ? fish.reduce((a, f) => a + f.hunger, 0) / n : 0;
     $('#stats').innerHTML = `<div><b>${n}</b><span>fish${young ? `, ${young} young` : ''}</span></div>`
       + `<div><b>${shrimp.length}</b><span>shrimp${tiny ? `, ${tiny} young` : ''}</span></div>`
-      + `<div><b>${kinds}</b><span>kind${kinds === 1 ? '' : 's'}</span></div>`;
+      + `<div><b>${snails.length}</b><span>snail${snails.length === 1 ? '' : 's'}${wee ? `, ${wee} young` : ''}</span></div>`;
+    const g = FM.cover(T); $('#glass').textContent = T.wipe ? 'Wiping the front glass.' : g < 0.06 ? 'The front glass is clean.' : g < 0.16 ? 'A little green on the front glass.' : g < 0.32 ? 'The front glass is getting green.' : 'The front glass is green.';
+    $('#wipe').disabled = !!T.wipe;
     const ld = LI.bioload(T), cp = LI.capacity(T), frac = ld / cp;
     const m = $('#meter');
     m.querySelector('i').style.width = Math.min(100, frac * 100).toFixed(1) + '%';
@@ -214,7 +253,7 @@
       + (hunger > 0.6 ? 'They are hungry.' : fed < 0.25 ? 'Just fed.' : hunger > 0.4 ? 'They could eat.' : 'Well fed.');
   }
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-  const portrait = (cv, sp, o) => (sp.F.crawls ? SH : FI).portrait(cv, sp, o);
+  const portrait = (cv, sp, o) => (sp.F.glides ? SN : sp.F.crawls ? SH : FI).portrait(cv, sp, o);
   let kindSig = '';
   function renderKinds(force) {
     const counts = LI.counts(T);
@@ -241,9 +280,11 @@
     const full = LI.bioload(T) > LI.capacity(T) * 0.92 || T.species.filter(s => !s.gone).length >= 9;
     $('#add').disabled = full;
     $('#add').title = full ? 'The tank is full. Rehome a kind of fish to make room.' : '';
-    const shrimps = T.sp.filter((s, k) => s.F.crawls && !T.species[k].gone).length, packed = shrimps > 1 || CR.crowd(T) > CR.most(T) - 6;
+    const shrimps = T.sp.filter((s, k) => s.family === 'shrimp' && !T.species[k].gone).length, packed = shrimps > 1 || CR.crowd(T) > CR.most(T) - 6;
     $('#add-shrimp').disabled = packed; $('#add-shrimp').textContent = shrimps ? 'More shrimp' : 'Add shrimp';
     $('#add-shrimp').title = packed ? 'There are as many shrimp as the tank can feed.' : '';
+    const snails = T.sp.filter((s, k) => s.family === 'snail' && !T.species[k].gone).length, plenty = snails > 2 || GL.crowd(T) > GL.most(T) - 4;
+    $('#add-snail').disabled = plenty; $('#add-snail').textContent = snails ? 'More snails' : 'Add snails'; $('#add-snail').title = plenty ? 'There are as many snails as the glass can feed.' : '';
   }
   $('#kinds').addEventListener('click', e => {
     const b = e.target.closest('.kind');
@@ -261,7 +302,7 @@
     renderAll();
   });
 
-  $('#add-shrimp').addEventListener('click', () => { selKind = LI.addSpecies(T, 'shrimp'); sel = 0; renderAll(); });
+  for (const what of ['shrimp', 'snail']) $('#add-' + what).addEventListener('click', () => { selKind = LI.addSpecies(T, what); sel = 0; renderAll(); });
 
   let cardSig = '', cardOf = '';
   function renderCard(force) {
@@ -272,12 +313,12 @@
     if (k < 0) {
       if (cardSig !== 'none' || force) {
         cardSig = cardOf = 'none';
-        card.innerHTML = `<h2>Who's who</h2><p class="hint">Click a fish or a shrimp to see who it is, or a kind in the list below. Click the water's surface to drop food just there; tap anywhere else on the glass and whoever is near will dart away.</p>`;
+        card.innerHTML = `<h2>Who's who</h2><p class="hint">Click a fish, a shrimp or a snail to see who it is, or a kind in the list below. Click the water's surface to drop food just there; tap anywhere else on the glass and whoever is near will dart away.</p>`;
       }
       return;
     }
     const sp = T.sp[k], c = LI.counts(T)[k];
-    const what = f ? `${f.male ? 'Male' : 'Female'} · ${ageWords(f.age)} · ${f.len.toFixed(1)} cm` : `${c.adults} adult${c.adults === 1 ? '' : 's'}${c.young ? `, ${c.young} young` : ''}${c.eggs ? `, ${c.eggs} eggs` : ''}`;
+    const what = f ? `${f.glides ? GL.sexOf(sp, f) : f.male ? 'Male' : 'Female'} · ${ageWords(f.age)} · ${f.len.toFixed(1)} cm` : `${c.adults} adult${c.adults === 1 ? '' : 's'}${c.young ? `, ${c.young} young` : ''}${c.eggs ? `, ${c.eggs} eggs` : ''}`;
     const n = c.adults + c.young, eggs = f && f.crawls && f.gravid >= 0 ? f.clutch : 0, who = [k, f ? f.id : 0, armed, selKind].join('|');
     const sig = [who, what, n, eggs, f ? LI.describe(T, f) : '', f ? LI.hungerWord(f.hunger) : '', f && f.crawls ? `${f.saddle > 0.5} ${f.soft > 0.35}` : ''].join('|');
     if (sig === cardSig && !force) return;
@@ -293,7 +334,7 @@
       + `<div class="stats">${stats}</div><ul class="traits">${LI.facts(T, k).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`
       + `<div class="actions">${f ? `<button data-act="kind" aria-pressed="${selKind === k}">Show its kind</button>` : ''}<button data-act="rehome">${rehome}</button>${f || selKind >= 0 ? '<button data-act="close">Done</button>' : ''}</div>`;
     const pc = card.querySelector('.portrait');
-    portrait(pc, sp, sp.F.crawls ? (f ? CR.pose(T, f) : { male: false }) : { male: f ? f.male : true, phase: fresh ? 0.6 : (T.time * 3) % TAU });
+    portrait(pc, sp, sp.F.glides ? { out: f ? f.out : 1, feel: T.time } : sp.F.crawls ? (f ? CR.pose(T, f) : { male: false }) : { male: f ? f.male : true, phase: fresh ? 0.6 : (T.time * 3) % TAU });
   }
   function ageWords(d) {
     if (d < 1) return 'hatched today';
@@ -333,6 +374,7 @@
 
   // ---------------------------------------------------------------- buttons and keys
   $('#feed').addEventListener('click', () => LI.feed(T));
+  $('#wipe').addEventListener('click', () => { LI.wipe(T); renderTank(); });
   $('#lights').addEventListener('click', () => { LI.toggleLights(T); renderClock(); });
   $('#newtank').addEventListener('submit', e => {
     e.preventDefault();

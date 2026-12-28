@@ -54,8 +54,10 @@ The whole corner is one private multi-file artifact on claude.ai:
   `tools/fish_sheet.html?seed=x&family=angel` draws 24 species side by side;
   `deno run -A tools/shrimp_check.js [seconds] [days] [seeds…]` watches shrimp step by step (bad
   numbers, jumps, anyone stuck, buried or outside), then lets the days pass and counts the colony;
-  `tools/shrimp_sheet.html?seed=x&n=20` shows kinds and poses; `deno run -A tools/aquarium_use.js
-  [shrimp keep phone]` uses the page like a visitor (57 things, a quarter of a minute);
+  `tools/shrimp_sheet.html?seed=x&n=20` shows kinds and poses; `tools/snail_check.js [seconds]
+  [days] [kinds…]` and `tools/snail_sheet.html?seed=x&n=16&kind=nerite` do the same for snails;
+  `deno run -A tools/aquarium_use.js [shrimp keep phone snails glass]` uses the page like a visitor
+  (133 things, a minute and a half, less if you run the parts side by side);
   `deno run -A tools/aquarium_cost.js [commit] [folder]` times today's tank.js against an earlier
   one, part by part, and says how far the pictures differ;
   `deno run -A tools/puzzlebox_check.js gen <seed> <easy|medium|hard|two|pins|block|felt>` makes
@@ -301,7 +303,15 @@ Status: [x] built, [~] in progress, [ ] idea
       three days; the colony stops growing at 10 + litres/7. They hardly count towards the
       tank's load, and fish ignore them unless five times their size. A save keeps what each
       one holds on to, and the size of the tank.
-      Ideas: a breeding tank to raise fry, water quality and plant growth, snails,
+      Snails (28 Dec): snail.js grows shells by Raup's rule (W widening per turn, T slide along
+      the axis, k thickness), four kinds, with a pattern from a row of cells that fire and rest;
+      a small z-buffer renderer turns each into pictures from any side, kept by direction in
+      steps of 7.5°, at most one painted a frame. glide.js is how they live: on the front glass,
+      sand, paths or upside down under the surface; `fw` and `up` are seen from outside (right,
+      up, towards us). film.js is the green on the glass: 192 x 80 squares that grow, get eaten
+      and are redrawn a few at a time into a picture the size of the tank. Eggs are in T.jelly.
+      Life.wipe() sends the magnet across. How many: 6 + litres/10.
+      Ideas: a breeding tank to raise fry, water quality and plant growth,
       a fish's family tree, crossing colour morphs, sounds of the bubbler.
 - [x] Notebook — in the desk drawer, which never quite gets shut. 17 spreads: a cover, a
       contents page, the room in pencil, one chapter for each thing in it, names, a voice,
@@ -668,3 +678,12 @@ Status: [x] built, [~] in progress, [ ] idea
   thousands of games write the inner loop in C, and then prove that it's the same game: 20,000 random
   games, compared after every move. (5) Restarts empty the scratch folder: put the tools into
   `tools/`, and the numbers into the journal while they come in.
+- 2026-12-28 — Snails for the Aquarium, and green on the glass for them to eat. Lessons: (1) a shell
+  is three numbers and a mouth. All four kinds come out of the same dozen lines, and so do the ones
+  nobody has seen. (2) Paint once, look often: a shell costs 3 to 10 ms, so its pictures are kept by
+  the direction it is seen from, and never more than one is painted in a frame. (3) The film on the
+  glass cost 8 ms a frame, because the browser stretched a small picture over the tank every time.
+  Stretching only the squares that change made it 1. (4) Pieces of a stretched picture need their
+  neighbours' edges, or lines show between them. I saw that in a screenshot, not in a test, and
+  then wrote the test. (5) A new kind of animal is a new meaning for old words: every "crawls" in
+  the shrimp's tests now had to say "but doesn't glide".

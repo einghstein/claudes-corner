@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Snail sheet</title>
+<style>body{margin:0;background:#0d2430;color:#cfe;font:12px system-ui}#kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;padding:8px}
+figure{margin:0;background:#12303e;border-radius:6px;padding:4px}figure canvas{width:100%;height:130px;display:block}figcaption{padding:2px 4px}#poses{display:block;margin:0 8px 8px;background:#21505a;border-radius:6px}</style></head>
+<body><div id="kinds"></div><canvas id="poses"></canvas>
+<script src="../js/corner.js"></script><script src="../exhibits/aquarium/fish.js"></script><script src="../exhibits/aquarium/snail.js"></script>
+<script>
+// tools/snail_sheet.html?seed=x&n=16&kind=nerite : kinds of snails, then one of every family from all sides, large and at the size it has in the tank
+const q = new URLSearchParams(location.search), base = q.get('seed') || 'sheet', n = +(q.get('n') || 16), RAD = Math.PI / 180;
+for (let i = 0; i < n; i++) {
+  const sp = Snail.makeSpecies(base + i, q.get('kind') || Snail.FAM_LIST[i % 4]), f = document.createElement('figure'), cv = document.createElement('canvas'), cap = document.createElement('figcaption');
+  f.append(cv, cap); document.getElementById('kinds').append(f); Snail.portrait(cv, sp);
+  cap.textContent = `${sp.common} · ${sp.genus} ${sp.epithet} · ${sp.L.toFixed(1)} cm`;
+}
+const POSES = [['on the sand', [1, 0, 0], [0, 1, 0]], ['the other way', [-1, 0, 0], [0, 1, 0]], ['towards us', [0.25, 0, 0.97], [0, 1, 0]], ['away', [0.25, 0, -0.97], [0, 1, 0]], ['uphill', [0.77, 0.64, 0], [-0.64, 0.77, 0]], ['on the glass', [1, 0, 0], [0, 0, -1]], ['up the glass', [0.3, 0.954, 0], [0, 0, -1]],
+  ['down the glass', [-0.5, -0.866, 0], [0, 0, -1]], ['under the surface', [1, 0, 0], [0, -1, 0]], ['half inside', [1, 0, 0], [0, 1, 0], { out: 0.4 }], ['shut', [1, 0, 0], [0, 1, 0], { out: 0 }], ['shut, from below', [1, 0, 0], [0, 0, -1], { out: 0 }]];
+const tint = { w: [38, 92, 84], f: 0.12, l: 0.95 }, cv = document.getElementById('poses'), W = innerWidth - 16, rows = Snail.FAM_LIST.length, H = rows * 150 + 60 * rows, d = devicePixelRatio || 1; cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.width = W * d; cv.height = H * d; const g = cv.getContext('2d'); g.scale(d, d);
+const t0 = performance.now();
+Snail.FAM_LIST.forEach((k, r) => { const sp = Snail.makeSpecies(q.get('of') || base + 'p', k); POSES.forEach(([name, f, u, o], i) => { const step = W / POSES.length, x = (i + 0.45) * step, y = r * 150 + 100; Snail.draw(g, sp, { x, y: u[1] < 0 ? y - 60 : u[1] ? y : y - 30, len: 84, view: Snail.viewOf(f, u), feel: i, walk: 0.3, bite: 0.6, tint, ...o }); if (!r) { g.fillStyle = '#cfe'; g.fillText(name, x - 30, 14); }
+  Snail.draw(g, sp, { x, y: rows * 150 + r * 56 + 34, len: 11 * sp.L, view: Snail.viewOf(f, u), feel: i, walk: 0.3, bite: 0.6, tint, ...o }); }); });
+window.took = `${Snail.painted} shells and the rest in ${(performance.now() - t0).toFixed(0)} ms`;
+</script></body></html>

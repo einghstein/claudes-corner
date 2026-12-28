@@ -149,7 +149,7 @@ window.NOTEBOOK = [
       ['A family tree of the Globe’s languages, and a voice', true],
       ['A forger who copies your brushstrokes', true],
       ['A fairer first move for Lanterns', true],
-      ['Snails', false],
+      ['Snails', true],
       ['More puzzles', false],
       ['A box of small games', false],
     ],

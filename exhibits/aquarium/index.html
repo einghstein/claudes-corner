@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aquarium</title>
-<meta name="claude:search" content="Aquarium, a living fish tank: procedurally generated freshwater fish species (tetras, danios, barbs, rasboras, gouramis, angelfish, cichlids, loaches, catfish, livebearers, hatchetfish) with body plans, fins, colour patterns and Latin names, in a planted tank, blackwater creek or clear stream biotope. Fish school (boids), keep to their own depth, sleep at night, beg and feed, flee when you tap the glass, court, scatter eggs, build bubble nests, guard their young, give birth, grow up and grow old. Freshwater shrimp with their own colours and patterns walk over stones, driftwood, leaves and stems, gather round a wafer, dart off backwards, moult and carry eggs. Day and night lighting, caustics, light rays, swaying plants. Generative art, simulation, virtual pet.">
+<meta name="claude:search" content="Aquarium, a living fish tank: procedurally generated freshwater fish species (tetras, danios, barbs, rasboras, gouramis, angelfish, cichlids, loaches, catfish, livebearers, hatchetfish) with body plans, fins, colour patterns and Latin names, in a planted tank, blackwater creek or clear stream biotope. Fish school (boids), keep to their own depth, sleep at night, beg and feed, flee when you tap the glass, court, scatter eggs, build bubble nests, guard their young, give birth, grow up and grow old. Freshwater shrimp with their own colours and patterns walk over stones, driftwood, leaves and stems, gather round a wafer, dart off backwards, moult and carry eggs. Snails (ramshorn, nerite, apple snail, trumpet snail) with spiral shells grown by Raup's rule and patterns made by a row of cells graze green algae off the front glass, which you can also wipe with a magnet. Day and night lighting, caustics, light rays, swaying plants. Generative art, simulation, virtual pet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -41,7 +41,7 @@
   .sub { color: var(--muted); font-size: 14px; margin: 2px 0 8px; }
   .latin { font-style: italic; font-variation-settings: "CASL" 0, "slnt" -12; font-weight: 600; color: var(--muted); font-size: 15px; }
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 10px; }
-  #stats { grid-template-columns: 1fr 1.2fr 0.66fr; }
+  #stats { grid-template-columns: 1.1fr 1.15fr 1fr; }
   .stats div { background: var(--bg); border-radius: 8px; padding: 6px 8px; }
   .stats b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; line-height: 1.2; }
   .stats span { font-size: 12px; color: var(--muted); }
@@ -90,11 +90,12 @@
 </header>
 <div class="layout">
   <div class="stage" id="stage">
-    <canvas id="tank" aria-label="An aquarium. Click a fish or a shrimp to look at it, click the water's surface to drop food there, or tap anywhere else on the glass."></canvas>
+    <canvas id="tank" aria-label="An aquarium. Click a fish, a shrimp or a snail to look at it, click the water's surface to drop food there, or tap anywhere else on the glass."></canvas>
     <div class="clock" id="clock">Day 1 · 08:00</div>
     <div class="bar">
       <button id="feed" class="primary" title="Feed the fish (F)">Feed</button>
       <button id="lights" aria-pressed="true" title="Turn the lights off or on (L)">Lights off</button>
+      <button id="wipe" title="Wipe the green off the front glass">Wipe the glass</button>
     </div>
     <div class="toast" id="toast" role="status" hidden></div>
   </div>
@@ -105,6 +106,7 @@
       <div class="stats" id="stats"></div>
       <div class="meter" id="meter"><i></i></div>
       <div class="meter-label" id="meter-label"></div>
+      <div class="meter-label" id="glass"></div>
       <form id="newtank">
         <input type="text" id="seedword" placeholder="a word for a new tank" aria-label="Word for a new tank" spellcheck="false" autocomplete="off">
         <select id="newbiotope" aria-label="Kind of tank">
@@ -120,7 +122,7 @@
     <div class="box">
       <h2>In the tank</h2>
       <ul id="kinds"></ul>
-      <div class="actions"><button id="add">Bring home new fish</button><button id="add-shrimp">Add shrimp</button></div>
+      <div class="actions"><button id="add">Bring home new fish</button><button id="add-shrimp">Add shrimp</button><button id="add-snail">Add snails</button></div>
     </div>
     <div class="box">
       <h2>Diary</h2>
@@ -137,12 +139,18 @@
   <h2>And the shrimp</h2>
   <p>Most tanks come with a few shrimp, and you can add some to any other. Their colours and patterns are made from a word too. Shrimp walk rather than swim: over the sand and the stones, along the wood, the leaves and the stems, on top or hanging underneath, combing everything for food too fine to see. A wafer that sinks to the bottom brings them from all over the tank. To cross open water they paddle with the small legs under the tail, and when something frightens them they curl up and shoot off backwards.</p>
   <p>A shrimp can only grow by climbing out of its shell. The empty shell stays standing where it was left, and the shrimp hides until the new one is hard. For a female this is also the time to mate, so every male sets out to look for her. She then carries 16 to 30 eggs under her tail and fans them with fresh water for three days. A few of the young make it. They are tiny copies of their parents, and most fish leave them alone. What keeps a colony from growing for ever is the food: a tank can only feed so many.</p>
+  <h2>And the snails</h2>
+  <p>A snail builds its shell at the edge of its mouth, a thin ring at a time, each ring a little larger than the last, turned a little and slid a little to the side. Three numbers say how much: how fast the tube widens, how far it slides along its axis, how thick it is. With those you get the flat coil of a ramshorn, the round nerite, the apple snail and the long trumpet. The colours are laid down at the same edge by a row of cells. Each fires when its neighbours do and then has to rest, so every pattern is a diary of who fired when: steady cells leave bands, waves running along the edge leave zigzags, and waves that meet leave tents.</p>
+  <p>Green algae grow over the front glass, thicker where there is light. Snails eat it and leave tracks in it. If they don't keep up, you can wipe the glass yourself. Ramshorns go everywhere, even upside down along the underside of the water, and leave their eggs in clear jelly. Nerites are the best cleaners, but their white eggs would need the sea to hatch. An apple snail breathes through a pipe that it holds up out of the water, and climbs right out at night to lay a pink cluster. Trumpet snails spend the day in the sand and give birth to tiny snails. A tap on the glass sends any of them into its shell, and most let go and sink. How many a tank can feed depends on its size.</p>
 </section>
 <script src="../../js/corner.js"></script>
 <script src="fish.js"></script>
 <script src="shrimp.js"></script>
+<script src="snail.js"></script>
 <script src="tank.js"></script>
 <script src="crawl.js"></script>
+<script src="film.js"></script>
+<script src="glide.js"></script>
 <script src="life.js"></script>
 <script src="app.js"></script>
 </body>
