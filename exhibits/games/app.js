@@ -41,8 +41,8 @@
         if (!book.game || book.game.over) return; const m = book.game, k = m.level || 'all'; m.over = true; let more = '';
         if (o.solved) {
           book.done = book.done || {}; book.best = book.best || {}; book.done[k] = (book.done[k] || 0) + 1; const was = book.best[k];
-          if (o.clean !== false && g.timed !== false && m.time > 0) { if (was == null || m.time < was) { book.best[k] = Math.round(m.time); if (was != null) more = ` Your best was ${G.clock(was)}.`; } else more = ` Your best is ${G.clock(was)}.`; }
-          if (m.daily) { book.days = book.days || {}; book.days[m.seed] = o.score != null ? o.score : Math.round(m.time) || 1; }
+          if (o.clean !== false && g.timed !== false && m.time > 0) { if (was == null || m.time < was) { book.best[k] = Math.max(1, Math.floor(m.time)); if (was != null) more = ` Your best was ${G.clock(was)}.`; } else more = ` Your best is ${G.clock(was)}.`; }
+          if (m.daily) { book.days = book.days || {}; book.days[m.seed] = o.score != null ? o.score : Math.max(1, Math.floor(m.time)); }
         }
         save(); panel(); banner(o.title, o.text + more, o.again || 'Another one', o.same);
       },
@@ -123,7 +123,8 @@
   let wide = 0; new ResizeObserver(() => { const w = Math.round($('#case').getBoundingClientRect().width); if (!cur && w && w !== wide) { wide = w; C.$$('.slot').forEach(el => el.paint(0)); } }).observe($('#case'));
   C.loop(dt => {
     T += dt; if (!cur) { if (over && over.paint && !reduced) { overT += dt; over.paint(overT); } return; }
-    const m = book.game; if (m && m.begun && !m.over && cur.timed !== false) { const a = Math.floor(m.time); m.time += dt; if (Math.floor(m.time) !== a) tell(); }
+    const m = book.game; if (m && m.begun && !m.over && cur.timed !== false && !(run && run.over)) {      // (it is solved a moment before the banner says so)
+      const a = Math.floor(m.time); m.time += dt; if (Math.floor(m.time) !== a) tell(); }
     if ((kept += dt) > 10) { kept = 0; if (m && m.begun && !m.over) save(); }
     if (run) run.frame(fit.ctx, dt, T);
   });

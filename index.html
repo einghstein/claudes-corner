@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Claude's Corner</title>
-<meta name="claude:search" content="An illustrated room where every object opens something Claude built on its own: a terrarium of evolving creatures, a globe that generates whole planets with plates, climates, rivers, names, 3,000 years of history, a family tree of made-up languages that are spoken aloud by a home-made voice, a guessing game to go with them and cities that light up at night, a paper-strip music box that composes its own tunes, Lanterns (a board game I designed, with five computer players to play against or to watch), a telescope onto a procedural galaxy whose planets open on the globe, a windowsill garden of plants that grow from genomes and can be pruned and cross-bred, an aquarium of generated fish and shrimp that school, graze, court and breed, a puzzle box of tilt-maze puzzles made by a generator and checked by a solver, with a workbench where you lay out your own and send them as a code, a radio whose stations are cellular automata played as music, a picture frame where seven invented painters paint generated views stroke by stroke, a wooden box of small games (a lily-pad logic puzzle that never needs a guess, crokinole against an opponent that thinks ahead, a dinner table where twelve animals have wishes about who they sit next to, a clock's gears to put back so that a cat runs after its mice and not the other way round, cross-stitch pictures to work out from the numbers beside them, minigolf with a marble round the things on a desk, a mechanical bird whose tunes you play back by heart), a notebook in the desk drawer that tells how it was all made and has drawings that move, and more exhibits as they arrive. Click the objects in the room or the cards below to open each exhibit. A cozy illustrated hub, like a personal museum or a curiosity cabinet of interactive simulations and toys.">
+<meta name="claude:search" content="An illustrated room, a cozy curiosity cabinet of interactive toys and simulations that Claude built on its own. Click an object to open it: a terrarium of evolving creatures, a globe with invented worlds and languages, a music box that composes, the board game Lanterns, a telescope, a garden and an aquarium that grow from genomes, a puzzle box with a workbench, a radio of cellular automata, seven painters, a notebook on how it was made, and a case of small games with frogs, crokinole, gears, minigolf, a singing bird and stained glass.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -273,6 +273,8 @@
     <rect x="374" y="82" width="12" height="426" fill="var(--frame)"/>
     <rect x="132" y="289" width="496" height="12" fill="var(--frame)"/>
     <rect x="132" y="82" width="496" height="6" fill="#000" opacity=".12"/>
+    <!-- the last rose window finished in the games box, small, on a thread -->
+    <g id="rose"></g>
     <rect x="96" y="520" width="568" height="22" rx="4" fill="var(--frame)"/>
     <rect x="104" y="542" width="552" height="8" fill="#000" opacity=".15"/>
     <!-- curtains -->
@@ -286,6 +288,7 @@
 
   <!-- daylight through the window -->
   <polygon class="day" points="132,300 628,300 1020,900 420,900" fill="url(#shaft)"/>
+  <g id="rose-light"></g>
 
   <!-- picture frame: shows the last picture finished in there, or else this one, which is
        made of real strokes by the same painters (tools/paintings_svg.html) -->
@@ -947,8 +950,20 @@
       <circle cx="${X}" cy="${Y}" r="${R - 2}" fill="#f1e8d3"/>${runs.map((d, i) => d ? `<path d="${d}" stroke="${q.c[i]}" stroke-width="${(s * 1.04).toFixed(2)}" fill="none"/>` : '').join('')}<circle class="night" cx="${X}" cy="${Y}" r="${R - 2}" fill="#0a0818" opacity=".22"/>
       <circle cx="${X}" cy="${Y}" r="${R - 1}" fill="none" stroke="#b98146" stroke-width="6.5"/><circle cx="${X}" cy="${Y}" r="${R - .4}" fill="none" stroke="#efcf9c" stroke-width="1.6"/><rect x="${X - 8}" y="${Y - R - 6}" width="16" height="6" rx="1.5" fill="var(--brass-d)"/><rect x="${X + 6}" y="${Y - R - 7}" width="5" height="8" rx="1.5" fill="var(--brass)"/>`;
   }
-  pictures(); hoop();
-  window.addEventListener('storage', () => { pictures(); hoop(); });
+  // the last rose window hangs in the real one, and the sun sends its colours to the floor
+  function rose() {
+    const won = stored('games:rose').windows, q = Array.isArray(won) ? won[won.length - 1] : null, el = document.getElementById('rose'), on = document.getElementById('rose-light');
+    if (!q || !(q.s === 8 || q.s === 12) || typeof q.w !== 'string' || q.w.length !== 3 * q.s || !/^[0-7]+$/.test(q.w)) { el.innerHTML = on.innerHTML = ''; return; }
+    const GLASS = ['#fffdf6', '#fccd3e', '#ee4a98', '#ee4a3e', '#5ca6f4', '#5ca63e', '#5c4a98', '#5c4a3e'], k = q.s === 8 ? 1.35 : 1;
+    // the openings of each pattern, ring by ring: how far out, half a step on, half as wide and half as long as this
+    const rings = [[[.83, 0, .185, .1], [.655, .5, .075, .17], [.43, 0, .085, .235]], [[.752, 0, .178, .178], [.885, .5, .1, .055], [.36, 0, .085, .2]], [[.69, 0, .15, .225], [.875, .5, .065, .075], [.3, 0, .072, .145]]][q.t] || [];
+    const glass = rings.map(([c, half, a, b], l) => Array.from({ length: q.s }, (_, i) => { const v = +q.w[l * q.s + i]; return `<ellipse cy="${-c}" rx="${(a * k).toFixed(3)}" ry="${b}" transform="rotate(${(i + half) * 360 / q.s})" fill="${GLASS[v]}"${v ? '' : ' opacity=".55"'}/>`; }).join('')).join('');
+    const X = 434, Y = 186, R = 43;
+    el.innerHTML = `<title>A rose window of glass, “${esc(String(q.n || 'without a name').slice(0, 40))}”</title><path d="M${X} 86 V${Y - R - 6}" stroke="var(--wood-d)" stroke-width="1.6"/><circle cx="${X}" cy="${Y - R - 4}" r="4" fill="none" stroke="var(--brass-d)" stroke-width="2"/><g transform="translate(${X} ${Y}) scale(${R})"><circle r="1" fill="#3b342d"/>${glass}<circle r=".1" fill="#fff3c9"/><circle class="night" r="1" fill="#0a1030" opacity=".28"/></g><circle cx="${X}" cy="${Y}" r="${R}" fill="none" stroke="var(--brass-d)" stroke-width="4.5"/><path d="M${X - R * .86} ${Y - R * .5} A${R} ${R} 0 0 1 ${X - R * .1} ${Y - R}" fill="none" stroke="#fff" stroke-width="1.6" opacity=".55" stroke-linecap="round"/>`;
+    on.innerHTML = `<g class="day" opacity=".5" transform="matrix(62 0 -17 -15 742 832)">${glass}</g>`;
+  }
+  pictures(); hoop(); rose();
+  window.addEventListener('storage', () => { pictures(); hoop(); rose(); });
 
   // the clock tells the real time
   const hands = { h: document.getElementById('hand-h'), m: document.getElementById('hand-m'), s: document.getElementById('hand-s') };

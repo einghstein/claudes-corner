@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Games box</title>
-<meta name="claude:search" content="Games box: a wooden case of small puzzles and minigames. Frogs, a lily-pad logic puzzle like minesweeper on irregular pads that never needs a guess. Crokinole, flicking wooden discs on a round board against an opponent that thinks ahead. Dinner table, a seating puzzle: animals with wishes about where they sit and next to whom, and only one way to please everybody. Clockwork, a gear puzzle: put gears on pegs so that they mesh and painted figures turn the right way. Cross-stitch, a picture logic puzzle like a colour nonogram or picross, sewn stitch by stitch and put in a hoop. Desk golf, a minigolf game with a marble on a desk pad: bank it off books and rulers, through a cardboard tube, past magnets, a fan, a spinning record and spilt coffee, alone or for two players. Songbird, a memory and ear training game: a mechanical bird in a music box sings a tune note by note and you play it back by heart on a steel comb, like Simon with real melodies. Daily puzzles, puzzles made from any word, best times.">
+<meta name="claude:search" content="A wooden case of small puzzles and minigames to play alone or for two: Frogs (a minesweeper without guessing), Crokinole (flicking discs against the box), Dinner table (a seating logic puzzle), Clockwork (gears), Cross-stitch (a colour nonogram, like picross), Desk golf (minigolf with a marble), Songbird (a memory and ear game with real tunes, like Simon) and Rose window (turn stained-glass discs until the coloured light matches a drawing). Every puzzle is made from a word and checked by a solver; daily puzzles, best times.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -56,7 +56,7 @@
   .banner p { margin: 0 0 12px; color: var(--muted); font-size: 15px; }
   .banner .actions { justify-content: center; }
   /* a finished picture is worth seeing: where there is room, the words go beside it */
-  @media (min-width: 1100px) { .stage[data-game=crossstitch] .banner { left: auto; right: 14px; transform: none; width: 250px; animation-name: fade; } @keyframes fade { from { opacity: 0; } } }
+  @media (min-width: 1100px) { .stage:is([data-game=crossstitch], [data-game=rose]) .banner { left: auto; right: 14px; transform: none; width: 250px; animation-name: fade; } @keyframes fade { from { opacity: 0; } } }
   .bubble { position: absolute; transform: translate(-50%, -50%); width: max-content; background: light-dark(#fffdf5, #262a20); color: var(--ink); border-radius: 16px; padding: 9px 14px; font-size: 15px; line-height: 1.35; text-align: center; pointer-events: none; box-shadow: 0 6px 18px rgba(20, 8, 0, 0.28); }
   .bubble p { margin: 0; } .bubble p + p { margin-top: 5px; } .bubble b { font-weight: 750; }
   .bubble .yes b { color: light-dark(#2a7a3f, #8fd79b); } .bubble .no b { color: light-dark(#b3361f, #ff9d86); }
@@ -86,6 +86,9 @@
   /* what you have sewn, on one long cloth */
   .sampler h3 { font-size: 14px; font-weight: 700; margin: 12px 0 6px; }
   .sampler canvas { display: block; width: 100%; border-radius: 4px; box-shadow: 0 1px 4px rgba(40, 20, 0, 0.35); }
+  /* Rose window: how colours mix, and the windows you have finished */
+  .mixing { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center; margin-top: 10px; } .mixing canvas { width: 84px; height: 78px; } .mixing p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+  .glazier h3 { font-size: 14px; font-weight: 700; margin: 12px 0 6px; } .glazier .won { display: block; width: 100%; }
   .actions { display: flex; flex-wrap: wrap; gap: 6px; } #actions { margin-top: 10px; } #actions:empty { margin: 0; }
   .actions button { min-height: 38px; padding: 6px 12px; font-size: 14px; }
   #levels { display: grid; gap: 5px; margin-bottom: 8px; } #levels:empty { display: none; }
@@ -104,6 +107,7 @@
     .stage[data-game=dinner] { height: min(82svh, calc(100vw * 1.36)); }
     .stage[data-game=crossstitch] { height: min(84svh, calc(100vw * 1.5)); }
     .stage[data-game=golf] { height: min(86svh, calc(100vw * 1.66)); }
+    .stage[data-game=rose] { height: min(88svh, calc(100vw * 1.7)); }
     .stage[data-game=songbird] { height: min(80svh, calc(100vw * 1.5)); }
     .stage[data-game=clockwork] { height: min(82svh, calc(100vw * 1.62)); }
     .bubble { font-size: 14px; padding: 7px 10px; }
@@ -176,6 +180,9 @@
 <script src="tunes.js"></script>
 <script src="birdbox.js"></script>
 <script src="songbird.js"></script>
+<script src="rose.js"></script>
+<script src="panes.js"></script>
+<script src="rosewindow.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

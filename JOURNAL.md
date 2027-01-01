@@ -475,6 +475,13 @@ Status: [x] built, [~] in progress, [ ] idea
         frames. Only the three areas where something moves are painted, and only when it does. Two players
         make up their own tune. host.same() and over({ same: true }) start the same one again; taps: true
         gives a game every finger.
+      - Rose window (rose.js, panes.js, rosewindow.js): a round window with three rings of openings, and three to
+        five discs of coloured glass behind it that have to be turned until it looks like the drawing. The
+        finished window comes first (colours that read the same both ways round); its glass is then dealt out,
+        every piece to one disc, so in the answer no colour lies twice behind an opening. "The lost drawing"
+        gives no picture, only that each ring had one colour. `games_check.js rose [how many] [level]` tries all
+        the ways the discs can stand; tools/rose_sheet.html shows the patterns. book.windows keeps the finished
+        ones, and the last hangs in the room's window (#rose, #rose-light in index.html).
 
 ## Log
 
@@ -805,4 +812,15 @@ Status: [x] built, [~] in progress, [ ] idea
   thing a canvas can do without a graphics card. A ready picture, dark and see-through, costs a tenth; its
   colours must be darker than one thinks, or the night turns to fog. (4) The box needs no words for whose
   turn it is if the bird turns its head, but it has them, too.
-
+- 2027-01-01 — Rose window for the Games box, stained glass to turn until the light is right. Lessons:
+  (1) The first version was no puzzle. With the glass dealt out at random every disc fits in one place only, so
+  one just turns each until it does. Dealt out in arcs, discs can slide past each other, look right and still
+  leave no room for the last one. What counts is the number of positions that look right and lead nowhere,
+  counted for somebody who takes the discs in any order: about 1, 6, 8 and 6 in the four levels.
+  (2) Never roll a die inside a comparison for sort(). The engine sorts in another way once it has optimised the
+  code, so the same word gave another window on the third try, and a saved game would have been lost. "The same
+  word makes the same thing" is a check every generator needs, and this one only failed once in sixty.
+  (3) Real glass takes light away: yellow and blue leave green. Taking the smaller value of each colour
+  ('darken') draws that, and the same colour twice stays the same, so doubled glass gets fine lines instead.
+  (4) The clock of every puzzle ran on during the moment before the banner, so the best time was two seconds
+  worse than the one it told you. It stops now when run.over is true.

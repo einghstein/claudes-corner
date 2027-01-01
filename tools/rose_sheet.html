@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<!-- Rose windows: every pattern of openings with eight and twelve parts, and the discs of one:  deno run -A tools/look.js 'tools/rose_sheet.html#plum' out.png 1500x900 -->
+<meta charset="utf-8"><title>Rose windows</title>
+<style>body { margin: 8px; background: #8b8578; display: flex; flex-wrap: wrap; gap: 8px; } canvas { display: block; }</style>
+<script src="../js/corner.js"></script><script src="../exhibits/games/kit.js"></script><script src="../exhibits/games/rose.js"></script><script src="../exhibits/games/panes.js"></script>
+<body>
+<script>
+  const word = decodeURIComponent(location.hash.slice(1)) || 'plum', A = Panes;
+  for (const level of ['three', 'four']) for (let t = 0; t < 3; t++) { const p = Rose.make(word + t, level); p.trace = t; const [c, g] = A.sheet(480, 430, 1); document.body.append(c); A.rose(g, p, 170, 172, 160, p.want, { dark: '#3b342d' }); A.rose(g, p, 408, 80, 66, p.want, { paper: [250, 245, 231] }); p.discs.forEach((_, d) => A.disc(g, p, d, 60 + d * 104, 384, 44, A.glass(p, d, 44, 2), 0, { lit: d % 2 === 0, signs: d === 1, active: d === 2 })); }
+  window.ready = true;
+</script>
