@@ -1,4 +1,4 @@
-// The games in the box, headless: deno run -A tools/games_check.js frogs [how many of each size] | dinner [how many] | clockwork [how many] [size] | crossstitch [how many] [size] | lines | rolling [how many] | golf [how many courses] [seed] | discs | match <hand> <hand> [rounds] [seed]
+// The games in the box, headless: deno run -A tools/games_check.js frogs [how many of each size] | dinner [how many] | clockwork [how many] [size] | crossstitch [how many] [size] | lines | rolling [how many] | tunes [how many] | golf [how many courses] [seed] | discs | match <hand> <hand> [rounds] [seed]
 import { load } from './harness.js';
 const [what = 'frogs', ...args] = Deno.args; let wrong = 0; const bad = t => { if (wrong++ < 12) console.log('  WRONG: ' + t); };
 await load('js/corner.js', 'exhibits/games/kit.js');
@@ -61,6 +61,22 @@ if (what === 'clockwork') {
   }
 }
 // Desk golf: the marble against a plain reckoning in tiny steps, and never through anything
+// the bird's tunes: how long they are, how they grow, whether they come home, and whether they really are the Music box's
+if (what === 'tunes') {
+  await load('exhibits/musicbox/composer.js', 'exhibits/games/tunes.js'); const ok = (yes, what) => { if (!yes) bad(what); }, N = +(args[0] || 250), q = (v, f = 0) => { v = v.slice().sort((a, b) => a - b); return [0, 0.25, 0.5, 0.75, 1].map(x => v[Math.round(x * (v.length - 1))].toFixed(f)).join(' '); };
+  for (const level of Object.keys(Tunes.LEVELS)) {
+    const L = Tunes.LEVELS[level], T = []; let ms = 0; const words = Array.from({ length: N }, (_, i) => Corner.seedWord(Corner.rng('tune ' + i)));
+    for (const w of words) { const t = performance.now(), tune = Tunes.make(w, level); ms += performance.now() - t; if (!tune) { ok(false, `${level}: no tune for ${w}`); continue; } T.push(tune); const again = Tunes.make(w, level); ok(JSON.stringify(again) === JSON.stringify(tune), `${w}: another tune the second time`);
+      const n = tune.notes, more = tune.bits.map((b, i) => b - (i ? tune.bits[i - 1] : 0)), p = Composer.compose(tune.word, tune.style), home = p.keyName.split(' ')[0], name = m => p.combNames[p.comb.indexOf(m)].replace(/\d+$/, '');
+      ok(tune.comb.length === L.teeth && new Set(tune.comb).size === L.teeth && tune.comb.every((m, i) => !i || m > tune.comb[i - 1]), `${w}: a comb of ${tune.comb}`); ok(tune.bits.at(-1) === n.length && more.every(m => m >= 1 && m <= L.more) && more[0] >= L.first, `${w}: it grows by ${more}`); ok(name(tune.comb[n.at(-1).tooth]) === home, `${w}: it ends on ${name(tune.comb[n.at(-1).tooth])} in ${p.keyName}`);
+      for (let i = 1; i < n.length; i++) { ok((n[i].t - n[i - 1].t) * tune.sp > L.quick - 1e-6, `${w}: too quick`); if (i > 1) ok(!(n[i].tooth === n[i - 1].tooth && n[i].tooth === n[i - 2].tooth), `${w}: three the same`); } ok(tune.comb.every((m, i) => !i || m - tune.comb[i - 1] >= L.step), `${w}: two teeth too close to tell apart`);
+      // note for note what the Music box plays in those bars
+      const sec = p.sections.find((x, i) => x.name === 'A' && (i > 0 || p.sections[1].name !== 'A')), part = L.bars.flatMap((b, k) => p.notes.filter(x => x.voice === 'melody' && Math.floor(x.step / p.barSteps) === sec.from + b).map(x => `${k * p.barSteps + x.step % p.barSteps}:${p.comb[x.tooth]}`)); ok(part.join() === n.map(x => `${x.t}:${tune.comb[x.tooth]}`).join(), `${w}: not what the Music box plays`); }
+    // one that's all different would be as hard as a telephone number: how many of its steps (this tooth, then that one) come twice?
+    const twice = T.map(t => { const s = t.notes.slice(1).map((x, i) => t.notes[i].tooth + '>' + x.tooth); return s.filter(x => s.filter(y => y === x).length > 1).length / s.length; }), listen = T.map(t => t.bits.reduce((a, b) => a + t.notes[b - 1].t * t.sp + 0.8, 0)), titles = new Set(T.map(t => t.word + t.style));
+    console.log(`${level}: ${(ms / N).toFixed(1)} ms; notes ${q(T.map(t => t.notes.length))}; rounds ${q(T.map(t => t.bits.length))}; ${q(T.map(t => t.steps * t.sp), 1)} s long; ${q(listen)} s of listening in all; ${q(twice.map(x => x * 100))}% of the steps come twice; ${titles.size} different of ${T.length}; ${Object.entries(T.reduce((a, t) => (a[t.style] = (a[t.style] || 0) + 1, a), {})).map(x => x.join(' ')).join(', ')}`); ok(titles.size > T.length * 0.95, 'the same tunes again and again');
+  }
+}
 if (what === 'rolling') {
   await load('exhibits/games/desk.js'); const D = Desk, r = Corner.rng('rolling'), N = +(args[0] || 500), away = [], ends = {}; let ms = 0, deep = 0, faster = 0, far = 0;
   const world = fields => { const solids = [], flats = []; for (let i = 0; i < 9; i++) solids.push(D.solid({ kind: 'book', x: r.float(12, 84), y: r.float(10, 50), a: r.float(0, 3), hx: r.float(0, 9), hy: r.float(0, 5), q: r.float(0.1, 2), e: r.float(0.5, 0.9) })); for (const [kind, hx] of [['note', 5], ['card', 7]]) flats.push(D.flat({ kind, x: r.float(10, 86), y: r.float(8, 52), a: r.float(0, 3), hx, hy: 5 })); if (fields) { flats.push(D.flat({ kind: 'record', x: r.float(10, 86), y: r.float(8, 52), r: 9, way: r.pick([-1, 1]) })); const mx = r.float(10, 86), my = r.float(8, 52); flats.push(D.flat({ kind: 'magnet', x: mx, y: my, r: 15, push: 46 })); solids.push(D.solid({ kind: 'magnet', x: mx, y: my, q: 3, e: 0.55 })); flats.push(D.flat({ kind: 'fan', x: r.float(20, 76), y: 30, a: Math.PI / 2, hx: 22, hy: 8, push: 24 })); } return { solids, flats, hole: [r.float(10, 86), r.float(8, 52)] }; };

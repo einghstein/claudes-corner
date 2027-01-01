@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<!-- The singing bird's box by day and by night, big and on a phone:  deno run -A tools/look.js 'tools/birdbox_sheet.html#heron,eight' out.png 1900x1250 -->
+<meta charset="utf-8"><title>The bird's box</title>
+<link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
+<style>body { margin: 6px; background: #777; display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; } canvas { display: block; }</style>
+<script src="../js/corner.js"></script><script src="../exhibits/games/kit.js"></script><script src="../exhibits/musicbox/composer.js"></script><script src="../exhibits/games/tunes.js"></script><script src="../exhibits/games/birdbox.js"></script>
+<script>
+  const [word = 'heron', level = 'eight', only = ''] = decodeURIComponent(location.hash.slice(1)).split(','), T = Tunes.make(word, level), B = Birdbox, n = T.comb.length;
+  function one(w, h, night, o) {
+    const c = document.createElement('canvas'), d = 1; c.width = w * d; c.height = h * d; c.style.width = w + 'px'; document.body.append(c); const g = c.getContext('2d'), L = B.layout(w, h, n); g.drawImage(B.bed(L, { title: T.title, key: `${T.styleName} in ${T.keyName}` }, d), 0, 0, w, h);
+    const at = T.notes[Math.min(T.notes.length - 1, o.at)].t + 1; B.wheels(g, L, at, T.steps, 1); B.pins(g, L, T.notes.slice(0, o.at + 1).map(q => ({ t: q.t, lane: q.tooth, c: B.dot(n, q.tooth) })), at, T.steps); B.hood(g, L, o.hood || 0);
+    const ring = [], glow = []; ring[T.notes[o.at].tooth] = { a: 1, t: 0.05 }; glow[T.notes[o.at].tooth] = 1; B.comb(g, L, ring, glow, -1, -1, true); B.dish(g, L, L.dish, o.left == null ? 3 : o.left, 3); B.birdIn(g, L, o.lid == null ? 1 : o.lid, { face: o.face || 1, open: o.open || 0, flap: o.flap || 0, head: o.head || 0, up: o.up == null ? 1 : o.up, coat: o.coat || 0, seed: o.seed || word }); B.key(g, L, 0.5); if (night) { g.drawImage(B.shade(L, d), 0, 0, w, h); B.lights(g, L, glow, -1); }
+  }
+  document.fonts.ready.then(() => { one(964, 640, false, { at: 6, open: 1, seed: 'a' }); one(900, 620, true, { at: 12, coat: 1, face: -1, head: -0.25, left: 2, hood: 1, seed: 'b' }); one(376, 600, false, { at: 9, coat: 2, flap: 0.9, seed: 'c' }); one(376, 600, true, { at: 3, lid: 0, left: 1, seed: 'd' }); one(376, 600, false, { at: 3, lid: 0.35, left: 0, coat: 3, up: 0, seed: 'e' }); one(620, 500, false, { at: T.notes.length - 1, lid: 0.9, coat: 4, up: 0.6, seed: 'f' }); window.ready = true; });
+</script>

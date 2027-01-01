@@ -467,6 +467,14 @@ Status: [x] built, [~] in progress, [ ] idea
         again() rebuilds a hole from the number of its try, without thinking. Things are drawn a little
         from the front; hull() is a thing's outline, to put it back in front of the marble. The bed
         (everything that stands still) is drawn once (tools/things_sheet.html, tools/desk_sheet.html).
+      - Songbird (tunes.js, birdbox.js, songbird.js, and the Music box's composer.js and synth.js): a tune that
+        grows by a few notes, played back on a comb. tunes.js takes the phrase that comes home out of the piece
+        the Music box writes for a word, looks for one that fits on five or eight teeth, and cuts it into
+        rounds (`games_check.js tunes`). Three cherries are three slips; by ear the first miss at a note is free.
+        The comb's sounds are ordered 90 ms ahead by the synth's own clock, so the rhythm doesn't hang on the
+        frames. Only the three areas where something moves are painted, and only when it does. Two players
+        make up their own tune. host.same() and over({ same: true }) start the same one again; taps: true
+        gives a game every finger.
 
 ## Log
 
@@ -789,3 +797,12 @@ Status: [x] built, [~] in progress, [ ] idea
   asking a plain question of 1,000 tunes (which note is the last one?) while looking for tunes to borrow.
   The free walk is still taken and then overruled, so the random numbers run on as before: a word
   keeps its tune, only the closing bars are different.
+- 2027-01-01 — Songbird for the Games box: a memory game with real tunes instead of random notes. Lessons:
+  (1) The tunes were there already, in the Music box; a second use showed a flaw nobody had looked for
+  (see above). (2) A test that hung showed a nuisance for people: after a press on "Today's" the button kept
+  the focus, and the space bar started all over. Now the keys go back to the game after every button in the
+  panel, and on a phone the new game scrolls into view. (3) A multiply over the whole stage is the dearest
+  thing a canvas can do without a graphics card. A ready picture, dark and see-through, costs a tenth; its
+  colours must be darker than one thinks, or the night turns to fog. (4) The box needs no words for whose
+  turn it is if the bird turns its head, but it has them, too.
+

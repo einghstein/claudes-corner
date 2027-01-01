@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Games box</title>
-<meta name="claude:search" content="Games box: a wooden case of small puzzles and minigames. Frogs, a lily-pad logic puzzle like minesweeper on irregular pads that never needs a guess. Crokinole, flicking wooden discs on a round board against an opponent that thinks ahead. Dinner table, a seating puzzle: animals with wishes about where they sit and next to whom, and only one way to please everybody. Clockwork, a gear puzzle: put gears on pegs so that they mesh and painted figures turn the right way. Cross-stitch, a picture logic puzzle like a colour nonogram or picross, sewn stitch by stitch and put in a hoop. Desk golf, a minigolf game with a marble on a desk pad: bank it off books and rulers, through a cardboard tube, past magnets, a fan, a spinning record and spilt coffee, alone or for two players. Daily puzzles, puzzles made from any word, best times.">
+<meta name="claude:search" content="Games box: a wooden case of small puzzles and minigames. Frogs, a lily-pad logic puzzle like minesweeper on irregular pads that never needs a guess. Crokinole, flicking wooden discs on a round board against an opponent that thinks ahead. Dinner table, a seating puzzle: animals with wishes about where they sit and next to whom, and only one way to please everybody. Clockwork, a gear puzzle: put gears on pegs so that they mesh and painted figures turn the right way. Cross-stitch, a picture logic puzzle like a colour nonogram or picross, sewn stitch by stitch and put in a hoop. Desk golf, a minigolf game with a marble on a desk pad: bank it off books and rulers, through a cardboard tube, past magnets, a fan, a spinning record and spilt coffee, alone or for two players. Songbird, a memory and ear training game: a mechanical bird in a music box sings a tune note by note and you play it back by heart on a steel comb, like Simon with real melodies. Daily puzzles, puzzles made from any word, best times.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -104,6 +104,7 @@
     .stage[data-game=dinner] { height: min(82svh, calc(100vw * 1.36)); }
     .stage[data-game=crossstitch] { height: min(84svh, calc(100vw * 1.5)); }
     .stage[data-game=golf] { height: min(86svh, calc(100vw * 1.66)); }
+    .stage[data-game=songbird] { height: min(80svh, calc(100vw * 1.5)); }
     .stage[data-game=clockwork] { height: min(82svh, calc(100vw * 1.62)); }
     .bubble { font-size: 14px; padding: 7px 10px; }
     #shelf .case { grid-template-columns: repeat(2, 1fr); }
@@ -170,6 +171,11 @@
 <script src="holes.js"></script>
 <script src="things.js"></script>
 <script src="golf.js"></script>
+<script src="../musicbox/composer.js"></script>
+<script src="../musicbox/synth.js"></script>
+<script src="tunes.js"></script>
+<script src="birdbox.js"></script>
+<script src="songbird.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

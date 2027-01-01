@@ -9,6 +9,7 @@
        start(level, seed)  a new one;  save(), load(state)  carry on another day (load gives false if it can't)
        frame(g, dt, t)     draws a frame;  resize(w, h)
        down, move, up, hover, long(p)   p = { x, y, right, touch }; key(e) gives true if it used it;  close()
+       taps: true          for down() of every finger, also while another is still there
    Exposes window.Games. */
 (function () {
   'use strict';

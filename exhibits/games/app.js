@@ -33,7 +33,10 @@
       bubbleSize() { const el = $('#bubble'); return el.hidden ? { w: 0, h: 0 } : { w: el.offsetWidth, h: el.offsetHeight }; },
       get level() { return book.level; }, keep() { save(); }, begun() { if (book.game) book.game.begun = true; },
       get book() { return book; },
-      // it is over: { title, text, clean, solved, score }. A solved one goes into the book, today's with its score if it isn't about time.
+      // the same one from the start
+      same() { const m = book.game; fresh(book.level, m.seed, false, m.daily); there(); },
+      // it is over: { title, text, clean, solved, score, same }. A solved one goes into the book, today's with its score if it isn't
+      // about time. same: the first button gives the same one again, not another.
       over(o) {
         if (!book.game || book.game.over) return; const m = book.game, k = m.level || 'all'; m.over = true; let more = '';
         if (o.solved) {
@@ -41,14 +44,14 @@
           if (o.clean !== false && g.timed !== false && m.time > 0) { if (was == null || m.time < was) { book.best[k] = Math.round(m.time); if (was != null) more = ` Your best was ${G.clock(was)}.`; } else more = ` Your best is ${G.clock(was)}.`; }
           if (m.daily) { book.days = book.days || {}; book.days[m.seed] = o.score != null ? o.score : Math.round(m.time) || 1; }
         }
-        save(); panel(); banner(o.title, o.text + more, o.again || 'Another one');
+        save(); panel(); banner(o.title, o.text + more, o.again || 'Another one', o.same);
       },
     };
   }
-  function banner(title, text, again) {
-    const el = $('#banner'); el.innerHTML = `<h2>${title}</h2><p>${text}</p><div class="actions"><button class="primary" data-act="again">${again}</button><button data-act="look">Have a look</button></div>`; el.hidden = false;
+  function banner(title, text, again, same) {
+    const el = $('#banner'); el.same = !!same; el.innerHTML = `<h2>${title}</h2><p>${text}</p><div class="actions"><button class="primary" data-act="again">${again}</button><button data-act="look">Have a look</button></div>`; el.hidden = false;
   }
-  $('#banner').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('#banner').hidden = true; if (b.dataset.act === 'again') fresh(book.level); else canvas.focus(); });
+  $('#banner').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('#banner').hidden = true; if (b.dataset.act !== 'again') canvas.focus(); else { if ($('#banner').same) fresh(book.level, book.game.seed, false, book.game.daily); else fresh(book.level); there(); } });
   $('#actions').addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (!b) return; S.ready(); const a = ($('#actions').todo || []).find(x => x.id === b.dataset.do); if (a) a.press(); });
 
   function take(g, quiet) {
@@ -81,11 +84,13 @@
     $('#newtitle').textContent = cur.newTitle || 'Another one'; $('#another').textContent = cur.newLabel || 'A new one'; $('#today').hidden = !cur.daily; $('#today').innerHTML = was == null ? 'Today’s' : cur.dayText ? cur.dayText(was) : `Today’s, solved in ${G.clock(was)}`; $('#today').setAttribute('aria-pressed', !!m.daily && m.seed === day); $('#wordform').hidden = !cur.word;
     $('#which').textContent = !cur.word || !m.seed ? '' : m.daily ? `This is the one for ${m.seed}.` : `This one is called “${m.seed}”.`;
   }
+  // after a button in the panel: the keys belong to the game again, and it is where one can see it
+  function there() { canvas.focus({ preventScroll: true }); const r = $('#stage').getBoundingClientRect(); if (r.top < 0 || r.top > innerHeight * 0.5) scrollBy({ top: r.top - 8, behavior: reduced ? 'auto' : 'smooth' }); }
   function tell() { $('#clock').textContent = G.clock(book && book.game ? book.game.time : 0); }
-  $('#levels').addEventListener('click', e => { const b = e.target.closest('[data-level]'); if (b) { S.ready(); S.tap(); fresh(b.dataset.level); } });
-  $('#another').addEventListener('click', () => { S.ready(); S.tap(); fresh(book.level); });
-  $('#today').addEventListener('click', () => { S.ready(); S.tap(); fresh(cur.dailyLevel || book.level, G.today(), false, true); });
-  $('#wordform').addEventListener('submit', e => { e.preventDefault(); const w = $('#word').value.trim().toLowerCase().slice(0, 40); if (!w) { $('#word').focus(); return; } S.ready(); S.tap(); fresh(book.level, w); $('#word').value = ''; $('#word').blur(); });
+  $('#levels').addEventListener('click', e => { const b = e.target.closest('[data-level]'); if (b) { S.ready(); S.tap(); fresh(b.dataset.level); there(); } });
+  $('#another').addEventListener('click', () => { S.ready(); S.tap(); fresh(book.level); there(); });
+  $('#today').addEventListener('click', () => { S.ready(); S.tap(); fresh(cur.dailyLevel || book.level, G.today(), false, true); there(); });
+  $('#wordform').addEventListener('submit', e => { e.preventDefault(); const w = $('#word').value.trim().toLowerCase().slice(0, 40); if (!w) { $('#word').focus(); return; } S.ready(); S.tap(); fresh(book.level, w); $('#word').value = ''; there(); });
   $('#home').addEventListener('click', () => back());
   function loud() { const b = $('#sound'); b.setAttribute('aria-pressed', S.on); b.textContent = S.on ? 'Sound on' : 'Sound off'; }
   $('#sound').addEventListener('click', () => { S.ready(); S.on = !S.on; loud(); S.ring(); });
@@ -94,6 +99,7 @@
   let held = null, timer = 0; const at = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, touch: e.pointerType === 'touch', right: e.button === 2, shift: e.shiftKey, id: e.pointerId }; };
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
+    if (run && run.taps && held && held.id !== e.pointerId) { e.preventDefault(); run.down(at(e)); return; }      // a second finger, for games that are tapped
     if (!run || held && held.id !== e.pointerId) return; S.ready(); const p = at(e); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* a made-up press */ }
     held = { id: e.pointerId, x: p.x, y: p.y, long: false }; if (e.pointerType !== 'touch') e.preventDefault(); canvas.focus({ preventScroll: true }); if (run.down) run.down(p); clearTimeout(timer);
     if (run.long && p.touch) timer = setTimeout(() => { if (held && run && run.long(p)) held.long = true; }, 380);
