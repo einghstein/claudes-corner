@@ -202,6 +202,7 @@ Status: [x] built, [~] in progress, [ ] idea
 - [x] Music box — paper strip + steel comb. composer.js: per-style meter/tempo/rhythm cells,
       Markov chord tables (major/minor) with half/perfect cadences, AABA/ABA/AABB forms, a
       two-bar motif sequenced in bars 3–4, answering phrases that keep 6 bars and re-cadence,
+      closing phrases that end on the home note (`musicbox_check.js many` counts the ones that don't),
       arched melody (chooseNote scores steps, chord tones on strong beats, leap recovery,
       no ping-pong), accompaniment patterns, one pin per tooth per step. The comb holds only
       the key's notes (+ raised 7th in minor, spelled with a sharp). synth.js: sine tine +
@@ -783,3 +784,8 @@ Status: [x] built, [~] in progress, [ ] idea
   thousand strokes seemed to take 30 ms. (4) A hidden caption (position: absolute) makes a browser ignore the
   column widths of a table with a fixed layout. An aria-label does the same job. (5) What a game says
   should stand where the eyes are. On a phone the panel is below the pad, so the result is at the hole.
+- 2027-01-01 — Music box: three to six tunes in ten didn't come home. The last bar landed on the home note on
+  its first beat and then took another step, so the piece ended on the second or the fifth. Found by
+  asking a plain question of 1,000 tunes (which note is the last one?) while looking for tunes to borrow.
+  The free walk is still taken and then overruled, so the random numbers run on as before: a word
+  keeps its tune, only the closing bars are different.

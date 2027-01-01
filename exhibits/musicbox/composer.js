@@ -242,17 +242,21 @@
         const cell = b === nb - 2 && rnd() < 0.5 ? pickCell(st.cells.filter(c => c[0].length >= 3)) : pickCell(st.cells);
         place(b, cell, (i, s) => chooseNote(S, chords[b], isStrong(s), b < nb - 2 ? arch(b) : (arch(b) + goal) / 2, 0.7));
       }
-      // cadence bar: land on the goal on the downbeat
-      const cad = pickCell(st.cad);
-      place(nb - 1, cad, (i, s) => {
-        if (i === 0) {
-          let g = goal;
-          while (g - S.prev > 4) g -= 7;
-          while (S.prev - g > 4) g += 7;
-          if (g < MEL_LO) g += 7; if (g > MEL_HI) g -= 7;
-          return g;
-        }
-        return chooseNote(S, chords[nb - 1], isStrong(s), goal, 0.3);
+      // cadence bar: land on the goal on the downbeat. A phrase that closes ends at home: with one long note
+      // if the tune steps into it, or by way of the third or the fifth below; one that asks a question may wander on.
+      const cad = pickCell(st.cad), before = S.prev, closes = cadence === 'PAC';
+      let home = goal;
+      while (home - before > 4) home -= 7;
+      while (before - home > 4) home += 7;
+      if (home < MEL_LO) home += 7; if (home > MEL_HI) home -= 7;
+      const aside = before === home || before >= home + 2, bar = closes && cad.length === 2 && !aside ? [st.bar] : cad;
+      // (the free walk is always taken, so that a word keeps its tune from here on)
+      const free = { prev: home, prev2: before, prevInt: home - before }, walk = [home];
+      onsets(cad).slice(1).forEach(([s]) => { const d = chooseNote(free, chords[nb - 1], isStrong(s), goal, 0.3); free.prevInt = d - free.prev; free.prev2 = free.prev; free.prev = d; walk.push(d); });
+      place(nb - 1, bar, i => {
+        if (!closes) return walk[i];
+        if (i === bar.length - 1) return home;
+        return i ? (walk[i] > home ? home + 2 : home - 3) : bar.length === 2 ? home + 2 : home;
       });
       return { notes: out, motif: mot };
     }
