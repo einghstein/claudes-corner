@@ -3,7 +3,7 @@
      goal, rules, notes    what the panel says (HTML)
      levels                [{ id, name, about }], or none;  tally(book, level) what to say under one
      newTitle, newLabel    other words for "Another one" and "A new one";  record(book) for the case
-     word, daily           can a word make one, is there one a day
+     word, daily           can a word make one, is there one a day;  dayText(score) what its button says when it's done
      icon(g, w, h, t)      its picture in the box, w by h pixels, t in seconds
      open(host)            gives back the running game:
        start(level, seed)  a new one;  save(), load(state)  carry on another day (load gives false if it can't)

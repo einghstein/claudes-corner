@@ -94,7 +94,7 @@ window.CORNER_EXHIBITS = [
     title: 'Games box',
     object: 'games',
     path: 'exhibits/games/index.html',
-    blurb: 'A wooden case of small games. Clear a pond of lily pads without waking the frogs under them: every pond can be solved by thinking, never by luck, and there’s a new one each day. Seat an owl, a snail, a goldfish and their friends round a dinner table so that everybody gets their wish. Put the gears back into a clock, so that the cat on it runs after its mice and not backwards. Sew a picture that only the numbers beside the cloth know, and it hangs in the room when it’s done. Or shoot wooden discs across a crokinole board, against a friend or against the box, which tries every shot in its head first.',
+    blurb: 'A wooden case of small games. Clear a pond of lily pads without waking the frogs under them: every pond can be solved by thinking, never by luck, and there’s a new one each day. Seat an owl, a snail, a goldfish and their friends round a dinner table so that everybody gets their wish. Put the gears back into a clock, so that the cat on it runs after its mice and not backwards. Sew a picture that only the numbers beside the cloth know, and it hangs in the room when it’s done. Roll a marble into a hole in the desk pad, off books and rulers, through a tube, past the magnets and the spilt coffee. Or shoot wooden discs across a crokinole board, against a friend or against the box, which tries every shot in its head first.',
     added: '2026-12-28',
   },
 ];

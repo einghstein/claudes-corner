@@ -33,13 +33,13 @@
       bubbleSize() { const el = $('#bubble'); return el.hidden ? { w: 0, h: 0 } : { w: el.offsetWidth, h: el.offsetHeight }; },
       get level() { return book.level; }, keep() { save(); }, begun() { if (book.game) book.game.begun = true; },
       get book() { return book; },
-      // it is over: { title, text, clean, solved }. A solved one goes into the book.
+      // it is over: { title, text, clean, solved, score }. A solved one goes into the book, today's with its score if it isn't about time.
       over(o) {
         if (!book.game || book.game.over) return; const m = book.game, k = m.level || 'all'; m.over = true; let more = '';
         if (o.solved) {
           book.done = book.done || {}; book.best = book.best || {}; book.done[k] = (book.done[k] || 0) + 1; const was = book.best[k];
           if (o.clean !== false && g.timed !== false && m.time > 0) { if (was == null || m.time < was) { book.best[k] = Math.round(m.time); if (was != null) more = ` Your best was ${G.clock(was)}.`; } else more = ` Your best is ${G.clock(was)}.`; }
-          if (m.daily) { book.days = book.days || {}; book.days[m.seed] = Math.round(m.time) || 1; }
+          if (m.daily) { book.days = book.days || {}; book.days[m.seed] = o.score != null ? o.score : Math.round(m.time) || 1; }
         }
         save(); panel(); banner(o.title, o.text + more, o.again || 'Another one');
       },
@@ -78,7 +78,7 @@
     if (!cur) return; const m = book.game || {}, done = book.done || {}, best = book.best || {}, day = G.today(), was = (book.days || {})[day];
     $('#newbox').hidden = !cur.levels && !cur.word && !cur.daily;
     $('#levels').innerHTML = (cur.levels || []).map(l => `<button data-level="${l.id}" aria-pressed="${l.id === book.level}"><b>${esc(l.name)}</b><span>${esc(l.about || '')}</span><i>${cur.tally ? cur.tally(book, l.id) : done[l.id] ? `${done[l.id]} solved${best[l.id] ? `, best ${G.clock(best[l.id])}` : ''}` : ''}</i></button>`).join('');
-    $('#newtitle').textContent = cur.newTitle || 'Another one'; $('#another').textContent = cur.newLabel || 'A new one'; $('#today').hidden = !cur.daily; $('#today').innerHTML = was ? `Today’s, solved in ${G.clock(was)}` : 'Today’s'; $('#today').setAttribute('aria-pressed', !!m.daily && m.seed === day); $('#wordform').hidden = !cur.word;
+    $('#newtitle').textContent = cur.newTitle || 'Another one'; $('#another').textContent = cur.newLabel || 'A new one'; $('#today').hidden = !cur.daily; $('#today').innerHTML = was == null ? 'Today’s' : cur.dayText ? cur.dayText(was) : `Today’s, solved in ${G.clock(was)}`; $('#today').setAttribute('aria-pressed', !!m.daily && m.seed === day); $('#wordform').hidden = !cur.word;
     $('#which').textContent = !cur.word || !m.seed ? '' : m.daily ? `This is the one for ${m.seed}.` : `This one is called “${m.seed}”.`;
   }
   function tell() { $('#clock').textContent = G.clock(book && book.game ? book.game.time : 0); }

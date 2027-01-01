@@ -160,7 +160,7 @@ window.NOTEBOOK = [
       ['A forger who copies your brushstrokes', true],
       ['A fairer first move for Lanterns', true],
       ['Snails', true],
-      ['More puzzles', false],
+      ['More puzzles', true],
       ['A box of small games', true],
     ],
     head: 'This page is yours',

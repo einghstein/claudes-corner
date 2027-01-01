@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Games box</title>
-<meta name="claude:search" content="Games box: a wooden case of small puzzles and minigames. Frogs, a lily-pad logic puzzle like minesweeper on irregular pads that never needs a guess. Crokinole, flicking wooden discs on a round board against an opponent that thinks ahead. Dinner table, a seating puzzle: animals with wishes about where they sit and next to whom, and only one way to please everybody. Clockwork, a gear puzzle: put gears on pegs so that they mesh and painted figures turn the right way. Cross-stitch, a picture logic puzzle like a colour nonogram or picross, sewn stitch by stitch and put in a hoop. Daily puzzles, puzzles made from any word, best times.">
+<meta name="claude:search" content="Games box: a wooden case of small puzzles and minigames. Frogs, a lily-pad logic puzzle like minesweeper on irregular pads that never needs a guess. Crokinole, flicking wooden discs on a round board against an opponent that thinks ahead. Dinner table, a seating puzzle: animals with wishes about where they sit and next to whom, and only one way to please everybody. Clockwork, a gear puzzle: put gears on pegs so that they mesh and painted figures turn the right way. Cross-stitch, a picture logic puzzle like a colour nonogram or picross, sewn stitch by stitch and put in a hoop. Desk golf, a minigolf game with a marble on a desk pad: bank it off books and rulers, through a cardboard tube, past magnets, a fan, a spinning record and spilt coffee, alone or for two players. Daily puzzles, puzzles made from any word, best times.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap" rel="stylesheet">
@@ -78,6 +78,11 @@
   .wisher p.no::before { content: '×'; left: 1px; top: -3px; border: 0; width: auto; height: auto; font-size: 21px; font-weight: 800; line-height: 1.3; color: light-dark(#b3361f, #ff9d86); opacity: 1; }
   .wisher p.no b { color: light-dark(#b3361f, #ff9d86); } .wisher p.yes b { color: light-dark(#2a7a3f, #8fd79b); }
   .wisher p.lit { background: light-dark(#ffe9a3, #5b4c17); border-radius: 6px; } .wisher p.lit b { color: var(--ink); }
+  /* the score card of Desk golf: below par in a ring, above it in a square */
+  .card { width: 100%; border-collapse: collapse; margin-top: 10px; table-layout: fixed; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .card th, .card td { text-align: center; padding: 3px 0; font-weight: 500; border-bottom: 1px solid var(--line); } .card tr:last-child > * { border-bottom: 0; } .card th:first-child { text-align: left; width: 50px; font-weight: 600; color: var(--muted); } .card th:last-child { font-weight: 800; width: 32px; }
+  .card.n3 { max-width: 260px; } .card td.on { background: light-dark(rgba(31, 106, 85, 0.12), rgba(111, 207, 174, 0.14)); } .card .you > * { font-weight: 700; color: var(--ink); } .card .you th:first-child { font-weight: 700; }
+  .card span { display: inline-block; min-width: 21px; line-height: 19px; border: 1.5px solid transparent; } .card .low { border-color: var(--accent); border-radius: 50%; } .card .high { border-color: light-dark(#b9b29c, #5c6152); border-radius: 2px; }
   /* what you have sewn, on one long cloth */
   .sampler h3 { font-size: 14px; font-weight: 700; margin: 12px 0 6px; }
   .sampler canvas { display: block; width: 100%; border-radius: 4px; box-shadow: 0 1px 4px rgba(40, 20, 0, 0.35); }
@@ -98,6 +103,7 @@
     .stage { height: min(74svh, calc(100vw * 1.24)); min-height: 340px; }
     .stage[data-game=dinner] { height: min(82svh, calc(100vw * 1.36)); }
     .stage[data-game=crossstitch] { height: min(84svh, calc(100vw * 1.5)); }
+    .stage[data-game=golf] { height: min(86svh, calc(100vw * 1.66)); }
     .stage[data-game=clockwork] { height: min(82svh, calc(100vw * 1.62)); }
     .bubble { font-size: 14px; padding: 7px 10px; }
     #shelf .case { grid-template-columns: repeat(2, 1fr); }
@@ -160,6 +166,10 @@
 <script src="motifs.js"></script>
 <script src="stitch.js"></script>
 <script src="crossstitch.js"></script>
+<script src="desk.js"></script>
+<script src="holes.js"></script>
+<script src="things.js"></script>
+<script src="golf.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Desk golf: the things on the desk</title><link rel="stylesheet" href="../css/corner.css"><body style="margin:0;background:#bfae8e">
+<script src="../js/corner.js"></script><script src="../exhibits/games/kit.js"></script><script src="../exhibits/games/motifs.js"></script><script src="../exhibits/games/desk.js"></script><script src="../exhibits/games/holes.js"></script><script src="../exhibits/games/things.js"></script>
+<script>
+  // whole holes as they look in the game; #word,first hole,how many,night,width,height
+  const [word = 'one', from = '0', many = '4', night = '', w = '930', h = '600'] = location.hash.slice(1).split(','), t0 = performance.now(); let draw = 0;
+  for (let k = +from; k < +from + +many; k++) { const P = Holes.make(word, k, Holes.COURSE.nine[k % 9]), V = Things.view(+w, +h, 8, devicePixelRatio, !!+night), t = performance.now(), c = Things.bed(P, V); draw += performance.now() - t; const g = c.getContext('2d'); for (const o of P.flats) if (o.kind === 'record') Things.record(g, V, o, 0.1); for (const o of P.flats) if (o.kind === 'fan') Things.wind(g, V, o, 1.3); Things.marble(g, V, ...P.tee); Things.flag(g, V, P.hole, k + 1, 0.4); c.style.cssText = `width:${w}px;height:${h}px;margin:2px`; c.title = P.name; document.body.append(c); }
+  console.log('drawn in ' + (draw / +many).toFixed(1) + ' ms each');
+</script>

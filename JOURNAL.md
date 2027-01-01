@@ -457,6 +457,15 @@ Status: [x] built, [~] in progress, [ ] idea
         alone (the share that single lines give away), rounds, and how many numbers a row may have, since
         those need room on a phone. The canvas is drawn onto a sheet only when something changes.
         A finished piece is kept with its colours (book.sewn), and the hub's hoop() hangs the last one up.
+      - Desk golf (desk.js, holes.js, things.js, golf.js): centimetres and seconds on a pad 96 by 60. desk.js
+        goes from event to event (a touch, an edge, the hole, standing still), and in small steps only where a
+        fan, a magnet or a record acts; 50 microseconds a stroke, so thousands can be tried. holes.js puts
+        a hole together from PARTS (gate, tube, spill, record, magnet, fan, pins, corner, guard), one to three
+        of them. visit() plays like somebody with one bounce in mind and a shaking hand: its mean is the
+        par, and COURSE says what it should be for each place in a round. best() is the box's own way.
+        again() rebuilds a hole from the number of its try, without thinking. Things are drawn a little
+        from the front; hull() is a thing's outline, to put it back in front of the marble. The bed
+        (everything that stands still) is drawn once (tools/things_sheet.html, tools/desk_sheet.html).
 
 ## Log
 
@@ -764,3 +773,13 @@ Status: [x] built, [~] in progress, [ ] idea
   about what hurts. "At most eight numbers a line" threw out half of the motifs; only the rows' numbers
   cost width on a phone, so the columns may have more. (4) Uint8Array.map gives a Uint8Array, and -1 in it
   is 255. (5) A thing you made should turn up somewhere else: the finished piece hangs in the room.
+- 2027-01-01 — Desk golf for the Games box. Lessons: (1) The fewest strokes a perfect planner needs make a
+  dull par: it was two for nearly every hole. Somebody with ordinary eyes and a hand that shakes needs
+  2.3, 3.2 or 4.2 for one, two or three obstacles, and that's what par is for. (2) Going from touch to touch
+  instead of in small steps is exact and cheap, until something presses the marble against a wall: then
+  touches come thick and fast and no time passes at all. It looked like a slow hole; it was a marble that
+  would have stopped dead in mid-roll. Look into what is slow, there may be something wrong behind it.
+  (3) Measure times twice and take the smaller: with something else compiling on all cores, one in a
+  thousand strokes seemed to take 30 ms. (4) A hidden caption (position: absolute) makes a browser ignore the
+  column widths of a table with a fixed layout. An aria-label does the same job. (5) What a game says
+  should stand where the eyes are. On a phone the panel is below the pad, so the result is at the hole.
